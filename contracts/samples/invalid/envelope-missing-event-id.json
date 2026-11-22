@@ -1,0 +1,24 @@
+{
+  "type": "OrderCreated",
+  "version": 1,
+  "occurredAt": "2026-11-22T10:15:30.123Z",
+  "orderId": "7d9f3a52-1c4e-4b8a-9e21-5f0c8d3b6a14",
+  "correlationId": "c0a8f1e2-4b3d-4c5e-8f6a-7b9c0d1e2f30",
+  "causationId": "c0a8f1e2-4b3d-4c5e-8f6a-7b9c0d1e2f30",
+  "producer": "order-orchestrator",
+  "data": {
+    "customerId": "3f1c9e2a-6b7d-4e58-a1c3-9d2e4f6b8a01",
+    "items": [
+      {
+        "sku": "SKU-KEYBOARD-01",
+        "quantity": 2
+      },
+      {
+        "sku": "SKU-MOUSE-02",
+        "quantity": 1
+      }
+    ],
+    "totalMinor": 295000,
+    "currency": "EGP"
+  }
+}

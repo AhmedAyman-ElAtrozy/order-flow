@@ -1,0 +1,11 @@
+{
+  "eventId": "9b2e4c61-0d3f-4a7b-8c5e-1f2a3b4c5d03",
+  "type": "OrderConfirmed",
+  "version": 1,
+  "occurredAt": "2026-11-22T10:15:36.700Z",
+  "orderId": "7d9f3a52-1c4e-4b8a-9e21-5f0c8d3b6a14",
+  "correlationId": "c0a8f1e2-4b3d-4c5e-8f6a-7b9c0d1e2f30",
+  "causationId": "a4c6e8f0-2b4d-4f6a-8c0e-1a3c5e7f9b21",
+  "producer": "order-orchestrator",
+  "data": {}
+}

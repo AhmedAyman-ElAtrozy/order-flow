@@ -1,0 +1,13 @@
+{
+  "eventId": "1a3c5e7f-9b2d-4f6a-8c0e-2b4d6f8a0c02",
+  "type": "OrderCancelled",
+  "version": 1,
+  "occurredAt": "2026-11-22T13:15:00.000Z",
+  "orderId": "5d9f1b3c-6e8a-4b0c-9d2e-4f6a8b0c2d34",
+  "correlationId": "f3d1a4b5-7e6a-4f8b-9c9d-0e2f3a4b5c63",
+  "causationId": "1a3c5e7f-9b2d-4f6a-8c0e-2b4d6f8a0c01",
+  "producer": "order-orchestrator",
+  "data": {
+    "reason": "EXPIRED"
+  }
+}
