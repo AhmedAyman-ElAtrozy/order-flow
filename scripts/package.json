@@ -1,0 +1,16 @@
+{
+  "name": "orderflow-scripts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Dev tooling for scripts/ (contract validation). Not a service.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "validate-contracts": "node validate-contracts.mjs"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  }
+}
