@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orderflow.local/contracts/schemas/events/order-created.v1.schema.json",
+  "title": "OrderCreated v1",
+  "description": "Emitted by the Orchestrator in the same transaction that inserts the order (status PENDING). Inventory reserves stock on it.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "../envelope.schema.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "OrderCreated"
+    },
+    "version": {
+      "const": 1
+    },
+    "producer": {
+      "const": "order-orchestrator"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "customerId",
+        "items",
+        "totalMinor",
+        "currency"
+      ],
+      "properties": {
+        "customerId": {
+          "description": "Owner of the order: the JWT sub of the customer.",
+          "$ref": "../common.schema.json#/$defs/Uuid"
+        },
+        "items": {
+          "$ref": "../common.schema.json#/$defs/Items"
+        },
+        "totalMinor": {
+          "description": "Sum of quantity * unitPriceMinor, computed by the Orchestrator.",
+          "$ref": "../common.schema.json#/$defs/MinorAmount"
+        },
+        "currency": {
+          "$ref": "../common.schema.json#/$defs/Currency"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "unevaluatedProperties": false
+}

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orderflow.local/contracts/schemas/events/inventory-rejected.v1.schema.json",
+  "title": "InventoryRejected v1",
+  "description": "Emitted when the order cannot be reserved. Nothing stays reserved. sku is the first line that failed.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "../envelope.schema.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "InventoryRejected"
+    },
+    "version": {
+      "const": 1
+    },
+    "producer": {
+      "const": "inventory"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "reason",
+        "sku"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "enum": [
+            "OUT_OF_STOCK",
+            "UNKNOWN_SKU",
+            "INVALID_QUANTITY"
+          ]
+        },
+        "sku": {
+          "$ref": "../common.schema.json#/$defs/Sku"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "unevaluatedProperties": false
+}
