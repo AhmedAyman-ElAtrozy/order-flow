@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orderflow.local/contracts/schemas/envelope.schema.json",
+  "title": "OrderFlow event envelope",
+  "description": "Every Kafka message value on orderflow.* topics is one of these. This schema is deliberately open (no unevaluatedProperties) so it can be the base of every event schema and so a consumer can read type/version of an event it does not know. Each event schema adds strictness.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "version",
+    "occurredAt",
+    "orderId",
+    "correlationId",
+    "causationId",
+    "producer",
+    "data"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Unique id of this event. Consumers insert it into processed_events to deduplicate.",
+      "$ref": "common.schema.json#/$defs/Uuid"
+    },
+    "type": {
+      "description": "Event type name, PascalCase, past tense (OrderCreated).",
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]{2,63}$"
+    },
+    "version": {
+      "description": "Version of this event type's data shape. Starts at 1. Bumped only on a breaking change.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "occurredAt": {
+      "description": "When the fact happened (the state change committed), UTC.",
+      "$ref": "common.schema.json#/$defs/UtcTimestamp"
+    },
+    "orderId": {
+      "description": "The order this event is about. Also the Kafka message key.",
+      "$ref": "common.schema.json#/$defs/Uuid"
+    },
+    "correlationId": {
+      "description": "Id of the whole business flow, generated at the gateway per HTTP request and copied unchanged onto every event in the chain.",
+      "$ref": "common.schema.json#/$defs/Uuid"
+    },
+    "causationId": {
+      "description": "Id of the direct cause of this event: the causing eventId, or the request's correlationId for HTTP-caused events. See contracts/events.md.",
+      "$ref": "common.schema.json#/$defs/Uuid"
+    },
+    "producer": {
+      "description": "Service that wrote the event. payment-adapter never produces Kafka events.",
+      "type": "string",
+      "enum": ["order-orchestrator", "inventory"]
+    },
+    "data": {
+      "description": "Event-specific payload. Shape is defined by the event schema for (type, version).",
+      "type": "object"
+    }
+  }
+}
