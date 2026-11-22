@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orderflow.local/contracts/schemas/events/order-cancelled.v1.schema.json",
+  "title": "OrderCancelled v1",
+  "description": "Emitted when the order moves to CANCELLED. Inventory releases the reservation (if any) on it. An out-of-stock order never emits this: it ends in REJECTED_OUT_OF_STOCK with nothing reserved.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "../envelope.schema.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "OrderCancelled"
+    },
+    "version": {
+      "const": 1
+    },
+    "producer": {
+      "const": "order-orchestrator"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "reason"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "enum": [
+            "CUSTOMER",
+            "EXPIRED",
+            "PAYMENT_FAILED",
+            "OPS"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "unevaluatedProperties": false
+}
