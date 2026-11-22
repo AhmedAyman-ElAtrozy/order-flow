@@ -1,0 +1,13 @@
+{
+  "eventId": "6e4a2c08-1f3d-4b5a-8c7e-9d0f1a2b3c02",
+  "type": "InventoryRejected",
+  "version": 1,
+  "occurredAt": "2026-11-22T11:02:10.000Z",
+  "orderId": "2a6c8e0f-3b5d-4e7f-9a1c-2d4e6f8a0b12",
+  "correlationId": "d1b9e2f3-5c4e-4d6f-9a7b-8c0d1e2f3a41",
+  "causationId": "6e4a2c08-1f3d-4b5a-8c7e-9d0f1a2b3c01",
+  "producer": "inventory",
+  "data": {
+    "reason": "OUT_OF_STOCK"
+  }
+}

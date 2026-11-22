@@ -1,0 +1,14 @@
+{
+  "eventId": "0f2e4d6c-8b1a-4c3e-9f5d-7a9b1c3d5e01",
+  "type": "InventoryRecounted",
+  "version": 1,
+  "occurredAt": "2026-11-22T14:00:00.000Z",
+  "orderId": "7d9f3a52-1c4e-4b8a-9e21-5f0c8d3b6a14",
+  "correlationId": "c0a8f1e2-4b3d-4c5e-8f6a-7b9c0d1e2f30",
+  "causationId": "c0a8f1e2-4b3d-4c5e-8f6a-7b9c0d1e2f30",
+  "producer": "inventory",
+  "data": {
+    "sku": "SKU-KEYBOARD-01",
+    "counted": 41
+  }
+}
