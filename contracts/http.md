@@ -1,0 +1,308 @@
+# HTTP contracts
+
+Three HTTP surfaces:
+
+1. **Public API** on the gateway (`api-identity`), the only published port (rule 17).
+2. **Gateway to Order Orchestrator**, internal.
+3. **Orchestrator to Payment Adapter**, plus the **signed callback** from the adapter back to the Orchestrator, internal.
+
+Values marked *proposed* may change. Changes are recorded in `docs/decisions.md`.
+
+## Conventions (all surfaces)
+
+- Bodies are UTF-8 JSON, `Content-Type: application/json`. Field names are camelCase.
+- IDs are UUIDs. Timestamps are ISO-8601 UTC ending in `Z`. Money is integer minor units plus an ISO-4217 `currency`.
+- `X-Correlation-Id`: the gateway **always generates** a new UUID per incoming request and ignores any value the client sends. It is forwarded on every internal call, returned on every response, put into every Kafka envelope, and logged on every line.
+
+## Error format
+
+Every non-2xx public response has this body. Nothing else is ever returned: no stack traces, and no upstream messages passed through.
+
+```json
+{
+  "error": "VALIDATION_FAILED",
+  "message": "items[0].quantity must be an integer between 1 and 1000",
+  "correlationId": "c0a8f1e2-4b3d-4c5e-8f6a-7b9c0d1e2f30"
+}
+```
+
+**Public gateway status codes are only:** `400, 401, 403, 404, 409, 429, 500, 503`.
+
+| Status | `error` | When |
+|---|---|---|
+| 400 | `VALIDATION_FAILED` | Body or params fail validation (unknown fields included: `forbidNonWhitelisted`). Duplicate SKU in one order |
+| 400 | `IDEMPOTENCY_KEY_MISSING` | `POST /orders` without a valid `Idempotency-Key` |
+| 401 | `UNAUTHENTICATED` | Missing, invalid or expired token. Also wrong login credentials (`INVALID_CREDENTIALS`) |
+| 403 | `FORBIDDEN` | Valid token, but the role may not call this endpoint |
+| 404 | `NOT_FOUND` | No such order, **or the order belongs to another customer** (rule 16: never reveal that it exists) |
+| 409 | `IDEMPOTENCY_KEY_REUSED` | Same `Idempotency-Key` as an earlier order, with a different payload |
+| 409 | `INVALID_STATE` | The action is not allowed in the order's current state |
+| 429 | `RATE_LIMITED` | Rate limit hit. Includes a `Retry-After` header (seconds) |
+| 500 | `INTERNAL` | Unexpected internal error (a bug). Generic message `"internal error"`. Details are only in the server log, under the correlationId |
+| 503 | `UPSTREAM_UNAVAILABLE` | A dependency is unavailable or timed out (Orchestrator down, 3 s gateway timeout, database unreachable) |
+
+500 and 503 are different on purpose. 503 means "temporary, retry later". 500 means "this is a bug, retrying will not help".
+
+## 1. Public API (gateway)
+
+### Roles and JWT
+
+Token: RS256 JWT, `Authorization: Bearer <token>`. Claims: `sub` (user id, UUID, which is the `customerId` for customers), `role` (`customer` | `support` | `ops_admin`), `iss`, `aud`, `iat`, `exp`. Lifetime 900 s (*proposed*). The role is read **only** from the token, never from the body (rule 16).
+
+| Endpoint | customer | support | ops_admin |
+|---|---|---|---|
+| `POST /auth/login` | anonymous | anonymous | anonymous |
+| `POST /orders` | yes | 403 | 403 |
+| `GET /orders/{id}` | own orders only (others: 404) | any order | any order |
+| `GET /orders/{id}/history` | own orders only (others: 404) | any order | any order |
+| `POST /orders/{id}/cancel` | own orders only (reason `CUSTOMER`) | 403 | any order (reason `OPS`) |
+| `GET /admin/exceptions` | 403 | yes | yes |
+| `POST /admin/orders/{id}/reconcile` | 403 | 403 | yes |
+
+### `POST /auth/login`
+
+Request:
+
+```json
+{ "username": "alice", "password": "synthetic-password" }
+```
+
+`200`:
+
+```json
+{ "accessToken": "<jwt>", "tokenType": "Bearer", "expiresIn": 900 }
+```
+
+Errors: `400` (missing fields), `401 INVALID_CREDENTIALS` (the same response whether the user is unknown or the password is wrong), `429`, `500`, `503`.
+
+### `POST /orders`
+
+Headers: `Authorization`, `Idempotency-Key` (required, 1 to 128 chars, `^[A-Za-z0-9_-]+$`).
+
+Request:
+
+```json
+{
+  "items": [
+    { "sku": "SKU-KEYBOARD-01", "quantity": 2, "unitPriceMinor": 125000 },
+    { "sku": "SKU-MOUSE-02", "quantity": 1, "unitPriceMinor": 45000 }
+  ],
+  "currency": "EGP"
+}
+```
+
+| Field | Rule |
+|---|---|
+| `items` | 1 to 50 lines, SKUs unique within the order |
+| `items[].sku` | `^[A-Z0-9][A-Z0-9-]{1,63}$` |
+| `items[].quantity` | integer 1 to 1000 |
+| `items[].unitPriceMinor` | integer >= 1. **Client-sent, simulation only** (no catalog service; see docs/decisions.md) |
+| `currency` | ISO-4217, `^[A-Z]{3}$` |
+
+The Orchestrator computes `totalMinor = sum(quantity * unitPriceMinor)`. `customerId` comes from the token, never from the body.
+
+`201 Created`, header `Location: /orders/{orderId}`, body = [Order](#order-object) (status `PENDING`).
+
+**Idempotency** (rule 10): the key is unique per customer (`UNIQUE(customer_id, idem_key)`). The request hash is SHA-256 of the canonical JSON body (keys sorted, `items` in the order sent).
+
+| Same key, ... | Response |
+|---|---|
+| same hash | The **original** response: `201` and the body stored when the order was created (its status is the one at creation time; use `GET /orders/{id}` for the current one). No new order |
+| different hash | `409 IDEMPOTENCY_KEY_REUSED` |
+
+Errors: `400`, `401`, `403`, `409`, `429`, `500`, `503`.
+
+### Order object
+
+Returned by `POST /orders`, `GET /orders/{id}` and the cancel endpoint.
+
+```json
+{
+  "orderId": "7d9f3a52-1c4e-4b8a-9e21-5f0c8d3b6a14",
+  "customerId": "3f1c9e2a-6b7d-4e58-a1c3-9d2e4f6b8a01",
+  "status": "PENDING",
+  "statusReason": null,
+  "cancelRequested": false,
+  "items": [
+    { "sku": "SKU-KEYBOARD-01", "quantity": 2, "unitPriceMinor": 125000 },
+    { "sku": "SKU-MOUSE-02", "quantity": 1, "unitPriceMinor": 45000 }
+  ],
+  "totalMinor": 295000,
+  "currency": "EGP",
+  "createdAt": "2026-11-22T10:15:30.123Z",
+  "updatedAt": "2026-11-22T10:15:30.123Z"
+}
+```
+
+| Field | Rule |
+|---|---|
+| `status` | `PENDING`, `STOCK_RESERVED`, `REJECTED_OUT_OF_STOCK`, `PAYMENT_PENDING`, `PAYMENT_UNKNOWN`, `CONFIRMED`, `CANCELLED` |
+| `statusReason` | `null`, or the reason for an end state: a cancel reason (`CUSTOMER`, `EXPIRED`, `PAYMENT_FAILED`, `OPS`) or a rejection reason (`OUT_OF_STOCK`, `UNKNOWN_SKU`, `INVALID_QUANTITY`) |
+| `cancelRequested` | `true` while a cancel is deferred because the payment outcome is not known yet |
+
+### `GET /orders/{id}`
+
+`200` [Order](#order-object). Errors: `401`, `404`, `429`, `500`, `503`. The gateway may serve it from a 2-second Redis cache that re-checks the owner (rule 15).
+
+### `GET /orders/{id}/history`
+
+`200`:
+
+```json
+{
+  "orderId": "7d9f3a52-1c4e-4b8a-9e21-5f0c8d3b6a14",
+  "entries": [
+    { "occurredAt": "2026-11-22T10:15:30.123Z", "fromStatus": null, "toStatus": "PENDING", "reason": null, "trigger": "OrderCreated" },
+    { "occurredAt": "2026-11-22T10:15:31.020Z", "fromStatus": "PENDING", "toStatus": "STOCK_RESERVED", "reason": null, "trigger": "InventoryReserved" }
+  ]
+}
+```
+
+`entries` are oldest first. `trigger` is the event type, or `PaymentOutcome`, `PaymentTimeout`, `CancelRequested`, `Expiry`. Errors: `401`, `404`, `429`, `500`, `503`.
+
+### `POST /orders/{id}/cancel`
+
+No body. The reason comes from the role: `customer` → `CUSTOMER`, `ops_admin` → `OPS`.
+
+| Current status | Response |
+|---|---|
+| `PENDING`, `STOCK_RESERVED` | `200` [Order](#order-object) with `status: "CANCELLED"`. The state change and OrderCancelled are written in one transaction |
+| `PAYMENT_PENDING`, `PAYMENT_UNKNOWN` | `202 Accepted`, body `{ "orderId": "...", "status": "PAYMENT_UNKNOWN", "cancelRequested": true }`. **Deferred, not executed** (rule 13): a charge may still succeed. Repeating the call returns 202 again |
+| `CONFIRMED`, `CANCELLED`, `REJECTED_OUT_OF_STOCK` | `409 INVALID_STATE` |
+
+When a deferred payment resolves (*proposed*, confirmed in Task 04/05): if the outcome is FAILED, the order becomes `CANCELLED` with reason `PAYMENT_FAILED` and stock is released. If it is CONFIRMED, the order becomes `CONFIRMED`, the cancel is **not** executed, and the order shows up in `/admin/exceptions` (refunds are out of scope).
+
+Errors: `401`, `403`, `404`, `409`, `429`, `500`, `503`.
+
+### `GET /admin/exceptions`
+
+Orders that need a human: status `PAYMENT_UNKNOWN`, or `cancelRequested = true`, or a deferred cancel that ended `CONFIRMED`. Query: `limit` (1 to 100, default 50).
+
+`200`:
+
+```json
+{
+  "items": [
+    {
+      "orderId": "7d9f3a52-1c4e-4b8a-9e21-5f0c8d3b6a14",
+      "status": "PAYMENT_UNKNOWN",
+      "cancelRequested": true,
+      "attemptId": "5e8a2c4f-7b1d-4f3a-9c6e-0d2b4f6a8c10",
+      "since": "2026-11-22T10:15:35.000Z",
+      "kind": "PAYMENT_UNKNOWN"
+    }
+  ]
+}
+```
+
+`kind`: `PAYMENT_UNKNOWN` | `CANCEL_DEFERRED` | `CANCEL_AFTER_CHARGE`. Errors: `400`, `401`, `403`, `429`, `500`, `503`.
+
+### `POST /admin/orders/{id}/reconcile`
+
+No body. Runs reconciliation for this order now: `GET /payments/{attemptId}` on the adapter (never charges), then applies the outcome.
+
+`200`:
+
+```json
+{ "orderId": "7d9f3a52-1c4e-4b8a-9e21-5f0c8d3b6a14", "status": "CONFIRMED", "paymentStatus": "CONFIRMED" }
+```
+
+`paymentStatus`: `PENDING` | `CONFIRMED` | `FAILED` | `NOT_FOUND`. Errors: `401`, `403`, `404`, `409 INVALID_STATE` (the order is not `PAYMENT_PENDING` or `PAYMENT_UNKNOWN`), `429`, `500`, `503` (adapter unavailable).
+
+## 2. Gateway to Order Orchestrator (internal)
+
+- Base URL `http://order-orchestrator:8080` (*proposed*), reachable on the compose network only.
+- **Same paths, bodies and status codes** as the public API above (except `/auth/login`, which the gateway handles itself).
+- The gateway forwards `Authorization` (the original JWT), `Idempotency-Key` and `X-Correlation-Id`. The Orchestrator **re-verifies the JWT itself** (RS256, rule 16) and derives `customerId` and role from it.
+- Gateway client timeout is 3 s. A timeout or connection error becomes `503 UPSTREAM_UNAVAILABLE`. An Orchestrator `500` stays `500` with the generic body. Upstream messages are never passed through.
+
+## 3. Orchestrator to Payment Adapter (internal)
+
+- Base URL `http://payment-adapter:8080` (*proposed*). Every request carries `X-Service-Token: <shared secret from env>` and `X-Correlation-Id`. Wrong or missing token → `401`.
+- Client timeout 3 s. **A timeout means UNKNOWN, never FAILED** (rule 11).
+
+### `POST /payments`
+
+The Orchestrator writes `payment_attempts` (status `INITIATING`) **before** this call and reuses the same `attemptId` on every retry.
+
+Request:
+
+```json
+{
+  "attemptId": "5e8a2c4f-7b1d-4f3a-9c6e-0d2b4f6a8c10",
+  "orderId": "7d9f3a52-1c4e-4b8a-9e21-5f0c8d3b6a14",
+  "amountMinor": 295000,
+  "currency": "EGP",
+  "callbackUrl": "http://order-orchestrator:8080/internal/payment-callbacks"
+}
+```
+
+`200`:
+
+```json
+{ "attemptId": "5e8a2c4f-7b1d-4f3a-9c6e-0d2b4f6a8c10", "status": "PENDING" }
+```
+
+`status`: `PENDING` (the outcome arrives by callback) | `CONFIRMED` | `FAILED`.
+
+Idempotent by `attemptId`: repeating the same request returns the current state of the existing payment and **never charges twice**. The same `attemptId` with a different `orderId`, `amountMinor` or `currency` → `409`. Other errors: `400`, `401`, `5xx` (the Orchestrator treats 5xx and timeouts as UNKNOWN).
+
+How the adapter picks an outcome (scenarios) is defined in the payment task and is not part of this contract yet.
+
+### `GET /payments/{attemptId}`
+
+Never charges. `200`:
+
+```json
+{
+  "attemptId": "5e8a2c4f-7b1d-4f3a-9c6e-0d2b4f6a8c10",
+  "orderId": "7d9f3a52-1c4e-4b8a-9e21-5f0c8d3b6a14",
+  "status": "CONFIRMED",
+  "amountMinor": 295000,
+  "currency": "EGP",
+  "updatedAt": "2026-11-22T10:15:36.500Z"
+}
+```
+
+`404`: no payment was ever created for this `attemptId` (the POST never arrived). The Orchestrator may then safely `POST /payments` again with the same `attemptId`. Other errors: `401`, `5xx`.
+
+### Payment callback: `POST /internal/payment-callbacks` (adapter to Orchestrator)
+
+Sent to the `callbackUrl` from the payment request. Internal only, never routed through the gateway.
+
+Headers:
+
+| Header | Value |
+|---|---|
+| `X-OF-Timestamp` | Unix time in **seconds**, decimal string, e.g. `1795342536` |
+| `X-OF-Signature` | lowercase hex of `HMAC-SHA256(secret, timestamp + "." + rawBody)` |
+| `X-Correlation-Id` | the correlationId from the payment request |
+
+Body:
+
+```json
+{
+  "providerEventId": "a4c6e8f0-2b4d-4f6a-8c0e-1a3c5e7f9b21",
+  "attemptId": "5e8a2c4f-7b1d-4f3a-9c6e-0d2b4f6a8c10",
+  "orderId": "7d9f3a52-1c4e-4b8a-9e21-5f0c8d3b6a14",
+  "status": "CONFIRMED",
+  "occurredAt": "2026-11-22T10:15:36.500Z"
+}
+```
+
+`status`: `CONFIRMED` | `FAILED`. `providerEventId` is unique per callback event. A retry of the same callback reuses it, but is **signed again with a fresh timestamp**. Otherwise a callback retried after 5 minutes would always fail the skew check.
+
+Verification order on the Orchestrator (rule 12):
+
+1. Read the **raw body bytes**. Do not parse JSON yet.
+2. Reject if `X-OF-Timestamp` is missing or more than **5 minutes** from server time → `401`.
+3. Compute the HMAC over `timestamp + "." + rawBody` and compare it with `X-OF-Signature` in **constant time** → `401` on mismatch.
+4. Parse and validate the JSON → `400` if malformed.
+5. `INSERT INTO callback_inbox (provider_event_id, ...)`. If it already exists, it is a duplicate: respond `200` and do nothing else.
+
+| Response | Meaning to the adapter |
+|---|---|
+| `200` | Accepted or duplicate. Stop retrying |
+| `400` | Malformed. Do not retry |
+| `401` | Bad signature or skew. Do not retry |
+| `5xx` / timeout | Retry later with backoff, using the same `providerEventId` |
