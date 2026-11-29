@@ -197,3 +197,41 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - SIGINT/SIGTERM triggers `Shutdown` with `ORCHESTRATOR_SHUTDOWN_TIMEOUT` (default 10 s).
   - The listen address defaults to `:8080` for the compose network; `dev.ps1 run-orchestrator` binds `127.0.0.1:8080`.
 - **Dev tools:** `scripts/dev-token.mjs` signs DEV-ONLY tokens with `keys/private.pem` (Node crypto only, synthetic users alice, bob, sam (support) and olga (ops_admin)). `scripts/demo-orders.ps1` runs 8 PASS/FAIL steps against a running instance.
+
+## ADR-020: Transactional outbox and a single-leader relay (franz-go)
+
+- **Date:** 2026-11-29 (Task 06)
+- **Kafka client:** `github.com/twmb/franz-go` **v1.22.3** (2026-11-09), the pure-Go client suggested in the task. It is widely used, has no cgo (unlike confluent-kafka-go, which needs librdkafka), and offers idempotent producing and synchronous `ProduceSync`.
+- **Producer settings:**
+  - `RequiredAcks(AllISRAcks())`, i.e. acks=all;
+  - idempotent writes, which are franz-go's default and require acks=all;
+  - `StickyKeyPartitioner(nil)`, the same murmur2 key hashing as the Java client;
+  - `ProducerLinger(0)`;
+  - delivery timeout 30 s.
+  Auto topic creation stays off (franz-go's default; the broker also has it disabled).
+- **Outbox table:** `orders.outbox(seq identity, event_id unique, topic, msg_key, event_type, payload json, created_at, published_at)`.
+  - `payload` is `json`, not `jsonb`, so the bytes published are exactly the bytes serialized.
+  - `msg_key` holds the orderId, so the relay never parses the payload.
+  - A partial index on `seq WHERE published_at IS NULL` serves the relay's single query.
+- **Same transaction:**
+  - `CreateOrder` inserts OrderCreated after the history row, inside the transaction of Task 04.
+  - `ApplyTransition` now writes one outbox row per Effect (OrderConfirmed / OrderCancelled). Task 04's `ErrEffectsNotSupported` guard is removed.
+  - The envelope's `occurredAt` is the database clock of the change (`created_at`, or `RETURNING updated_at`).
+  - `causationId` = `correlationId` for OrderCreated (HTTP-caused). For transitions, the caller passes a `store.Cause`.
+- **Why seq order is safe per order:** identity values are taken at insert time, while transactions commit in their own order. Across *different* orders, seq order can differ from commit order, and that is harmless: only per-key order matters, and the relay always reads `WHERE published_at IS NULL`, never a "last seq" cursor, so a late-committing lower seq is still published. Within *one* order, every transaction that writes its event locks the order row first (the INSERT, or the compare-and-set UPDATE, which comes first in `ApplyTransition` for this reason). A second transaction for the same order therefore takes its seq only after the first commits.
+- **Relay:**
+  - **Leader:** `pg_try_advisory_lock(RELAY_LOCK_KEY)` on a **dedicated** `pgx.Conn`, not a pool connection: the lock belongs to that session. All outbox reads and updates run on that same connection, so if the session dies, the lock is released and the next query fails. The relay steps down instead of publishing as a "ghost leader". Followers retry the lock every 4 poll intervals.
+  - **Publishing:** read up to `RELAY_BATCH_SIZE` rows `ORDER BY seq`, and for each row send synchronously, wait for the ack, then `UPDATE ... SET published_at = now() WHERE seq = $1 AND published_at IS NULL`.
+  - **On a send error:** keep the lock and retry the **same** row after a backoff; never skip ahead. On a database error, step down.
+  - **Guarantee:** at-least-once with per-order ordering. A crash between the ack and the UPDATE republishes one row, and consumers dedupe by `eventId` (rule 3).
+- **Shutdown order:** HTTP drains first, then the relay context is cancelled, then the producer and pool close.
+- **Config:** `KAFKA_BROKERS` (127.0.0.1:9092), `RELAY_ENABLED` (true), `RELAY_LOCK_KEY` (7351662140021), `RELAY_POLL_INTERVAL` (250ms), `RELAY_BATCH_SIZE` (100).
+- **Packages added:**
+  - `internal/events`: envelope builders, no I/O.
+  - `internal/events/contracttest`: a test helper that runs `scripts/validate-contracts.mjs --event`.
+  - `internal/relay` was already in the layout.
+  - `validate-contracts.mjs` gained `--event <file>...`, where an event must PASS a known schema.
+- **Tests and their limits:**
+  - The crash test stops relay A through the `AfterPublish` hook **after the Kafka ack and before the UPDATE**. That is the only state a SIGKILL can leave that matters. It is an in-process simulation, not an OS-level kill.
+  - The orchestrator's own `main_test` runs with `RELAY_ENABLED=false`, so no second relay competes with the relay tests running in parallel. The relay wiring in `main` is exercised by `scripts/demo-outbox.ps1`.
+  - Do not run `dev.ps1 run-orchestrator` while `dev.ps1 test` runs, for the same reason.
