@@ -29,6 +29,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 up
 | `.\scripts\dev.ps1 logs [service]` | Follows logs (`kafka`, `postgres`, `redis`, or all) |
 | `.\scripts\dev.ps1 down` | Stops the containers and **keeps** the data |
 | `.\scripts\dev.ps1 reset` | **Deletes** all volumes and starts fresh (asks first; `-Force` skips the prompt). Needed after changing DB passwords or `KAFKA_CLUSTER_ID` |
+| `.\scripts\dev.ps1 test` | Order Orchestrator: gofmt check, `go vet`, `go test` (needs Go 1.26+) |
 | `.\scripts\dev.ps1 contracts` | Validates every sample in `contracts/samples/` against the JSON Schemas (runs `npm ci` in `scripts/` the first time) |
 | `node scripts/gen-keys.mjs [--force]` | Dev RS256 key pair in `./keys/` (git-ignored) |
 
@@ -53,7 +54,7 @@ docker-compose.yml        platform, no published ports (rule 17)
 docker-compose.dev.yml    dev-only loopback ports
 db/init.sql               schemas + per-service roles (passwords from env)
 scripts/                  dev.ps1, create-topics.ps1, verify-platform.ps1, gen-keys.mjs, validate-contracts.mjs
-services/                 (later tasks)
+services/                 order-orchestrator (Go); other services in later tasks
 contracts/                event envelope + event schemas, topics, HTTP contracts, samples
 docs/decisions.md         ADRs
 ```
