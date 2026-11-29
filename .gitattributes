@@ -9,3 +9,9 @@
 *.ps1   text eol=crlf
 
 *.pem   binary
+
+# gofmt requires LF; with core.autocrlf=true a Windows checkout would
+# otherwise turn every Go file into a gofmt failure.
+*.go    text eol=lf
+go.mod  text eol=lf
+go.sum  text eol=lf
