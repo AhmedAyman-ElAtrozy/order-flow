@@ -31,6 +31,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 up
 | `.\scripts\dev.ps1 reset` | **Deletes** all volumes and starts fresh (asks first; `-Force` skips the prompt). Needed after changing DB passwords or `KAFKA_CLUSTER_ID` |
 | `.\scripts\dev.ps1 test` | Order Orchestrator: gofmt check, `go vet`, `go test` (needs Go 1.26+) |
 | `.\scripts\dev.ps1 run-orchestrator` | Runs the Order Orchestrator on `127.0.0.1:8080` (DB password from `.env`, key `keys/public.pem`). Then `.\scripts\demo-orders.ps1` runs an 8-step PASS/FAIL demo |
+| `.\scripts\demo-outbox.ps1` | With `run-orchestrator` running: creates an order, reads its OrderCreated event back with the Kafka console consumer, validates it against contracts/ |
 | `node scripts/dev-token.mjs [--user alice\|bob\|sam\|olga] [--ttl 900]` | DEV-ONLY RS256 token signed with `keys/private.pem` (synthetic users) |
 | `.\scripts\dev.ps1 contracts` | Validates every sample in `contracts/samples/` against the JSON Schemas (runs `npm ci` in `scripts/` the first time) |
 | `node scripts/gen-keys.mjs [--force]` | Dev RS256 key pair in `./keys/` (git-ignored) |

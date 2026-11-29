@@ -12,6 +12,7 @@
 //
 // Exit code: 0 when all expectations hold, 1 otherwise.
 // Usage: node scripts/validate-contracts.mjs   (run `npm ci` in scripts/ first)
+//        node scripts/validate-contracts.mjs --event <file.json> ...   (produced events)
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
@@ -90,6 +91,27 @@ function check(file) {
     return { outcome: 'REJECT', label, detail: formatErrors(entry.validate.errors) };
   }
   return { outcome: 'PASS', label, detail: '' };
+}
+
+// --event mode: validate events a service actually produced (Task 06 test
+// and scripts/demo-outbox.ps1). Each file must PASS a known event schema; an
+// unknown type is a FAIL here, because a producer must only emit known events.
+//   node scripts/validate-contracts.mjs --event produced.json [more.json ...]
+const eventFlag = process.argv.indexOf('--event');
+if (eventFlag > 0) {
+  const files = process.argv.slice(eventFlag + 1);
+  if (files.length === 0) {
+    console.error('usage: node scripts/validate-contracts.mjs --event <file.json> ...');
+    process.exit(1);
+  }
+  let bad = 0;
+  for (const file of files) {
+    const r = check(file);
+    const ok = r.outcome === 'PASS';
+    if (!ok) bad++;
+    console.log(`  ${ok ? 'PASS' : `FAIL(${r.outcome})`}  ${basename(file)}  ${r.label}${r.detail ? `: ${r.detail}` : ''}`);
+  }
+  process.exit(bad === 0 ? 0 : 1);
 }
 
 const pad = (s, n) => (s.length >= n ? s : s + ' '.repeat(n - s.length));

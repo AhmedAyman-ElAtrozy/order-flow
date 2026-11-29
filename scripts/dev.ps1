@@ -68,21 +68,27 @@ function Invoke-Up {
     Step 'Platform is up. Next: .\scripts\dev.ps1 verify'
 }
 
-function Invoke-Contracts {
+# Ensure-ValidatorDeps installs exactly what scripts/package-lock.json pins
+# (ajv, ajv-formats). Used by 'contracts' and by 'test' (the Go tests run the
+# same validator on events the Orchestrator really produced).
+function Ensure-ValidatorDeps {
     if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
         Write-Host 'node not found: install Node.js 20 or newer' -ForegroundColor Red
         exit 1
     }
     $scriptsDir = Join-Path $Root 'scripts'
-    # npm ci installs exactly what package-lock.json pins (ajv, ajv-formats).
     if (-not (Test-Path (Join-Path (Join-Path $scriptsDir 'node_modules') 'ajv'))) {
         Step 'Installing pinned validator dependencies (npm ci in scripts/)'
         Push-Location $scriptsDir
         try { & npm ci --no-audit --no-fund --loglevel=error } finally { Pop-Location }
         if ($LASTEXITCODE -ne 0) { Write-Host 'npm ci failed' -ForegroundColor Red; exit 1 }
     }
+}
+
+function Invoke-Contracts {
+    Ensure-ValidatorDeps
     Step 'Validating contracts/samples against contracts/schemas'
-    & node (Join-Path $scriptsDir 'validate-contracts.mjs')
+    & node (Join-Path (Join-Path $Root 'scripts') 'validate-contracts.mjs')
     exit $LASTEXITCODE
 }
 
@@ -92,9 +98,11 @@ function Invoke-Test {
         exit 1
     }
     $orchestrator = Join-Path $Root 'services\order-orchestrator'
+    Ensure-ValidatorDeps
 
-    # Integration tests connect to the dev Postgres as orders_svc. A missing
-    # DB fails the run instead of skipping the tests.
+    # Integration tests connect to the dev Postgres as orders_svc and to Kafka
+    # on 127.0.0.1:9092. A missing DB or broker fails the run instead of
+    # skipping the tests.
     $saved = Set-OrchestratorEnv @{ 'ORDERFLOW_INTEGRATION' = 'require' }
 
     Push-Location $orchestrator
@@ -112,7 +120,7 @@ function Invoke-Test {
         & go vet ./...
         if ($LASTEXITCODE -ne 0) { exit 1 }
         Write-Host '    OK'
-        Step 'go test ./... (no cache, integration tests against the dev Postgres)'
+        Step 'go test ./... (no cache, integration tests against the dev Postgres and Kafka)'
         & go test -count=1 ./...
         exit $LASTEXITCODE
     }
