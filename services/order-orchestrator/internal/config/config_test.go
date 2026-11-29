@@ -27,6 +27,26 @@ func TestDefaults(t *testing.T) {
 	if cfg.JWT != wantJWT {
 		t.Errorf("jwt defaults %+v", cfg.JWT)
 	}
+	r := cfg.Relay
+	if len(r.Brokers) != 1 || r.Brokers[0] != "127.0.0.1:9092" || !r.Enabled || r.LockKey != 7_351_662_140_021 ||
+		r.PollInterval != 250*time.Millisecond || r.BatchSize != 100 {
+		t.Errorf("relay defaults %+v", r)
+	}
+}
+
+func TestRelaySettings(t *testing.T) {
+	cfg, err := LoadFrom(lookupFrom(map[string]string{
+		"ORDERS_DB_PASSWORD": "x", "KAFKA_BROKERS": "kafka:19092, other:9092", "RELAY_ENABLED": "false",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Relay.Brokers) != 2 || cfg.Relay.Brokers[1] != "other:9092" || cfg.Relay.Enabled {
+		t.Errorf("relay %+v", cfg.Relay)
+	}
+	if _, err := LoadFrom(lookupFrom(map[string]string{"ORDERS_DB_PASSWORD": "x", "RELAY_ENABLED": "maybe"})); err == nil {
+		t.Error("RELAY_ENABLED=maybe must fail")
+	}
 }
 
 func TestInvalidDuration(t *testing.T) {

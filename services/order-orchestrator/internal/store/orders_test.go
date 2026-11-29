@@ -144,7 +144,7 @@ func TestReplaySameKeySamePayloadReturnsOriginal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ApplyTransition(ctx, before, out, uuid.NewString()); err != nil {
+	if err := s.ApplyTransition(ctx, before, out, newCause()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -249,7 +249,7 @@ func TestApplyTransitionCompareAndSet(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return s.ApplyTransition(ctx, before, out, uuid.NewString())
+		return s.ApplyTransition(ctx, before, out, newCause())
 	}
 
 	pending := res.Order.Domain()
@@ -275,8 +275,7 @@ func TestApplyTransitionCompareAndSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	confirmOut, _ := order.Transition(snap, order.PaymentConfirmed{})
-	confirmOut.Effects = nil // the effect guard is tested separately; here we test the CAS
-	if err := s.ApplyTransition(ctx, snap, confirmOut, uuid.NewString()); !errors.Is(err, store.ErrConcurrentUpdate) {
+	if err := s.ApplyTransition(ctx, snap, confirmOut, newCause()); !errors.Is(err, store.ErrConcurrentUpdate) {
 		t.Fatalf("confirm on stale flag: err = %v, want ErrConcurrentUpdate", err)
 	}
 	cur := mustGet(t, s, id, cust)
@@ -302,26 +301,6 @@ func TestApplyTransitionCompareAndSet(t *testing.T) {
 	}
 }
 
-func TestApplyTransitionRefusesEffectsUntilOutbox(t *testing.T) {
-	pool := storetest.Pool(t)
-	s := store.New(pool)
-	ctx := context.Background()
-	cust := storetest.NewCustomer(t, pool)
-
-	res, err := s.CreateOrder(ctx, newOrder(cust, "effects", 1))
-	if err != nil {
-		t.Fatal(err)
-	}
-	before := res.Order.Domain()
-	out, _ := order.Transition(before, order.CancelRequested{Reason: order.ReasonCustomer})
-	if err := s.ApplyTransition(ctx, before, out, uuid.NewString()); !errors.Is(err, store.ErrEffectsNotSupported) {
-		t.Fatalf("err = %v, want ErrEffectsNotSupported", err)
-	}
-	if cur := mustGet(t, s, before.ID, cust); cur.Status != order.StatusPending {
-		t.Fatalf("nothing may be written without the outbox, status = %s", cur.Status)
-	}
-}
-
 func TestApplyTransitionNotAppliedWritesNothing(t *testing.T) {
 	pool := storetest.Pool(t)
 	s := store.New(pool)
@@ -334,7 +313,7 @@ func TestApplyTransitionNotAppliedWritesNothing(t *testing.T) {
 	}
 	before := res.Order.Domain()
 	out, _ := order.Transition(before, order.PaymentConfirmed{}) // stale in PENDING
-	if err := s.ApplyTransition(ctx, before, out, uuid.NewString()); err != nil {
+	if err := s.ApplyTransition(ctx, before, out, newCause()); err != nil {
 		t.Fatal(err)
 	}
 	if got := count(t, pool, `SELECT count(*) FROM order_history WHERE order_id = $1`, before.ID); got != 1 {
@@ -349,4 +328,9 @@ func mustGet(t *testing.T, s *store.Store, id, owner string) store.OrderRecord {
 		t.Fatal(err)
 	}
 	return r
+}
+
+func newCause() store.Cause {
+	c := uuid.NewString()
+	return store.Cause{CorrelationID: c, CausationID: c}
 }

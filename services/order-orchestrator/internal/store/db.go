@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"log/slog"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -25,6 +26,8 @@ var migrationsFS embed.FS
 // Store wraps the connection pool.
 type Store struct {
 	pool *pgxpool.Pool
+	// beforeCommitHook is nil in production; tests set it (export_test.go).
+	beforeCommitHook func(context.Context, pgx.Tx) error
 }
 
 // New returns a Store on an open pool.

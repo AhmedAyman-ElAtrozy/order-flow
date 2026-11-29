@@ -43,6 +43,10 @@ func TestRunServesAndShutsDownGracefully(t *testing.T) {
 	t.Setenv("ORCHESTRATOR_HTTP_ADDR", addr)
 	t.Setenv("JWT_PUBLIC_KEY_PATH", pubPath)
 	t.Setenv("ORCHESTRATOR_SHUTDOWN_TIMEOUT", "5s")
+	// The relay tests (internal/relay) assert which relay published which
+	// row; a second relay here, running in a parallel test binary, would
+	// race them. The relay wiring is exercised by scripts/demo-outbox.ps1.
+	t.Setenv("RELAY_ENABLED", "false")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
