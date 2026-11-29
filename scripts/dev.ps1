@@ -8,6 +8,7 @@
   .\scripts\dev.ps1 logs kafka      # follow logs (all services if omitted)
   .\scripts\dev.ps1 down            # stop, KEEP data
   .\scripts\dev.ps1 reset           # stop, DELETE volumes (asks first; -Force skips), start again
+  .\scripts\dev.ps1 contracts       # validate contracts/samples against contracts/schemas
 
   If script execution is blocked:
   powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 up
@@ -15,7 +16,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('up', 'down', 'logs', 'reset', 'verify')]
+    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts')]
     [string]$Command,
 
     [Parameter(Position = 1)]
@@ -65,6 +66,24 @@ function Invoke-Up {
     Step 'Platform is up. Next: .\scripts\dev.ps1 verify'
 }
 
+function Invoke-Contracts {
+    if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+        Write-Host 'node not found: install Node.js 20 or newer' -ForegroundColor Red
+        exit 1
+    }
+    $scriptsDir = Join-Path $Root 'scripts'
+    # npm ci installs exactly what package-lock.json pins (ajv, ajv-formats).
+    if (-not (Test-Path (Join-Path (Join-Path $scriptsDir 'node_modules') 'ajv'))) {
+        Step 'Installing pinned validator dependencies (npm ci in scripts/)'
+        Push-Location $scriptsDir
+        try { & npm ci --no-audit --no-fund --loglevel=error } finally { Pop-Location }
+        if ($LASTEXITCODE -ne 0) { Write-Host 'npm ci failed' -ForegroundColor Red; exit 1 }
+    }
+    Step 'Validating contracts/samples against contracts/schemas'
+    & node (Join-Path $scriptsDir 'validate-contracts.mjs')
+    exit $LASTEXITCODE
+}
+
 Push-Location $Root
 try {
     switch ($Command) {
@@ -93,6 +112,7 @@ try {
             & (Join-Path $PSScriptRoot 'verify-platform.ps1')
             exit $LASTEXITCODE
         }
+        'contracts' { Invoke-Contracts }
     }
 }
 finally {
