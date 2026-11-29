@@ -103,11 +103,11 @@ The Orchestrator computes `totalMinor = sum(quantity * unitPriceMinor)`. `custom
 
 `201 Created`, header `Location: /orders/{orderId}`, body = [Order](#order-object) (status `PENDING`).
 
-**Idempotency** (rule 10): the key is unique per customer (`UNIQUE(customer_id, idem_key)`). The request hash is SHA-256 of the canonical JSON body (keys sorted, `items` in the order sent).
+**Idempotency** (rule 10): the key is unique per customer (`UNIQUE(customer_id, idem_key)`). The request hash is SHA-256 of a canonical form of the body: compact JSON with keys sorted, `{"currency":...,"items":[{"quantity":...,"sku":...,"unitPriceMinor":...}]}`, with **`items` sorted by `sku`**. SKUs are unique within an order, so the same lines sent in a different order count as the same payload (a replay, not a 409).
 
 | Same key, ... | Response |
 |---|---|
-| same hash | The **original** response: `201` and the body stored when the order was created (its status is the one at creation time; use `GET /orders/{id}` for the current one). No new order |
+| same hash | The **original** response: `201` and the order exactly as it was when created (status `PENDING`, `updatedAt` = `createdAt`, even if the order has moved on since; use `GET /orders/{id}` for the current state). No new order |
 | different hash | `409 IDEMPOTENCY_KEY_REUSED` |
 
 Errors: `400`, `401`, `403`, `409`, `429`, `500`, `503`.
@@ -158,7 +158,7 @@ Returned by `POST /orders`, `GET /orders/{id}` and the cancel endpoint.
 }
 ```
 
-`entries` are oldest first. `trigger` is the event type, or `PaymentOutcome`, `PaymentTimeout`, `CancelRequested`, `Expiry`. Errors: `401`, `404`, `429`, `500`, `503`.
+`entries` are oldest first. `trigger` is the domain event that caused the entry: `OrderCreated` (first entry, `fromStatus` null), `InventoryReserved`, `InventoryRejected`, `PaymentInitiated`, `PaymentConfirmed`, `PaymentFailed`, `PaymentTimedOut`, `CancelRequested`, `ExpiryElapsed`. A deferred cancel is an entry with `fromStatus` = `toStatus` and trigger `CancelRequested`. Errors: `401`, `404`, `429`, `500`, `503`.
 
 ### `POST /orders/{id}/cancel`
 
