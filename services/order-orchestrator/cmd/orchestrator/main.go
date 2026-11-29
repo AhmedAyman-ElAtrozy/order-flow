@@ -16,6 +16,7 @@ import (
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/config"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/httpapi"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/intake"
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/relay"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store"
 )
 
@@ -66,6 +67,30 @@ func run(ctx context.Context, log *slog.Logger) error {
 		Log:      log,
 	})
 
+	// Outbox relay. Every instance runs one; the advisory lock makes exactly
+	// one of them publish. It has its own context so it stops only after the
+	// HTTP server has drained (anything left is published on the next start).
+	relayCtx, stopRelay := context.WithCancel(context.Background())
+	defer stopRelay()
+	relayDone := make(chan error, 1)
+	if cfg.Relay.Enabled {
+		pub, err := relay.NewKafkaPublisher(cfg.Relay.Brokers, "order-orchestrator-relay")
+		if err != nil {
+			return err
+		}
+		defer pub.Close()
+		rl := relay.New(pool.Config().ConnConfig, pub, relay.Config{
+			LockKey:      cfg.Relay.LockKey,
+			BatchSize:    cfg.Relay.BatchSize,
+			PollInterval: cfg.Relay.PollInterval,
+		}, log)
+		go func() { relayDone <- rl.Run(relayCtx) }()
+		log.Info("outbox relay started", "brokers", cfg.Relay.Brokers, "lockKey", cfg.Relay.LockKey)
+	} else {
+		relayDone <- nil
+		log.Warn("outbox relay disabled (RELAY_ENABLED=false): events stay in the outbox")
+	}
+
 	srv := &http.Server{
 		Addr:              cfg.HTTP.Addr,
 		Handler:           handler,
@@ -94,6 +119,13 @@ func run(ctx context.Context, log *slog.Logger) error {
 		return err
 	}
 	if err := <-serveErr; !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	// The relay stops between records: a record is either acked and marked,
+	// acked and not marked (republished next start, consumers dedupe), or
+	// not sent. Nothing is lost.
+	stopRelay()
+	if err := <-relayDone; err != nil {
 		return err
 	}
 	log.Info("shutdown complete")
