@@ -9,6 +9,7 @@
   .\scripts\dev.ps1 down            # stop, KEEP data
   .\scripts\dev.ps1 reset           # stop, DELETE volumes (asks first; -Force skips), start again
   .\scripts\dev.ps1 contracts       # validate contracts/samples against contracts/schemas
+  .\scripts\dev.ps1 test            # orchestrator: gofmt check, go vet, go test
 
   If script execution is blocked:
   powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 up
@@ -16,7 +17,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts')]
+    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test')]
     [string]$Command,
 
     [Parameter(Position = 1)]
@@ -84,6 +85,36 @@ function Invoke-Contracts {
     exit $LASTEXITCODE
 }
 
+function Invoke-Test {
+    if (-not (Get-Command go -ErrorAction SilentlyContinue)) {
+        Write-Host 'go not found: install Go 1.26 or newer' -ForegroundColor Red
+        exit 1
+    }
+    $orchestrator = Join-Path $Root 'services\order-orchestrator'
+    Push-Location $orchestrator
+    try {
+        Step 'gofmt check (services/order-orchestrator)'
+        $unformatted = & gofmt -l .
+        if ($LASTEXITCODE -ne 0) { Write-Host 'gofmt failed' -ForegroundColor Red; exit 1 }
+        if ($unformatted) {
+            Write-Host 'Not gofmt-formatted (run: gofmt -w .):' -ForegroundColor Red
+            $unformatted | ForEach-Object { Write-Host "  $_" }
+            exit 1
+        }
+        Write-Host '    OK'
+        Step 'go vet ./...'
+        & go vet ./...
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        Write-Host '    OK'
+        Step 'go test ./... (no cache)'
+        & go test -count=1 ./...
+        exit $LASTEXITCODE
+    }
+    finally {
+        Pop-Location
+    }
+}
+
 Push-Location $Root
 try {
     switch ($Command) {
@@ -113,6 +144,7 @@ try {
             exit $LASTEXITCODE
         }
         'contracts' { Invoke-Contracts }
+        'test' { Invoke-Test }
     }
 }
 finally {
