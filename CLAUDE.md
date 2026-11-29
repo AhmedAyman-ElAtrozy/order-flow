@@ -109,6 +109,7 @@ JSON field names are camelCase. Database columns are snake_case. Never rename a 
 - Every log line touching an order includes `orderId` and `correlationId`. `correlationId` is generated at the gateway and propagated through HTTP headers and the Kafka envelope.
 - Config comes from env vars with documented defaults. No secrets in git. Seed data is synthetic only.
 - Commits: small, one concern each, format `type(scope): summary`.
+- Never add "Co-Authored-By" trailers or "Generated with Claude Code" lines to commits or pull request descriptions.
 
 ## Working with Ahmed
 
