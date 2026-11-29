@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -68,11 +69,27 @@ type JWT struct {
 	Leeway        time.Duration
 }
 
+// Relay is the outbox relay and its Kafka producer.
+//
+//	KAFKA_BROKERS        default 127.0.0.1:9092 (comma-separated; in compose: kafka:19092)
+//	RELAY_ENABLED        default true
+//	RELAY_LOCK_KEY       default 7351662140021 (advisory lock id; same for all instances)
+//	RELAY_POLL_INTERVAL  default 250ms (idle wait when the outbox is empty)
+//	RELAY_BATCH_SIZE     default 100
+type Relay struct {
+	Brokers      []string
+	Enabled      bool
+	LockKey      int64
+	PollInterval time.Duration
+	BatchSize    int
+}
+
 // Config is the whole Orchestrator configuration.
 type Config struct {
-	DB   DB
-	HTTP HTTP
-	JWT  JWT
+	DB    DB
+	HTTP  HTTP
+	JWT   JWT
+	Relay Relay
 }
 
 // ErrMissing is returned when a required variable is unset or empty.
@@ -105,6 +122,13 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 			Audience:      r.str("JWT_AUDIENCE", "orderflow"),
 			Leeway:        r.duration("JWT_LEEWAY", 30*time.Second),
 		},
+		Relay: Relay{
+			Brokers:      r.list("KAFKA_BROKERS", "127.0.0.1:9092"),
+			Enabled:      r.boolean("RELAY_ENABLED", true),
+			LockKey:      r.int64("RELAY_LOCK_KEY", 7_351_662_140_021),
+			PollInterval: r.duration("RELAY_POLL_INTERVAL", 250*time.Millisecond),
+			BatchSize:    r.integer("RELAY_BATCH_SIZE", 100, 1, 10000),
+		},
 	}
 	if len(r.errs) > 0 {
 		return Config{}, errors.Join(r.errs...)
@@ -130,6 +154,45 @@ func (r *reader) required(key string) string {
 		r.errs = append(r.errs, fmt.Errorf("%w: %s", ErrMissing, key))
 	}
 	return v
+}
+
+func (r *reader) list(key, def string) []string {
+	var out []string
+	for _, p := range strings.Split(r.str(key, def), ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	if len(out) == 0 {
+		r.errs = append(r.errs, fmt.Errorf("%s: want at least one host:port", key))
+	}
+	return out
+}
+
+func (r *reader) boolean(key string, def bool) bool {
+	v, ok := r.lookup(key)
+	if !ok || v == "" {
+		return def
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		r.errs = append(r.errs, fmt.Errorf("%s=%q: want true or false", key, v))
+		return def
+	}
+	return b
+}
+
+func (r *reader) int64(key string, def int64) int64 {
+	v, ok := r.lookup(key)
+	if !ok || v == "" {
+		return def
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil {
+		r.errs = append(r.errs, fmt.Errorf("%s=%q: want a 64-bit integer", key, v))
+		return def
+	}
+	return n
 }
 
 func (r *reader) duration(key string, def time.Duration) time.Duration {
