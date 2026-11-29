@@ -1,0 +1,67 @@
+// Package httpapi is the Orchestrator's internal HTTP API
+// (contracts/http.md, "Gateway to Order Orchestrator"). It verifies the JWT
+// itself, maps errors to the contract's status codes and error body, and
+// stays thin: the decisions live in internal/intake, internal/order and
+// internal/store.
+package httpapi
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/intake"
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store"
+)
+
+// OrderCreator is the intake use case.
+type OrderCreator interface {
+	CreateOrder(ctx context.Context, req intake.Request) (store.CreateResult, error)
+}
+
+// OrderReader reads orders with owner scoping ("" = any owner).
+type OrderReader interface {
+	GetOrder(ctx context.Context, id, ownerID string) (store.OrderRecord, error)
+	GetHistory(ctx context.Context, id, ownerID string) ([]store.HistoryRow, error)
+}
+
+// Deps are the handler's collaborators, wired in cmd/orchestrator.
+type Deps struct {
+	Creator  OrderCreator
+	Reader   OrderReader
+	Verifier *Verifier
+	// Ready reports whether dependencies (the database) are reachable.
+	Ready func(ctx context.Context) error
+	Log   *slog.Logger
+	// RequestTimeout bounds the work of one request (default 5s). It is
+	// above the gateway's 3s client timeout so the gateway gives up first.
+	RequestTimeout time.Duration
+}
+
+// New returns the API handler with all middleware applied.
+func New(d Deps) http.Handler {
+	if d.RequestTimeout == 0 {
+		d.RequestTimeout = 5 * time.Second
+	}
+	a := &api{Deps: d}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", a.healthz)
+	mux.HandleFunc("GET /readyz", a.readyz)
+
+	mux.Handle("POST /orders", a.authed(a.createOrder))
+	mux.Handle("GET /orders/{id}", a.authed(a.getOrder))
+	mux.Handle("GET /orders/{id}/history", a.authed(a.getHistory))
+	mux.Handle("POST /orders/{id}/cancel", a.authed(a.cancelOrder))
+
+	// Everything else, including a known path with the wrong method, is a
+	// contract-shaped 404 (405 is not in the contract's status list).
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, r, http.StatusNotFound, codeNotFound, "no such route")
+	})
+
+	return a.withCorrelation(a.withRequestLog(a.withRecover(a.withTimeout(mux))))
+}
+
+type api struct{ Deps }
