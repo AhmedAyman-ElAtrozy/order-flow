@@ -119,3 +119,18 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
 - **Decision:** `scripts/validate-contracts.mjs` uses `ajv` **8.20.0** (`ajv/dist/2020` for draft 2020-12) and `ajv-formats` **3.0.1**, pinned exactly in `scripts/package.json` with a lockfile, and installed with `npm ci`. ajv-formats is required: without it, `format: uuid` and `format: date-time` are not checked. `pattern: "Z$"` additionally enforces UTC, because `date-time` accepts any offset. `.\scripts\dev.ps1 contracts` runs it.
 - **Why scripts/ and not a root package.json:** dev tooling stays next to the other scripts, and no service inherits a root `node_modules`.
 - **Consequences:** Same validator result on every machine. The script fails if a valid sample fails, an invalid sample passes (or is skipped), or an event schema has no valid sample.
+
+## ADR-016: Order domain shape and Transition conventions
+
+- **Date:** 2026-11-29 (Task 03)
+- **Context:** Rule 6 requires `order.Transition` to be pure and table-testable. Task 03 fixes its signature: `Transition(Order, Event) (Outcome, error)`.
+- **Decision:**
+  - `order.Order` holds only what the lifecycle decision needs: `ID`, `CustomerID`, `Status`, `StatusReason`, `CancelRequested`, `Exception`. Items, money and timestamps live in the store. The struct must stay **comparable** (no slices, maps or pointers), so a copy is a full copy and the tests compare with `==`.
+  - Events are a closed set (an unexported interface method). `CancelRequested.Reason` accepts only `CUSTOMER` or `OPS`; `InventoryRejected.Reason` accepts only the three contract reasons. Anything else, a nil event, or an order whose status is not one of the seven states returns an error (`ErrInvalidEvent`, `ErrInvalidOrder`). Those are caller bugs, not business outcomes.
+  - The only business error is `ErrOrderFinal` (cancel in an end state, which HTTP maps to 409). A stale or duplicate event is `Applied=false` with no effects and no history, so a consumer can commit its offset and move on.
+  - A deferred cancel (PAYMENT_PENDING or PAYMENT_UNKNOWN) is `Applied=true`, with the status unchanged, `CancelRequested=true` and a history entry whose `From` equals `To` (trigger `CancelRequested`). A **repeated** deferred cancel is `Applied=false`, and HTTP still answers 202 because the flag is already set.
+  - The flag survives `PaymentTimedOut`. PaymentFailed then gives CANCELLED (`PAYMENT_FAILED`). PaymentConfirmed gives CONFIRMED with `Exception=CANCEL_AFTER_CHARGE` plus `PublishOrderConfirmed`.
+  - `HistoryEntry` has no timestamp because Transition has no clock; the store stamps it. It also carries `Reason`, which the history contract exposes.
+  - History triggers are the domain event names (`InventoryReserved` ... `ExpiryElapsed`, plus `OrderCreated` for the first entry). The user chose this; contracts/http.md is updated in Task 04.
+  - The domain may import only `errors` and `fmt`, and a test enforces it. Another test fails if the states or reasons drift from `contracts/schemas`.
+- **Consequences:** Every (state x event) pair is one explicit row in a 56-row table, and a completeness test fails if a state or event is added without a decision. The store must persist an applied Outcome with a compare-and-set that guards **both** `status` and `cancel_requested` (Task 04): a deferred cancel changes the flag but not the status.
