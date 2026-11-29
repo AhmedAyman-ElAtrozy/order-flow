@@ -62,3 +62,60 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
 
 - **Decision:** `redis-server --requirepass $REDIS_PASSWORD`. The value comes from `.env`. The healthcheck authenticates through `REDISCLI_AUTH`, so the password never appears in argv.
 - **Consequences:** Defense in depth, even though Redis is only reachable on the compose network or loopback. Clients must send the password. Rule 15 still applies: Redis is for rate limiting and the status cache only.
+
+## ADR-009: Money in integer minor units; the client sends unit prices (simulation only)
+
+- **Date:** 2026-11-22 (Task 02)
+- **Context:** Money crosses three services (gateway, Orchestrator, Payment Adapter) and three languages. Floating point cannot represent 0.10 exactly, and `0.1 + 0.2 != 0.3` in JS, Go and Java alike. There is no catalog or pricing service in scope (rule 18), so no service knows what a SKU costs.
+- **Decision:** Every amount is an integer in minor units (`unitPriceMinor`, `totalMinor`, `amountMinor`) plus an ISO-4217 `currency`, one currency per order. The create-order request carries `items[].unitPriceMinor`, and the Orchestrator computes `totalMinor = sum(quantity * unitPriceMinor)`. Events carry `totalMinor` only. Item prices stay out of events because inventory does not need them.
+- **Documented limitation:** Trusting a client-sent price is acceptable **only because this is a simulation**. A real system takes prices from a server-side catalog and ignores any price the client sends. Adding one would change only intake, not the event or payment contracts.
+- **Consequences:** Exact arithmetic everywhere, with no rounding rules to agree on. The max value is 2^53 - 1, so amounts stay exact in JavaScript too.
+
+## ADR-010: Event data fields fixed (v1); no OUT_OF_STOCK cancel reason
+
+- **Date:** 2026-11-22 (Task 02)
+- **Context:** CLAUDE.md listed event `data` as proposed, and included `OUT_OF_STOCK` as an OrderCancelled reason.
+- **Decision:** The v1 `data` shapes are fixed in `contracts/events.md` and `contracts/schemas/events/`. `OrderCancelled.reason` is `CUSTOMER | EXPIRED | PAYMENT_FAILED | OPS`. An out-of-stock order ends in `REJECTED_OUT_OF_STOCK` with nothing reserved, so there is nothing to release and no cancel event. `InventoryRejected.reason` is `OUT_OF_STOCK | UNKNOWN_SKU | INVALID_QUANTITY`. All three move the order to `REJECTED_OUT_OF_STOCK`, and the reason is kept in history and in `statusReason`. The 7 order states stay unchanged.
+- **Assumptions (may change):** SKU `^[A-Z0-9][A-Z0-9-]{1,63}$`, quantity 1 to 1000, 1 to 50 lines per order, SKUs unique per order (enforced at the gateway: JSON Schema cannot express unique-by-property).
+- **Consequences:** Every rejection is handled by a single state transition. The trade-off is that the state name is slightly narrower than its meaning (`UNKNOWN_SKU` also lands there).
+
+## ADR-011: Versioned envelope, strict schemas, unknown types are skipped
+
+- **Date:** 2026-11-22 (Task 02)
+- **Decision:**
+  - The envelope carries `version` (integer, starts at 1) per event type. Each (type, version) pair has its own JSON Schema (draft 2020-12) that extends the envelope with `allOf` and closes the top level with `unevaluatedProperties: false`. Draft 2020-12 is what makes this work: `additionalProperties` cannot see properties declared inside `allOf`.
+  - Adding an optional field keeps the version. A breaking change creates v2, published alongside v1 during migration.
+  - Schemas are strict because they constrain **producers**. Consumers read tolerantly and ignore unknown fields.
+  - **A consumer skips an unknown type or an unknown (type, version):** it commits the offset, writes nothing (not even `processed_events`), sends nothing to the DLQ, and logs a warning. An invalid envelope is still poison and goes to the DLQ.
+  - `correlationId` is the flow id from the gateway. `causationId` is the request's correlationId for HTTP-caused events, and the causing `eventId` for event-caused events. For payment-outcome events it is the `providerEventId` (or `attemptId` when found by reconciliation). For timer events it is the OrderCreated `eventId`.
+- **Consequences:** Producers can deploy new event types and versions before consumers, in any order, without blocking partitions. Contract typos fail in `dev.ps1 contracts`, not in production.
+
+## ADR-012: DLQ forwarding is the one direct Kafka publish (exception to rule 2)
+
+- **Date:** 2026-11-22 (Task 02)
+- **Context:** Rule 2 forbids publishing to Kafka from a consumer handler. A consumer must still be able to move a poison message out of the way, or it blocks its partition forever.
+- **Decision:** Forwarding a poison message to `<topic>.dlq` is allowed directly from the consumer, because it changes no state. The consumer sends the original key and value bytes unchanged, plus `x-dlq-*` / `x-original-*` headers, **synchronously**, then commits the source offset after the ack. Transient failures are retried, not dead-lettered. Unknown types are skipped, not dead-lettered. Rule 2 in CLAUDE.md now states the exception.
+- **Consequences:** No poison message is lost (offset committed only after the DLQ ack), and none is processed twice (it never reaches the state-changing code). The worst case is a duplicate DLQ copy if the process crashes between the ack and the commit, which is harmless.
+
+## ADR-013: Cancel is deferred in PAYMENT_PENDING and PAYMENT_UNKNOWN
+
+- **Date:** 2026-11-22 (Task 02)
+- **Context:** Rule 13 deferred a cancel only in PAYMENT_UNKNOWN. In PAYMENT_PENDING the adapter has the charge request, and a CONFIRMED callback can still arrive. Cancelling and releasing stock then would sell stock we no longer hold, to a customer who was charged.
+- **Decision:** `POST /orders/{id}/cancel` in either payment state returns `202 { orderId, status, cancelRequested: true }` and sets a `cancelRequested` flag. It does not change the state or release stock. `PENDING` and `STOCK_RESERVED` cancel normally (`200`). End states return `409`. Rule 13 in CLAUDE.md now names both states.
+- **Task 04:** adds the `cancel_requested` column on `orders` (default false).
+- **Proposed resolution (confirmed in Task 04/05):** when the payment outcome becomes FAILED, the order becomes CANCELLED (`PAYMENT_FAILED`) and stock is released. When it becomes CONFIRMED, the order becomes CONFIRMED, the cancel is not executed, and the order is listed in `/admin/exceptions` as `CANCEL_AFTER_CHARGE` (refunds are out of scope).
+- **Consequences:** We never release stock while money may have moved. The cost is that a customer's cancel is sometimes not honoured and needs a human.
+
+## ADR-014: 500 for bugs, 503 for unavailable upstreams
+
+- **Date:** 2026-11-22 (Task 02)
+- **Context:** The original public error list had no 500, which would have forced bugs to be reported as 503.
+- **Decision:** Public gateway codes are `400, 401, 403, 404, 409, 429, 500, 503`. `500 INTERNAL` means an unexpected internal error, with the generic message `internal error`. `503 UPSTREAM_UNAVAILABLE` means a dependency is down or timed out (including the 3 s gateway timeout). Neither leaks a stack trace or an upstream message. Details are only in the logs, under the correlationId.
+- **Consequences:** Clients and alerts can tell "retry later" (503) from "this is a bug" (500).
+
+## ADR-015: Contract validation with pinned ajv in scripts/
+
+- **Date:** 2026-11-22 (Task 02)
+- **Decision:** `scripts/validate-contracts.mjs` uses `ajv` **8.20.0** (`ajv/dist/2020` for draft 2020-12) and `ajv-formats` **3.0.1**, pinned exactly in `scripts/package.json` with a lockfile, and installed with `npm ci`. ajv-formats is required: without it, `format: uuid` and `format: date-time` are not checked. `pattern: "Z$"` additionally enforces UTC, because `date-time` accepts any offset. `.\scripts\dev.ps1 contracts` runs it.
+- **Why scripts/ and not a root package.json:** dev tooling stays next to the other scripts, and no service inherits a root `node_modules`.
+- **Consequences:** Same validator result on every machine. The script fails if a valid sample fails, an invalid sample passes (or is skipped), or an event schema has no valid sample.

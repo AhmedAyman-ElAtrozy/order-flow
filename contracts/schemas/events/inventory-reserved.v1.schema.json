@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orderflow.local/contracts/schemas/events/inventory-reserved.v1.schema.json",
+  "title": "InventoryReserved v1",
+  "description": "Emitted when every line of the order was reserved (all or nothing).",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "../envelope.schema.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "InventoryReserved"
+    },
+    "version": {
+      "const": 1
+    },
+    "producer": {
+      "const": "inventory"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "$ref": "../common.schema.json#/$defs/Items"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "unevaluatedProperties": false
+}

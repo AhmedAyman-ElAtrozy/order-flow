@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orderflow.local/contracts/schemas/common.schema.json",
+  "title": "OrderFlow shared definitions",
+  "description": "Reusable building blocks referenced by the envelope and every event schema. No event is validated against this file directly.",
+  "$defs": {
+    "Uuid": {
+      "description": "RFC 9562 UUID in canonical lowercase/uppercase hex form.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "UtcTimestamp": {
+      "description": "ISO-8601 / RFC 3339 date-time in UTC. The trailing Z is mandatory: format date-time alone accepts any offset.",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "Sku": {
+      "description": "Stock keeping unit. Uppercase letters, digits and dashes, 2 to 64 chars (assumption, see docs/decisions.md).",
+      "type": "string",
+      "pattern": "^[A-Z0-9][A-Z0-9-]{1,63}$"
+    },
+    "Quantity": {
+      "description": "Units of one SKU in one order. 1 to 1000 (assumption).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "Currency": {
+      "description": "ISO-4217 alphabetic code, e.g. EGP, USD, EUR.",
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "MinorAmount": {
+      "description": "Money in integer minor units (e.g. piastres, cents). Never a float. Upper bound keeps the value exact in JavaScript and int64.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "OrderStatus": {
+      "description": "Order lifecycle states. Owned only by order-orchestrator.",
+      "type": "string",
+      "enum": [
+        "PENDING",
+        "STOCK_RESERVED",
+        "REJECTED_OUT_OF_STOCK",
+        "PAYMENT_PENDING",
+        "PAYMENT_UNKNOWN",
+        "CONFIRMED",
+        "CANCELLED"
+      ]
+    },
+    "Item": {
+      "description": "One order line as carried in events: what, and how many. Prices are not part of events.",
+      "type": "object",
+      "required": ["sku", "quantity"],
+      "properties": {
+        "sku": { "$ref": "#/$defs/Sku" },
+        "quantity": { "$ref": "#/$defs/Quantity" }
+      },
+      "additionalProperties": false
+    },
+    "Items": {
+      "description": "1 to 50 order lines. SKUs must be unique within an order; JSON Schema cannot express unique-by-property, so the gateway enforces it (400).",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": { "$ref": "#/$defs/Item" }
+    },
+    "EmptyData": {
+      "description": "data for events that carry nothing beyond the envelope.",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  }
+}

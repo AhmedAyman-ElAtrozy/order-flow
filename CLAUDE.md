@@ -15,7 +15,7 @@ Each service owns its own PostgreSQL schema and DB user. No service reads anothe
 ## Non-negotiable rules
 
 1. The Order Orchestrator is the ONLY owner of order state. Inventory and Payment never decide an order's lifecycle; they report facts.
-2. State changes + the event that announces them are written in ONE database transaction (transactional outbox). Never publish to Kafka from inside a request or consumer handler directly.
+2. State changes + the event that announces them are written in ONE database transaction (transactional outbox). Never publish to Kafka from inside a request or consumer handler directly, except forwarding a poison message to its .dlq topic, which changes no state.
 3. Every consumer is idempotent: insert `eventId` into `processed_events` FIRST, in the same transaction as the effect. A duplicate insert means skip.
 4. Kafka offsets commit ONLY after the database transaction commits (manual commit). Never auto-commit.
 5. Order state transitions are guarded compare-and-set: `UPDATE orders SET status=$new WHERE id=$id AND status=$expected`. Zero rows updated means someone else moved it; do not retry blindly, re-read.
@@ -26,7 +26,7 @@ Each service owns its own PostgreSQL schema and DB user. No service reads anothe
 10. Idempotent intake: `UNIQUE(customer_id, idem_key)` plus a request hash. Same key + same payload returns the ORIGINAL order (same status code and body). Same key + different payload returns 409. Never create a second order.
 11. Payment calls: write the `payment_attempts` row (status INITIATING) BEFORE calling the adapter, with a stable `attemptId` reused on every retry. A timeout (3s) means UNKNOWN, never FAILED. Resolve unknowns only through `GET /payments/{attemptId}`, which never charges.
 12. Callbacks are verified with HMAC-SHA256 over `timestamp + "." + rawBody`, headers `X-OF-Timestamp` and `X-OF-Signature`, 5-minute skew. Verify against the RAW body bytes, before JSON parsing. Deduplicate by `providerEventId` in `callback_inbox`. Compare signatures in constant time.
-13. Cancelling an order while its payment is UNKNOWN is deferred, not executed. Never cancel and release stock while a charge may have succeeded.
+13. Cancelling an order while its payment is PENDING or UNKNOWN (states PAYMENT_PENDING, PAYMENT_UNKNOWN) is deferred, not executed. Never cancel and release stock while a charge may have succeeded.
 14. A reservation lives until the order reaches an end state. A PENDING order with no inventory answer after 15 minutes becomes CANCELLED (reason EXPIRED). PAYMENT_PENDING and PAYMENT_UNKNOWN orders never expire automatically.
 15. Redis may only be used for rate limiting (fail OPEN if Redis is down) and a 2-second order-status cache that re-checks `ownerId`. Never use Redis as a lock, counter, or idempotency source.
 16. Identity: the Go service re-verifies the JWT itself (RS256), it does not trust the gateway's word. Queries are identity-scoped: another customer's order returns 404, not 403. Roles: `customer`, `support`, `ops_admin`; role comes from the token, never from the request body.
@@ -75,36 +75,22 @@ docker-compose.yml  scripts/ (dev.ps1)
 
 ## Contracts (exact names: do not deviate)
 
+**`contracts/` is the source of truth.** Read it before coding: [contracts/README.md](contracts/README.md), [events.md](contracts/events.md), [topics.md](contracts/topics.md), [http.md](contracts/http.md), schemas in `contracts/schemas/`. Validate with `.\scripts\dev.ps1 contracts`. This section is only an index; if it disagrees with `contracts/`, `contracts/` wins.
+
 JSON field names are camelCase. Database columns are snake_case. Never rename a field without updating `contracts/` and every producer and consumer in the same change.
 
-**Envelope (every Kafka event):** eventId, type, version, occurredAt, orderId, correlationId, causationId, producer, data
-
-**Topics:** `orderflow.orders.v1`, `orderflow.inventory.v1`, plus `orderflow.orders.v1.dlq`, `orderflow.inventory.v1.dlq`. Key = orderId.
-
-**Events and `data` (proposed, confirm in contracts/ before coding):**
-- OrderCreated: customerId, items[{sku, quantity}], totalMinor, currency
-- OrderConfirmed: (empty beyond envelope)
-- OrderCancelled: reason (CUSTOMER | EXPIRED | PAYMENT_FAILED | OUT_OF_STOCK | OPS)
-- InventoryReserved: items[{sku, quantity}]
-- InventoryRejected: reason, sku
-- InventoryReleased: (empty beyond envelope)
-
-**Order states:** PENDING, STOCK_RESERVED, REJECTED_OUT_OF_STOCK, PAYMENT_PENDING, PAYMENT_UNKNOWN, CONFIRMED, CANCELLED
-
-**HTTP, public (gateway):** POST /auth/login; POST /orders (header `Idempotency-Key` required); GET /orders/{id}; GET /orders/{id}/history; POST /orders/{id}/cancel; admin: GET /admin/exceptions, POST /admin/orders/{id}/reconcile
-
-**HTTP, Orchestrator to Payment Adapter:**
-- POST /payments: attemptId, orderId, amountMinor, currency, callbackUrl. Idempotent by attemptId. Returns attemptId, status (PENDING | CONFIRMED | FAILED)
-- GET /payments/{attemptId}: never charges, returns current status
-
-**Payment callback (Adapter to Orchestrator `/internal/payment-callbacks`):** providerEventId, attemptId, orderId, status (CONFIRMED | FAILED), occurredAt
-
-**Error responses:** 400, 401, 403, 404, 409, 429, 503 only. Never leak upstream messages or stack traces.
+- **Envelope:** eventId, type, version, occurredAt, orderId, correlationId, causationId, producer, data
+- **Topics:** `orderflow.orders.v1`, `orderflow.inventory.v1`, `orderflow.orders.v1.dlq`, `orderflow.inventory.v1.dlq`. Key = orderId.
+- **Events (v1):** OrderCreated, OrderConfirmed, OrderCancelled (reason: CUSTOMER | EXPIRED | PAYMENT_FAILED | OPS), InventoryReserved, InventoryRejected (reason: OUT_OF_STOCK | UNKNOWN_SKU | INVALID_QUANTITY), InventoryReleased. Unknown type or version: skip.
+- **Order states:** PENDING, STOCK_RESERVED, REJECTED_OUT_OF_STOCK, PAYMENT_PENDING, PAYMENT_UNKNOWN, CONFIRMED, CANCELLED
+- **HTTP, public:** POST /auth/login, POST /orders (`Idempotency-Key`), GET /orders/{id}, GET /orders/{id}/history, POST /orders/{id}/cancel, GET /admin/exceptions, POST /admin/orders/{id}/reconcile
+- **HTTP, internal:** POST /payments, GET /payments/{attemptId} (adapter); POST /internal/payment-callbacks (Orchestrator, HMAC signed)
+- **Error responses (public):** 400, 401, 403, 404, 409, 429, 500, 503 only. 500 = unexpected internal error, 503 = upstream unavailable or timed out. Never leak upstream messages or stack traces.
 
 ## Before writing code in any file
 
 - Check that the change belongs in that file/package per the layout above.
-- Check the Contracts section for exact field names and states.
+- Check `contracts/` (events.md, topics.md, http.md, schemas/) for exact field names and states.
 - Check the Non-negotiable rules above; if the task conflicts with one, stop and say so.
 - Build and test after any change: `go build ./... && go test ./...` (Go), `./mvnw test` (Java), `npm test` (Node). Run `go mod tidy` after adding an import.
 
