@@ -134,3 +134,33 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - History triggers are the domain event names (`InventoryReserved` ... `ExpiryElapsed`, plus `OrderCreated` for the first entry). The user chose this; contracts/http.md is updated in Task 04.
   - The domain may import only `errors` and `fmt`, and a test enforces it. Another test fails if the states or reasons drift from `contracts/schemas`.
 - **Consequences:** Every (state x event) pair is one explicit row in a 56-row table, and a completeness test fails if a state or event is added without a decision. The store must persist an applied Outcome with a compare-and-set that guards **both** `status` and `cancel_requested` (Task 04): a deferred cancel changes the flag but not the status.
+
+## ADR-017: pgx v5, goose for migrations, google/uuid
+
+- **Date:** 2026-11-29 (Task 04)
+- **Decision:** three dependencies, each pinned exactly and released at least two weeks earlier:
+  - `github.com/jackc/pgx/v5` **v5.13.0**: the standard Postgres driver for Go. Native protocol, a pool (`pgxpool`), batches, and typed errors.
+  - `github.com/pressly/goose/v3` **v3.30.1**: the most widely used Go migration runner. It reads plain `.sql` files from an `embed.FS` through its `Provider` API (no global state), and `lock.NewPostgresSessionLocker` takes a Postgres advisory lock so two instances starting together cannot both migrate. v3.30.2 (2026-11-25) is newer than two weeks, so it was not used.
+  - `github.com/google/uuid` **v1.6.0**: UUID generation and parsing (v4 order ids). It is small, has no dependencies, and is the de facto standard.
+- **Migrations:** `internal/store/migrations/*.sql` are embedded in the binary and applied by `store.Migrate` at startup, as `orders_svc`, inside schema `orders`. The goose version table `goose_db_version` lives in `orders` too, through `search_path`. Down migrations exist for development only.
+- **Consequences:** no external migration tool to install, the same SQL runs in tests and in production, and a migration is a code-reviewed file.
+
+## ADR-018: Idempotent intake, replay and compare-and-set
+
+- **Date:** 2026-11-29 (Task 04)
+- **Request hash:** SHA-256 over compact JSON `{"currency","items":[{"quantity","sku","unitPriceMinor"}]}` with keys in alphabetical order and **items sorted by SKU**. The user chose sort-by-SKU over the earlier "items in the order sent"; contracts/http.md is updated in this PR. `customerId` is not in the hash, because the key is already scoped to the customer.
+- **Race safety without SELECT-then-INSERT:** `CreateOrder` runs one transaction whose **first** statement is `INSERT INTO idempotency ... ON CONFLICT (customer_id, idem_key) DO NOTHING`. Postgres makes a concurrent insert of the same key wait for the first transaction:
+  - if the first commits, the second sees 0 rows inserted, rolls back having written nothing, and reads the committed row;
+  - if the first rolls back, the second's insert succeeds.
+  The `order_id` foreign key is `DEFERRABLE INITIALLY DEFERRED`, so the key can be claimed before the order row exists. It is checked at COMMIT.
+- **One transaction:** the idempotency claim, the order, its items (one batch) and the first `order_history` row (trigger `OrderCreated`). Task 06 adds the outbox row at the marked place in the same transaction.
+- **Replay returns the original:** the original body is **rebuilt from immutable data**, not stored as a JSON copy. Id, customer, items, total, currency and `created_at` (the database clock, returned with `RETURNING`) never change, and the creation status is the first history row. `updatedAt` = `createdAt`, the flags are false, and the reason is null. A test moves the order to STOCK_RESERVED and checks that the replay is still deep-equal to the first response. Trade-off: if the Order JSON gains a field, its "as created" value must be defined. The alternative, a stored response blob, would put HTTP concerns in the store.
+- **Compare-and-set guards status AND cancel_requested:** `UPDATE orders SET ... WHERE id=$1 AND status=$2 AND cancel_requested=$7`. Rule 5 asks for the status guard, and this is stricter. A deferred cancel changes only the flag, so a PaymentConfirmed computed from the old snapshot would otherwise still match and drop `CANCEL_AFTER_CHARGE`. Zero rows returns `ErrConcurrentUpdate`, and the caller re-reads.
+- **Effects before Task 06:** `ApplyTransition` returns `ErrEffectsNotSupported` and writes nothing if an outcome asks for an event. Dropping an event silently would be worse. Task 06 replaces the guard with the outbox insert.
+- **Schema additions beyond the task text:**
+  - `order_history.reason`, because the history contract exposes `reason`.
+  - `order_items.line_no`, to keep the order in which lines were sent.
+  - `idempotency.created_at`.
+  - CHECK constraints that mirror contracts/ (states, reasons, triggers, SKU, quantity, currency, positive amounts up to 2^53-1).
+  - `order_history.at` uses `clock_timestamp()` so entries written in one transaction do not tie.
+- **Integration tests:** they run against the real compose Postgres as `orders_svc`, through `internal/store/storetest`. Each test uses a fresh customer id and deletes its rows afterwards. `dev.ps1 test` passes `ORDERS_DB_PASSWORD` (and `POSTGRES_HOST_PORT`) from `.env` and sets `ORDERFLOW_INTEGRATION=require`, so a missing database fails the run. A bare `go test` without the password skips them with a message.
