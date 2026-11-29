@@ -10,6 +10,7 @@
   .\scripts\dev.ps1 reset           # stop, DELETE volumes (asks first; -Force skips), start again
   .\scripts\dev.ps1 contracts       # validate contracts/samples against contracts/schemas
   .\scripts\dev.ps1 test            # orchestrator: gofmt check, go vet, go test
+  .\scripts\dev.ps1 run-orchestrator  # run the orchestrator on 127.0.0.1:8080 (then: .\scripts\demo-orders.ps1)
 
   If script execution is blocked:
   powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 up
@@ -17,7 +18,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test')]
+    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator')]
     [string]$Command,
 
     [Parameter(Position = 1)]
@@ -92,21 +93,9 @@ function Invoke-Test {
     }
     $orchestrator = Join-Path $Root 'services\order-orchestrator'
 
-    # Integration tests connect to the dev Postgres as orders_svc. Take only
-    # the values they need from .env; restore the caller's env afterwards so a
-    # dot-sourced run does not leave the password in the session.
-    Ensure-Env
-    $dotenv = Read-DotEnv (Join-Path $Root '.env')
-    $testEnv = @{
-        'ORDERS_DB_PASSWORD'   = $dotenv['ORDERS_DB_PASSWORD']
-        'ORDERS_DB_PORT'       = $dotenv['POSTGRES_HOST_PORT']
-        'ORDERFLOW_INTEGRATION' = 'require'   # missing DB fails, never skips
-    }
-    $saved = @{}
-    foreach ($k in $testEnv.Keys) {
-        $saved[$k] = [Environment]::GetEnvironmentVariable($k, 'Process')
-        if ($testEnv[$k]) { [Environment]::SetEnvironmentVariable($k, $testEnv[$k], 'Process') }
-    }
+    # Integration tests connect to the dev Postgres as orders_svc. A missing
+    # DB fails the run instead of skipping the tests.
+    $saved = Set-OrchestratorEnv @{ 'ORDERFLOW_INTEGRATION' = 'require' }
 
     Push-Location $orchestrator
     try {
@@ -129,8 +118,55 @@ function Invoke-Test {
     }
     finally {
         Pop-Location
-        foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k], 'Process') }
+        Restore-Env $saved
     }
+}
+
+function Invoke-RunOrchestrator {
+    if (-not (Get-Command go -ErrorAction SilentlyContinue)) {
+        Write-Host 'go not found: install Go 1.26 or newer' -ForegroundColor Red
+        exit 1
+    }
+    Ensure-Keys
+    # Loopback only: the dev instance must not be reachable from the LAN.
+    $saved = Set-OrchestratorEnv @{
+        'ORCHESTRATOR_HTTP_ADDR' = '127.0.0.1:8080'
+        'JWT_PUBLIC_KEY_PATH'    = (Join-Path $Root 'keys\public.pem')
+    }
+    Push-Location (Join-Path $Root 'services\order-orchestrator')
+    try {
+        Step 'Running order-orchestrator on http://127.0.0.1:8080 (Ctrl+C stops it gracefully)'
+        & go run ./cmd/orchestrator
+        exit $LASTEXITCODE
+    }
+    finally {
+        Pop-Location
+        Restore-Env $saved
+    }
+}
+
+# Set-OrchestratorEnv sets, for this process only, the env vars the
+# Orchestrator needs from .env (the DB password and host port) plus $extra.
+# It returns the previous values for Restore-Env, so a dot-sourced run does
+# not leave the password in the caller's session.
+function Set-OrchestratorEnv([hashtable]$extra) {
+    Ensure-Env
+    $dotenv = Read-DotEnv (Join-Path $Root '.env')
+    $values = @{
+        'ORDERS_DB_PASSWORD' = $dotenv['ORDERS_DB_PASSWORD']
+        'ORDERS_DB_PORT'     = $dotenv['POSTGRES_HOST_PORT']
+    }
+    foreach ($k in $extra.Keys) { $values[$k] = $extra[$k] }
+    $saved = @{}
+    foreach ($k in $values.Keys) {
+        $saved[$k] = [Environment]::GetEnvironmentVariable($k, 'Process')
+        if ($values[$k]) { [Environment]::SetEnvironmentVariable($k, $values[$k], 'Process') }
+    }
+    return $saved
+}
+
+function Restore-Env([hashtable]$saved) {
+    foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k], 'Process') }
 }
 
 # Read-DotEnv parses KEY=VALUE lines (no quotes, no expansion) into a hashtable.
@@ -174,6 +210,7 @@ try {
         }
         'contracts' { Invoke-Contracts }
         'test' { Invoke-Test }
+        'run-orchestrator' { Invoke-RunOrchestrator }
     }
 }
 finally {
