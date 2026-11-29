@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func lookupFrom(m map[string]string) func(string) (string, bool) {
@@ -18,6 +19,20 @@ func TestDefaults(t *testing.T) {
 	want := DB{Host: "127.0.0.1", Port: 5433, Name: "orderflow", User: "orders_svc", Password: "x", SSLMode: "disable", MaxConns: 10}
 	if cfg.DB != want {
 		t.Fatalf("got %+v, want %+v", cfg.DB, want)
+	}
+	if cfg.HTTP != (HTTP{Addr: ":8080", ShutdownTimeout: 10 * time.Second}) {
+		t.Errorf("http defaults %+v", cfg.HTTP)
+	}
+	wantJWT := JWT{PublicKeyPath: "keys/public.pem", Issuer: "orderflow-api-identity", Audience: "orderflow", Leeway: 30 * time.Second}
+	if cfg.JWT != wantJWT {
+		t.Errorf("jwt defaults %+v", cfg.JWT)
+	}
+}
+
+func TestInvalidDuration(t *testing.T) {
+	_, err := LoadFrom(lookupFrom(map[string]string{"ORDERS_DB_PASSWORD": "x", "JWT_LEEWAY": "soon"}))
+	if err == nil || !strings.Contains(err.Error(), "JWT_LEEWAY") {
+		t.Fatalf("err = %v", err)
 	}
 }
 
