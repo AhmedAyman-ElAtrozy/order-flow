@@ -91,6 +91,23 @@ function Invoke-Test {
         exit 1
     }
     $orchestrator = Join-Path $Root 'services\order-orchestrator'
+
+    # Integration tests connect to the dev Postgres as orders_svc. Take only
+    # the values they need from .env; restore the caller's env afterwards so a
+    # dot-sourced run does not leave the password in the session.
+    Ensure-Env
+    $dotenv = Read-DotEnv (Join-Path $Root '.env')
+    $testEnv = @{
+        'ORDERS_DB_PASSWORD'   = $dotenv['ORDERS_DB_PASSWORD']
+        'ORDERS_DB_PORT'       = $dotenv['POSTGRES_HOST_PORT']
+        'ORDERFLOW_INTEGRATION' = 'require'   # missing DB fails, never skips
+    }
+    $saved = @{}
+    foreach ($k in $testEnv.Keys) {
+        $saved[$k] = [Environment]::GetEnvironmentVariable($k, 'Process')
+        if ($testEnv[$k]) { [Environment]::SetEnvironmentVariable($k, $testEnv[$k], 'Process') }
+    }
+
     Push-Location $orchestrator
     try {
         Step 'gofmt check (services/order-orchestrator)'
@@ -106,13 +123,25 @@ function Invoke-Test {
         & go vet ./...
         if ($LASTEXITCODE -ne 0) { exit 1 }
         Write-Host '    OK'
-        Step 'go test ./... (no cache)'
+        Step 'go test ./... (no cache, integration tests against the dev Postgres)'
         & go test -count=1 ./...
         exit $LASTEXITCODE
     }
     finally {
         Pop-Location
+        foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k], 'Process') }
     }
+}
+
+# Read-DotEnv parses KEY=VALUE lines (no quotes, no expansion) into a hashtable.
+function Read-DotEnv([string]$path) {
+    $values = @{}
+    foreach ($line in Get-Content -LiteralPath $path) {
+        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$') {
+            $values[$Matches[1]] = $Matches[2].Trim()
+        }
+    }
+    return $values
 }
 
 Push-Location $Root
