@@ -20,11 +20,6 @@ var (
 	// else moved the order first. Re-read and decide again; never retry the
 	// same write blindly (rule 5).
 	ErrConcurrentUpdate = errors.New("order changed concurrently")
-
-	// ErrEffectsNotSupported: an Outcome asked for an event to be published
-	// but the outbox does not exist yet. Failing loudly beats silently
-	// dropping an event. Task 06 removes this.
-	ErrEffectsNotSupported = errors.New("outcome effects need the outbox (Task 06)")
 )
 
 // Item is one order line as stored.

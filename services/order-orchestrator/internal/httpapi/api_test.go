@@ -213,7 +213,7 @@ func TestCreateThenReplayReturnsOriginalResponse(t *testing.T) {
 	// Move the order on, then replay: the response must still be the original.
 	before, _ := e.store.GetOrder(context.Background(), created.OrderID, cust)
 	out, _ := order.Transition(before.Domain(), order.InventoryReserved{})
-	if err := e.store.ApplyTransition(context.Background(), before.Domain(), out, uuid.NewString()); err != nil {
+	if err := e.store.ApplyTransition(context.Background(), before.Domain(), out, store.Cause{CorrelationID: uuid.NewString(), CausationID: uuid.NewString()}); err != nil {
 		t.Fatal(err)
 	}
 

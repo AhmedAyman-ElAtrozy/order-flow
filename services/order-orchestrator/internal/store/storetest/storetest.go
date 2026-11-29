@@ -76,9 +76,9 @@ func DeleteCustomer(t testing.TB, p *pgxpool.Pool, customerID string) {
 	}
 }
 
-// CleanupStatements delete one customer's data, children first. Later tasks
-// add tables (outbox) to the front of this list.
+// CleanupStatements delete one customer's data, children first.
 var CleanupStatements = []string{
+	`DELETE FROM outbox WHERE msg_key IN (SELECT id::text FROM orders WHERE customer_id = $1)`,
 	`DELETE FROM idempotency WHERE customer_id = $1`,
 	`DELETE FROM order_history WHERE order_id IN (SELECT id FROM orders WHERE customer_id = $1)`,
 	`DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE customer_id = $1)`,

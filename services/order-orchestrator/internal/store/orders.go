@@ -5,10 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/events"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/order"
 )
 
@@ -88,11 +90,29 @@ func (s *Store) CreateOrder(ctx context.Context, n NewOrder) (CreateResult, erro
 			return err
 		}
 
-		// ---- TASK 06: insert the OrderCreated outbox row HERE. ----
-		// It must stay inside this transaction: the order and the event that
-		// announces it commit together or not at all (rule 2).
+		// 5. The OrderCreated event, in THIS transaction: the order and the
+		// event that announces it commit together or not at all (rule 2).
+		// causationId = the request's correlationId (HTTP-caused event).
+		items := make([]events.Item, len(n.Items))
+		for i, it := range n.Items {
+			items[i] = events.Item{SKU: it.SKU, Quantity: it.Quantity}
+		}
+		if err := insertOutbox(ctx, tx, events.OrderCreated(events.Meta{
+			EventID:       uuid.NewString(),
+			OrderID:       n.ID,
+			CorrelationID: n.CorrelationID,
+			CausationID:   n.CorrelationID,
+			OccurredAt:    rec.CreatedAt,
+		}, events.OrderCreatedData{
+			CustomerID: n.CustomerID,
+			Items:      items,
+			TotalMinor: n.TotalMinor,
+			Currency:   n.Currency,
+		})); err != nil {
+			return err
+		}
 
-		return nil
+		return s.beforeCommit(ctx, tx)
 	})
 
 	switch {
@@ -215,8 +235,17 @@ func (s *Store) GetHistory(ctx context.Context, id, ownerID string) ([]HistoryRo
 	})
 }
 
-// ApplyTransition persists an applied order.Transition outcome: a guarded
-// compare-and-set on the order plus its history entry, in one transaction.
+// Cause identifies the flow and the direct cause of a transition; it ends up
+// in history and in the envelope of any event the transition publishes
+// (contracts/events.md, "correlationId vs causationId").
+type Cause struct {
+	CorrelationID string
+	CausationID   string
+}
+
+// ApplyTransition persists an applied order.Transition outcome in ONE
+// transaction: a guarded compare-and-set on the order, its history entry,
+// and one outbox row per effect (rule 2).
 //
 // The WHERE clause checks the status AND cancel_requested the outcome was
 // computed from. Checking status alone is not enough: a deferred cancel
@@ -224,31 +253,56 @@ func (s *Store) GetHistory(ctx context.Context, id, ownerID string) ([]HistoryRo
 // on the old flag would still match and silently drop CANCEL_AFTER_CHARGE.
 // Zero rows means someone else moved the order: ErrConcurrentUpdate, and the
 // caller must re-read and decide again (rule 5).
-func (s *Store) ApplyTransition(ctx context.Context, before order.Order, out order.Outcome, correlationID string) error {
+//
+// The UPDATE comes first on purpose: it locks the order row, so outbox rows
+// for one order get seq values in commit order (see 00002_create_outbox.sql).
+func (s *Store) ApplyTransition(ctx context.Context, before order.Order, out order.Outcome, cause Cause) error {
 	if !out.Applied {
 		return nil // stale or duplicate: nothing to write
 	}
-	if len(out.Effects) > 0 {
-		// ---- TASK 06: write out.Effects to the outbox inside the
-		// transaction below, and remove this guard. ----
-		return ErrEffectsNotSupported
-	}
 	after := out.Order
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `
+		var committedAt time.Time
+		err := tx.QueryRow(ctx, `
 			UPDATE orders
 			SET status = $3, status_reason = $4, cancel_requested = $5,
 			    exception = $6, updated_at = now()
-			WHERE id = $1 AND status = $2 AND cancel_requested = $7`,
+			WHERE id = $1 AND status = $2 AND cancel_requested = $7
+			RETURNING updated_at`,
 			before.ID, before.Status, after.Status, nullable(string(after.StatusReason)),
-			after.CancelRequested, nullable(string(after.Exception)), before.CancelRequested)
+			after.CancelRequested, nullable(string(after.Exception)), before.CancelRequested,
+		).Scan(&committedAt)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrConcurrentUpdate
+		}
 		if err != nil {
 			return fmt.Errorf("update order: %w", err)
 		}
-		if tag.RowsAffected() == 0 {
-			return ErrConcurrentUpdate
+		if err := insertHistory(ctx, tx, before.ID, out.History, cause.CorrelationID); err != nil {
+			return err
 		}
-		return insertHistory(ctx, tx, before.ID, out.History, correlationID)
+		for _, eff := range out.Effects {
+			meta := events.Meta{
+				EventID:       uuid.NewString(),
+				OrderID:       before.ID,
+				CorrelationID: cause.CorrelationID,
+				CausationID:   cause.CausationID,
+				OccurredAt:    committedAt,
+			}
+			var env events.Envelope
+			switch e := eff.(type) {
+			case order.PublishOrderConfirmed:
+				env = events.OrderConfirmed(meta)
+			case order.PublishOrderCancelled:
+				env = events.OrderCancelled(meta, string(e.Reason))
+			default:
+				return fmt.Errorf("unknown effect %T", eff)
+			}
+			if err := insertOutbox(ctx, tx, env); err != nil {
+				return err
+			}
+		}
+		return s.beforeCommit(ctx, tx)
 	})
 	if err != nil {
 		return fmt.Errorf("apply %s to order %s: %w", out.History.Trigger, before.ID, err)
