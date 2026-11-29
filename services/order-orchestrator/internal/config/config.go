@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"time"
 )
 
 // DB is the PostgreSQL connection for the orders schema.
@@ -44,9 +45,34 @@ func (d DB) ConnString() string {
 	return u.String()
 }
 
+// HTTP is the internal API listener.
+//
+//	ORCHESTRATOR_HTTP_ADDR         default :8080 (compose network only, rule 17;
+//	                               dev.ps1 run-orchestrator uses 127.0.0.1:8080)
+//	ORCHESTRATOR_SHUTDOWN_TIMEOUT  default 10s, graceful drain on SIGINT/SIGTERM
+type HTTP struct {
+	Addr            string
+	ShutdownTimeout time.Duration
+}
+
+// JWT is how the Orchestrator verifies tokens itself (rule 16).
+//
+//	JWT_PUBLIC_KEY_PATH  default keys/public.pem (SPKI PEM, RS256)
+//	JWT_ISSUER           default orderflow-api-identity (must match the gateway)
+//	JWT_AUDIENCE         default orderflow
+//	JWT_LEEWAY           default 30s clock skew allowed on exp/nbf/iat
+type JWT struct {
+	PublicKeyPath string
+	Issuer        string
+	Audience      string
+	Leeway        time.Duration
+}
+
 // Config is the whole Orchestrator configuration.
 type Config struct {
-	DB DB
+	DB   DB
+	HTTP HTTP
+	JWT  JWT
 }
 
 // ErrMissing is returned when a required variable is unset or empty.
@@ -68,6 +94,16 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 			Password: r.required("ORDERS_DB_PASSWORD"),
 			SSLMode:  r.str("ORDERS_DB_SSLMODE", "disable"),
 			MaxConns: int32(r.integer("ORDERS_DB_MAX_CONNS", 10, 1, 1000)),
+		},
+		HTTP: HTTP{
+			Addr:            r.str("ORCHESTRATOR_HTTP_ADDR", ":8080"),
+			ShutdownTimeout: r.duration("ORCHESTRATOR_SHUTDOWN_TIMEOUT", 10*time.Second),
+		},
+		JWT: JWT{
+			PublicKeyPath: r.str("JWT_PUBLIC_KEY_PATH", "keys/public.pem"),
+			Issuer:        r.str("JWT_ISSUER", "orderflow-api-identity"),
+			Audience:      r.str("JWT_AUDIENCE", "orderflow"),
+			Leeway:        r.duration("JWT_LEEWAY", 30*time.Second),
 		},
 	}
 	if len(r.errs) > 0 {
@@ -94,6 +130,19 @@ func (r *reader) required(key string) string {
 		r.errs = append(r.errs, fmt.Errorf("%w: %s", ErrMissing, key))
 	}
 	return v
+}
+
+func (r *reader) duration(key string, def time.Duration) time.Duration {
+	v, ok := r.lookup(key)
+	if !ok || v == "" {
+		return def
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d < 0 {
+		r.errs = append(r.errs, fmt.Errorf("%s=%q: want a duration such as 10s", key, v))
+		return def
+	}
+	return d
 }
 
 func (r *reader) integer(key string, def, lo, hi int) int {

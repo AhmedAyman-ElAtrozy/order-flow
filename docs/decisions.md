@@ -164,3 +164,36 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - CHECK constraints that mirror contracts/ (states, reasons, triggers, SKU, quantity, currency, positive amounts up to 2^53-1).
   - `order_history.at` uses `clock_timestamp()` so entries written in one transaction do not tie.
 - **Integration tests:** they run against the real compose Postgres as `orders_svc`, through `internal/store/storetest`. Each test uses a fresh customer id and deletes its rows afterwards. `dev.ps1 test` passes `ORDERS_DB_PASSWORD` (and `POSTGRES_HOST_PORT`) from `.env` and sets `ORDERFLOW_INTEGRATION=require`, so a missing database fails the run. A bare `go test` without the password skips them with a message.
+
+## ADR-019: Orchestrator HTTP API: stdlib server and JWT, error mapping
+
+- **Date:** 2026-11-29 (Task 05)
+- **Server:** `net/http` with Go 1.22+ method patterns (`POST /orders`, `GET /orders/{id}`, ...). No router library. Any unmatched route, **including a known path with the wrong method**, returns a contract-shaped `404 NOT_FOUND`, because 405 is not in the contract's status list.
+- **JWT with the standard library, no dependency:** `crypto/rsa.VerifyPKCS1v15` over SHA-256 of the exact `header.payload` bytes received.
+  - `alg` must be exactly `RS256`, which refuses `none` and HS256 "signed" with the public key (alg confusion; both are tested).
+  - Claims are parsed only after the signature verifies.
+  - `exp` is required; `nbf` and `iat` are checked when present, with **30 s leeway** (`JWT_LEEWAY`).
+  - `iss` must equal `JWT_ISSUER` (default **`orderflow-api-identity`**), and `aud` (a string or an array) must contain `JWT_AUDIENCE` (default **`orderflow`**). These values are not in contracts/ yet; the gateway (Task 07) must sign with the same values.
+  - `sub` must be a UUID and `role` one of `customer | support | ops_admin`. Every failure returns the same 401 body, and the reason goes only to the log.
+  - The key is `keys/public.pem` (`JWT_PUBLIC_KEY_PATH`), SPKI, at least 2048 bits.
+- **Roles:** `POST /orders` is for customers only (others get 403). Reads are owner-scoped for customers: another customer's order returns a 404 identical to a missing order. `support` and `ops_admin` can read any order. Cancel allows customer and ops_admin, and support gets 403.
+- **Correlation id:** the Orchestrator reads `X-Correlation-Id` from the gateway, and **generates a UUID when it is missing or malformed**. It echoes the id on every response and in every error body, puts it in the request log line, the use-case log line and `order_history.correlation_id`. (Only the gateway ignores client-supplied values.)
+- **Error mapping:**
+  - intake `ValidationError` and bad JSON (unknown fields, wrong types, trailing data, more than 64 KiB, wrong Content-Type) → `400 VALIDATION_FAILED`;
+  - a missing or malformed `Idempotency-Key` → `400 IDEMPOTENCY_KEY_MISSING`, checked before the body is read;
+  - `ErrIdempotencyConflict` → `409 IDEMPOTENCY_KEY_REUSED`;
+  - `store.IsUnavailable` (connect errors, network errors, deadline, SQLSTATE 08/53/57P0x) or the request's own 5 s timeout → `503 UPSTREAM_UNAVAILABLE`;
+  - anything else → `500 INTERNAL` with the fixed message `internal error`.
+  The real error is logged and never returned. A recover middleware turns a panic into the same 500.
+- **Temporary 501:** `POST /orders/{id}/cancel` returns `501 NOT_IMPLEMENTED` (`TODO(Task 16)`) after authentication and the role check. The user approved this: it is an internal route, contracts/ is unchanged, and Task 16 removes it.
+- **Timestamps:** UTC with millisecond precision and a `Z` suffix, so a replay serializes exactly like the first response.
+- **Process:**
+  - `cmd/orchestrator/main.go` only wires the parts together.
+  - Migrations run at startup.
+  - `/healthz` is liveness and checks nothing.
+  - `/readyz` pings the database with a 2 s timeout.
+  - JSON logs go to stdout through slog.
+  - Server timeouts: ReadHeader 5 s, Read 10 s, Write 15 s, Idle 60 s.
+  - SIGINT/SIGTERM triggers `Shutdown` with `ORCHESTRATOR_SHUTDOWN_TIMEOUT` (default 10 s).
+  - The listen address defaults to `:8080` for the compose network; `dev.ps1 run-orchestrator` binds `127.0.0.1:8080`.
+- **Dev tools:** `scripts/dev-token.mjs` signs DEV-ONLY tokens with `keys/private.pem` (Node crypto only, synthetic users alice, bob, sam (support) and olga (ops_admin)). `scripts/demo-orders.ps1` runs 8 PASS/FAIL steps against a running instance.
