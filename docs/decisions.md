@@ -345,3 +345,30 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
 - **Config:** `INVENTORY_DB_HOST/PORT/NAME/USER/PASSWORD` (no password default), `INVENTORY_DB_MAX_CONNS`, `INVENTORY_HTTP_ADDRESS` (0.0.0.0; `run-inventory` uses 127.0.0.1) and `INVENTORY_HTTP_PORT` (8081).
 - **Windows note:** the first `mvnw` runs can fail with "The process cannot access the file because it is being used by another process" while Maven renames a freshly downloaded jar, because antivirus is scanning it. Re-running continues where it stopped. Once `~/.m2` is filled it does not recur.
 - **Not yet:** the Kafka listener (`messaging.in`) and the relay (`messaging.out`) come in Tasks 13 and 14.
+
+## ADR-027: Atomic reservation: conditional UPDATE, SKU lock order, savepoint on rejection
+
+- **Date:** 2026-12-01 (Task 10)
+- **Context:** A reservation is all or nothing across up to 50 lines. A rejected order must leave stock unchanged, yet Task 11 must still record the rejection (the inbox row plus an InventoryRejected outbox row) atomically with "nothing changed".
+- **Decision: a savepoint, not two transactions.** `ReservationService.reserve` runs its writes in a `TransactionTemplate` with `PROPAGATION_NESTED`:
+  - Inside a handler's `@Transactional` method (Task 11), Spring's `DataSourceTransactionManager` turns this into a **JDBC SAVEPOINT**.
+  - On the first failing line, the service calls `setRollbackOnly()` on the nested status and returns `Rejected`. Spring rolls back **to the savepoint only**: the reservation row and the decrements of earlier lines disappear, while the outer transaction (with the inbox row written before it) continues and later commits together with the InventoryRejected outbox row.
+  - Called on its own (as in Task 10's tests), NESTED just starts and ends its own transaction.
+- **Why not "roll back, then a second short transaction":**
+  - Two transactions leave a window. A crash between the rolled-back attempt and the second transaction loses the rejection, and the Kafka offset handling would then have to cover two commits.
+  - With one transaction there is one commit, so either the rejection and the inbox row exist, or neither does and the event is re-read.
+  - The savepoint costs one extra round trip on the reject path only.
+- **Order of operations in `reserve`:**
+  1. Validate: duplicate SKUs are a caller error (`IllegalArgumentException`, a permanent failure for Task 13). A quantity outside 1 to 1000 is `Rejected(INVALID_QUANTITY)` before any write. Then sort the lines by SKU.
+  2. `INSERT INTO reservations ... ON CONFLICT (order_id) DO NOTHING`. Zero rows means the order already has a reservation, and the service returns `AlreadyExists` with its status and lines **without touching stock** (idempotent per order). A concurrent attempt for the same order blocks on the unique index until the first one ends.
+  3. For each line in SKU order, run ONE statement: `UPDATE stock SET available = available - ?, updated_at = now() WHERE sku = ? AND available >= ?`, then check the rows affected. If it is 0, `SELECT EXISTS(...)` only **labels** the failure (`UNKNOWN_SKU` or `OUT_OF_STOCK`); it decides nothing about stock.
+  4. Insert the `reservation_items` rows.
+- **Deadlocks:** every transaction locks stock rows in ascending SKU order, so two orders over {A, B} queue on A instead of each holding one row and waiting for the other (Postgres would abort one with 40P01).
+- **Rejection reasons:** `OUT_OF_STOCK`, `UNKNOWN_SKU`, `INVALID_QUANTITY` (defensive). The rejected `sku` is the first failing line **in SKU order**.
+- **Result type:** the sealed `ReserveResult` = `Reserved(reservationId, items)` | `Rejected(reason, sku)` | `AlreadyExists(reservationId, status, items)`.
+- **Evidence:**
+  - 50 concurrent 1-unit reservations on 10 units, repeated 10 times: always 10 Reserved, 40 Rejected, final stock 0, and reserved total = initial - final.
+  - 5 rounds of 40 concurrent orders with opposite SKU order: no deadlock.
+  - 8 concurrent reserves of one order: 1 Reserved, 7 AlreadyExists, one decrement.
+  - Partial-failure tests and the savepoint-inside-an-outer-transaction test.
+- **Mutation test:** in a scratch copy, `tryDecrement` was replaced by SELECT available, a check in Java, then `UPDATE ... SET available = <absolute value>`. The concurrency test then failed **10 of 10** repetitions (`[Reserved] expected: 10L but was: 50L`): every buyer read the same stock and the updates overwrote each other. The real code was not changed.
