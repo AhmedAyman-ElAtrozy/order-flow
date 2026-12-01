@@ -322,3 +322,26 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - **Fail open:** the client has no offline queue, no command retries and a 250 ms command timeout. When Redis is down, a call fails within milliseconds, the request is allowed, and a `rate_limit_fail_open` warning is logged (at most one every 10 s, with a count of the ones suppressed).
   - Redis is used for nothing else, so the optional 2-second status cache from rule 15 is not built.
 - **Logging:** `upstream_call` and `upstream_error` lines carry the method, path, status, attempt and duration. The request line carries `orderId` from the path, or from the created order's body.
+
+## ADR-026: Inventory stack: Spring Boot 4.1.2, Maven 3.9.16 wrapper, JDK 21 enforced
+
+- **Date:** 2026-12-01 (Task 09)
+- **Versions** (each at least two weeks old):
+  - Spring Boot **4.1.2** (2026-10-22). Not 4.1.3 or 4.2.0, which came out 2026-11-19.
+  - Starters: `webmvc`, `jdbc`, `actuator`, `flyway`, plus `flyway-database-postgresql` and the `postgresql` driver, all versions managed by the Boot BOM. Tests use only `spring-boot-starter-test` (JUnit, AssertJ) and the JDK `HttpClient`, so no MockMvc or RestTestClient module is needed.
+  - Maven wrapper 3.3.4 (`only-script`) pinned to **Maven 3.9.16** (2026-05-13) with `distributionSha256Sum`, so the wrapper refuses a tampered download. The SHA-256 was computed from a download whose SHA-512 matched Maven Central's published one. Not 3.10.2 (2026-11-18, too new).
+  - The wrapper scripts came from start.spring.io (Apache Maven Wrapper 3.3.4). `.gitattributes` keeps `mvnw` LF and `*.cmd` CRLF.
+- **JDK 21 only:**
+  - `maven-enforcer-plugin` `requireJavaVersion [21,22)` fails at `validate` with a message naming the JVM it found. Proven: with the global JAVA_HOME (`jdk-24`), `mvnw validate` fails with "inventory must be built with JDK 21, but Maven is running on C:\Program Files\Java\jdk-24".
+  - `dev.ps1 test-inventory` and `run-inventory` find a `jdk-21*` folder under `C:\Program Files\Eclipse Adoptium` or `C:\Program Files\Java` (or use `INVENTORY_JAVA_HOME`). They set `JAVA_HOME` and `PATH` **for their own process only** and restore them afterwards. The user's global JAVA_HOME is never changed.
+- **Data access:** plain SQL through `JdbcClient` (no JPA), with constructor injection. There is one repository per table group: `StockRepository`, `ReservationRepository`, `InboxRepository`, `OutboxRepository`.
+- **Flyway:** runs at startup as `inventory_svc` with `schemas`/`default-schema` = `inventory` and `create-schemas: false`, because `db/init.sql` owns schema creation. `flyway_schema_history` lives in `inventory`.
+- **Schema beyond the task text:**
+  - `stock.sku` has a CHECK with the contract's SKU pattern;
+  - `updated_at` and `created_at` are `NOT NULL DEFAULT now()`;
+  - partial index `outbox_unpublished_seq_idx ON outbox(seq) WHERE published_at IS NULL`;
+  - `payload json`, not `jsonb`, so the exact serialized bytes are what gets published (a test stores odd spacing and reads it back byte for byte).
+- **Test-only seed endpoint:** `web.StockAdminController` is `@Profile("test")`, offering `PUT /test/stock/{sku}` and `GET /test/stock/{sku}`. `DefaultProfileTest` proves that with no active profile the bean is absent and both routes return 404. The live `run-inventory` also gives 404. Actuator exposes `health` only.
+- **Config:** `INVENTORY_DB_HOST/PORT/NAME/USER/PASSWORD` (no password default), `INVENTORY_DB_MAX_CONNS`, `INVENTORY_HTTP_ADDRESS` (0.0.0.0; `run-inventory` uses 127.0.0.1) and `INVENTORY_HTTP_PORT` (8081).
+- **Windows note:** the first `mvnw` runs can fail with "The process cannot access the file because it is being used by another process" while Maven renames a freshly downloaded jar, because antivirus is scanning it. Re-running continues where it stopped. Once `~/.m2` is filled it does not recur.
+- **Not yet:** the Kafka listener (`messaging.in`) and the relay (`messaging.out`) come in Tasks 13 and 14.
