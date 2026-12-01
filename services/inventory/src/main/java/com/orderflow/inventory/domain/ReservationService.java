@@ -20,22 +20,23 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * All-or-nothing stock reservation for one order (ADR-027).
+ * All-or-nothing stock reservation for one order (ADR-027, ADR-028).
  *
  * <ul>
+ *   <li><b>Answer once:</b> the order's reservations row is claimed FIRST with
+ *       {@code ON CONFLICT (order_id) DO NOTHING}. If it already exists (RESERVED, COMMITTED,
+ *       RELEASED or REJECTED), the first answer stands: {@link AlreadyExists}, stock untouched.
  *   <li><b>No oversell:</b> each line is ONE conditional UPDATE ({@link StockRepository#tryDecrement});
  *       stock is never read and then written (rule 9).
- *   <li><b>No partial decrement:</b> the whole attempt runs inside a NESTED transaction. Called
- *       from a handler's transaction (Task 11) that is a JDBC SAVEPOINT; a rejection rolls back to
- *       it, undoing the reservation row and every decrement, while the handler's own writes (inbox
- *       row, then the InventoryRejected outbox row) stay in the outer transaction and commit.
- *       Called on its own, NESTED simply starts a transaction.
+ *   <li><b>No partial decrement:</b> the decrements run under a SAVEPOINT (a NESTED transaction).
+ *       A rejection rolls back to it, undoing every decrement and line, then the claimed row
+ *       becomes a REJECTED tombstone in the same (outer) transaction, so the order's slot is never
+ *       free in between. The caller's writes (inbox row, outbox row) commit with it.
  *   <li><b>No deadlock:</b> lines are decremented in SKU order, so two orders over the same SKUs
  *       always lock rows in the same order.
- *   <li><b>Idempotent per order:</b> the reservation row is claimed FIRST with
- *       {@code ON CONFLICT (order_id) DO NOTHING}; a second attempt finds it and returns the
- *       existing outcome without touching stock.
  * </ul>
+ *
+ * <p>Joins the caller's transaction (a Task 11 handler); called on its own it starts one.
  */
 @Service
 public class ReservationService {
@@ -45,50 +46,55 @@ public class ReservationService {
 
     private final StockRepository stock;
     private final ReservationRepository reservations;
+    private final TransactionTemplate required;
     private final TransactionTemplate nested;
 
     public ReservationService(StockRepository stock, ReservationRepository reservations, PlatformTransactionManager txm) {
         this.stock = stock;
         this.reservations = reservations;
+        this.required = new TransactionTemplate(txm);
+        this.required.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRED);
         this.nested = new TransactionTemplate(txm);
         this.nested.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
     }
 
     public ReserveResult reserve(UUID orderId, List<Item> items) {
         List<Item> sorted = validateAndSort(items);
-        if (sorted.isEmpty()) {
-            throw new IllegalArgumentException("an order has 1 to 50 lines");
-        }
-        // Defensive (the gateway already rejects these): decided before any write.
-        for (Item item : sorted) {
-            if (item.quantity() < MIN_QTY || item.quantity() > MAX_QTY) {
-                return new Rejected(RejectReason.INVALID_QUANTITY, item.sku());
-            }
-        }
-        return nested.execute(tx -> {
+        return required.execute(outer -> {
             UUID reservationId = UUID.randomUUID();
-            // 1. Claim the order's single reservation slot. A concurrent attempt for the same
-            //    order blocks here until this transaction ends.
+            // 1. Claim the order's single slot. A concurrent attempt for the same order blocks
+            //    here until this transaction ends, then finds the row.
             if (!reservations.insertIfAbsent(reservationId, orderId, Status.RESERVED)) {
                 ReservationRepository.Reservation existing = reservations.findByOrderId(orderId).orElseThrow();
                 return new AlreadyExists(existing.id(), existing.status(), toItems(reservations.lines(existing.id())));
             }
-            // 2. Decrement each line, in SKU order, with one conditional UPDATE each.
+            // 2. Defensive quantity check (the gateway already rejects these). No stock touched.
             for (Item item : sorted) {
-                if (!stock.tryDecrement(item.sku(), item.quantity())) {
-                    // The read below only LABELS the failure; it decides nothing about stock.
-                    RejectReason reason = stock.exists(item.sku()) ? RejectReason.OUT_OF_STOCK : RejectReason.UNKNOWN_SKU;
-                    // Roll back to the savepoint: the reservation row and the decrements of the
-                    // earlier lines are undone; the caller's transaction continues.
-                    tx.setRollbackOnly();
-                    return new Rejected(reason, item.sku());
+                if (item.quantity() < MIN_QTY || item.quantity() > MAX_QTY) {
+                    reservations.markRejected(reservationId);
+                    return new Rejected(RejectReason.INVALID_QUANTITY, item.sku());
                 }
             }
-            // 3. Record the lines (FK to stock; the rows are already locked by the UPDATEs).
-            for (Item item : sorted) {
-                reservations.insertLine(reservationId, new Line(item.sku(), item.quantity()));
+            // 3. Decrements and lines under a savepoint.
+            ReserveResult result = nested.execute(savepoint -> {
+                for (Item item : sorted) {
+                    if (!stock.tryDecrement(item.sku(), item.quantity())) {
+                        // The read below only LABELS the failure; it decides nothing about stock.
+                        RejectReason reason = stock.exists(item.sku()) ? RejectReason.OUT_OF_STOCK : RejectReason.UNKNOWN_SKU;
+                        savepoint.setRollbackOnly(); // roll back to the savepoint: earlier decrements undone
+                        return new Rejected(reason, item.sku());
+                    }
+                }
+                for (Item item : sorted) {
+                    reservations.insertLine(reservationId, new Line(item.sku(), item.quantity()));
+                }
+                return new Reserved(reservationId, sorted);
+            });
+            // 4. A rejected order keeps its row as a tombstone (ADR-028).
+            if (result instanceof Rejected) {
+                reservations.markRejected(reservationId);
             }
-            return new Reserved(reservationId, sorted);
+            return result;
         });
     }
 
@@ -97,8 +103,8 @@ public class ReservationService {
      * within an order), so they are a caller error, not a business rejection.
      */
     private static List<Item> validateAndSort(List<Item> items) {
-        if (items == null) {
-            throw new IllegalArgumentException("items is required");
+        if (items == null || items.isEmpty()) {
+            throw new IllegalArgumentException("an order has 1 to 50 lines");
         }
         Set<String> seen = new HashSet<>();
         for (Item item : items) {

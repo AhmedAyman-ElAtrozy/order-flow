@@ -27,13 +27,20 @@ class MigrationTest {
     }
 
     @Test
-    void migrationV1AppliedByInventorySvc() {
+    void migrationsAppliedByInventorySvc() {
         List<Map<String, Object>> rows = jdbc.sql(
                         "SELECT version, installed_by, success FROM inventory.flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank")
                 .query()
                 .listOfRows();
-        assertThat(rows).hasSize(1);
-        assertThat(rows.get(0)).containsEntry("version", "1").containsEntry("installed_by", "inventory_svc").containsEntry("success", true);
+        assertThat(rows).extracting(r -> r.get("version")).containsExactly("1", "2");
+        assertThat(rows).allSatisfy(r -> assertThat(r).containsEntry("installed_by", "inventory_svc").containsEntry("success", true));
+    }
+
+    @Test
+    void reservationStatusAllowsTheRejectedTombstone() {
+        String def = jdbc.sql("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'reservations_status_check'")
+                .query(String.class).single();
+        assertThat(def).contains("RESERVED").contains("COMMITTED").contains("RELEASED").contains("REJECTED");
     }
 
     @Test
