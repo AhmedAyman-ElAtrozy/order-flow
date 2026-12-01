@@ -290,3 +290,35 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
 - **Why the context is bound after body parsing:** body-parser resumes on socket events, which run outside the request's async context. A scope entered before parsing would be lost.
 - **Logging:** a single pino logger writes JSON to stdout. A `mixin` adds `correlationId` (and `orderId` once a handler sets it) to every line written inside a request, and Nest's own logger is routed through pino. Headers and bodies are **never** logged. Redaction of `password`, `token`, `accessToken`, `authorization` and `cookie` paths is a second line of defence. A test captures stdout during successful logins, failed logins and token rejections, and asserts that no password, token, signature, argon2 hash, `Bearer ` or DB password appears.
 - **Validation:** `StrictValidationPipe` is `ValidationPipe` with `whitelist`, `forbidNonWhitelisted` and `forbidUnknownValues`. A body that is not a JSON object (array, string) is rejected first. Every failure is `400 VALIDATION_FAILED` with the first constraint message and its field path.
+
+## ADR-025: Gateway forwarding, retry policy, error relay and rate limiting
+
+- **Date:** 2026-12-01 (Task 08)
+- **New dependencies** (pinned, at least two weeks old):
+  - `undici` **7.30.2** (2026-11-05): the HTTP client CLAUDE.md names. Not 8.x, which is newer than the cutoff. It gives a dedicated `Agent` (connection pool) with connect, headers and body timeouts, and an `AbortSignal`.
+  - `ioredis` **6.0.0** (2026-07-31): the most widely used Node Redis client. It is CommonJS and supports `defineCommand` for Lua scripts (EVALSHA with a fallback). 6.1.0 is newer than the cutoff.
+- **One 3 s deadline per call, retry included** (`ORCHESTRATOR_TIMEOUT_MS`). `AbortSignal.timeout(3000)` is shared by both attempts, so a client never waits longer than 3 s, and a timeout returns `503 UPSTREAM_UNAVAILABLE`. A timeout is **never** retried, because the Orchestrator may still be working on the request.
+- **Retry (at most one):** only on `ECONNREFUSED`, `ECONNRESET`, `UND_ERR_SOCKET` or `EPIPE` raised by `request()` itself. undici resolves `request()` when the response headers arrive, so such an error always means no response was received. Retry is allowed only for **GET** (reads) and **POST /orders**: the same `Idempotency-Key` makes a repeated create return the original order (rule 10). **Cancel and reconcile are never retried**, because they change state and have no idempotency key. The retry reuses the same `X-Correlation-Id`.
+- **Forwarded headers:** `Authorization` unchanged (the Orchestrator re-verifies it, rule 16), `Idempotency-Key` unchanged, and the gateway's own `X-Correlation-Id`. No other client header is forwarded.
+- **Relay rules** (`clients/order-service/relay.ts`):
+  - 2xx: the status, `Location` and the **body bytes** pass through unchanged, so an idempotent replay is byte-identical to the first response.
+  - 4xx with a public status: the Orchestrator's `error` and `message` pass through (it is our own service and its bodies are contract-shaped), rebuilt as exactly `{error, message, correlationId}` with the gateway's id. Any other field is dropped.
+  - 4xx outside the public list: 405 becomes 404, anything else becomes 400, each with that status's default body.
+  - 5xx: never passed through. 502, 503 and 504 become `503 UPSTREAM_UNAVAILABLE`; anything else becomes `500 INTERNAL "internal error"`.
+  - Connection or timeout failures become 503.
+- **Temporary 501 (cancel only):** `POST /orders/{id}/cancel` passes the Orchestrator's `501 NOT_IMPLEMENTED` through unchanged, as Task 08 requires. This is a deliberate, temporary exception to the public status list. It mirrors ADR-019, and Task 16 removes both. No other route can return 501.
+- **Validation at the gateway (no upstream call):**
+  - DTOs as in contracts/http.md, with whitelisting applied to nested items too;
+  - duplicate SKUs are a 400 (JSON Schema cannot express this, ADR-010);
+  - `Idempotency-Key` is checked by a route guard, which runs before body validation as in the Orchestrator;
+  - a non-UUID order id is a 404, because the read endpoints have no 400;
+  - `limit` is 1 to 100.
+  The roles in the contract table are enforced at the gateway as well as in the Orchestrator.
+- **Rate limit:**
+  - A Lua token bucket runs atomically in Redis and uses Redis `TIME`, so there is no read-then-write race between instances and no clock skew.
+  - Keys: `rl:user:<sub>` for authenticated routes (30 burst, 5/s), and `rl:login:<socket IP>` for login (10 burst, one every 5 s). `X-Forwarded-For` is ignored, because the gateway is the edge.
+  - When the bucket is empty: `429 RATE_LIMITED` with `Retry-After` (whole seconds, at least 1).
+  - The guard runs after JwtAuthGuard, so the user bucket is keyed by a verified `sub`.
+  - **Fail open:** the client has no offline queue, no command retries and a 250 ms command timeout. When Redis is down, a call fails within milliseconds, the request is allowed, and a `rate_limit_fail_open` warning is logged (at most one every 10 s, with a count of the ones suppressed).
+  - Redis is used for nothing else, so the optional 2-second status cache from rule 15 is not built.
+- **Logging:** `upstream_call` and `upstream_error` lines carry the method, path, status, attempt and duration. The request line carries `orderId` from the path, or from the created order's body.

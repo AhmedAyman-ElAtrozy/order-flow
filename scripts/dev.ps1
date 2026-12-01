@@ -13,6 +13,7 @@
   .\scripts\dev.ps1 run-orchestrator  # run the orchestrator on 127.0.0.1:8080 (then: .\scripts\demo-orders.ps1)
   .\scripts\dev.ps1 test-gateway    # api-identity: eslint, tsc strict, jest (against the dev Postgres)
   .\scripts\dev.ps1 test-gateway -Interop   # also prove the running orchestrator accepts gateway tokens
+  .\scripts\dev.ps1 run-gateway     # build, migrate + seed, run the gateway on 127.0.0.1:3000 (then: .\scripts\demo-gateway.ps1)
 
   If script execution is blocked:
   powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 up
@@ -20,7 +21,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway')]
+    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway')]
     [string]$Command,
 
     [Parameter(Position = 1)]
@@ -195,6 +196,7 @@ function Set-GatewayEnv([hashtable]$extra) {
         'IDENTITY_DB_PASSWORD' = $dotenv['IDENTITY_DB_PASSWORD']
         'IDENTITY_DB_PORT'     = $dotenv['POSTGRES_HOST_PORT']
         'JWT_PRIVATE_KEY_PATH' = (Join-Path $Root 'keys\private.pem')
+        'REDIS_PASSWORD'       = $dotenv['REDIS_PASSWORD']
     }
     foreach ($name in @('ALICE', 'BOB', 'SAM', 'OLGA')) {
         $k = "IDENTITY_SEED_PASSWORD_$name"
@@ -231,6 +233,34 @@ function Invoke-TestGateway {
         Write-Host '    OK'
         Step 'jest (integration tests against the dev Postgres as identity_svc)'
         & npx jest --runInBand
+        exit $LASTEXITCODE
+    }
+    finally {
+        Pop-Location
+        Restore-Env $saved
+    }
+}
+
+function Invoke-RunGateway {
+    Ensure-Keys
+    Ensure-GatewayDeps
+    # Loopback only (the dev instance must not be reachable from the LAN),
+    # talking to the orchestrator started by run-orchestrator.
+    $saved = Set-GatewayEnv @{
+        'GATEWAY_HTTP_HOST'     = '127.0.0.1'
+        'GATEWAY_HTTP_PORT'     = '3000'
+        'ORCHESTRATOR_BASE_URL' = 'http://127.0.0.1:8080'
+    }
+    Push-Location $GatewayDir
+    try {
+        Step 'Building api-identity (tsc)'
+        & npm run --silent build
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        Step 'Migrating schema identity and seeding the synthetic users (as identity_svc)'
+        & node dist/users/seed.cli.js
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        Step 'Running api-identity on http://127.0.0.1:3000 -> orchestrator http://127.0.0.1:8080 (Ctrl+C stops it)'
+        & node dist/main.js
         exit $LASTEXITCODE
     }
     finally {
@@ -316,6 +346,7 @@ try {
         'test' { Invoke-Test }
         'run-orchestrator' { Invoke-RunOrchestrator }
         'test-gateway' { Invoke-TestGateway }
+        'run-gateway' { Invoke-RunGateway }
     }
 }
 finally {
