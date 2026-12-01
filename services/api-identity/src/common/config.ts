@@ -14,6 +14,17 @@
 //   JWT_AUDIENCE            default orderflow              (must match the Orchestrator)
 //   JWT_TTL_SECONDS         default 900
 //   JWT_LEEWAY_SECONDS      default 30 (clock skew allowed on exp/nbf/iat, same as the Orchestrator)
+//   ORCHESTRATOR_BASE_URL   default http://order-orchestrator:8080 (dev.ps1 run-gateway: http://127.0.0.1:8080)
+//   ORCHESTRATOR_TIMEOUT_MS default 3000 (ONE deadline for the whole call, retry included)
+//   REDIS_HOST              default 127.0.0.1 (in compose: redis)
+//   REDIS_PORT              default 6379
+//   REDIS_PASSWORD          no default (from .env); empty means no AUTH
+//   RATE_LIMIT_ENABLED               default true
+//   RATE_LIMIT_KEY_PREFIX            default rl
+//   RATE_LIMIT_USER_CAPACITY         default 30  (burst per user id)
+//   RATE_LIMIT_USER_REFILL_PER_SEC   default 5   (sustained requests/s per user id)
+//   RATE_LIMIT_LOGIN_CAPACITY        default 10  (burst of login attempts per client IP)
+//   RATE_LIMIT_LOGIN_REFILL_PER_SEC  default 0.2 (one more login attempt every 5 s)
 //   LOG_LEVEL               default info
 
 export interface DbConfig {
@@ -33,10 +44,36 @@ export interface JwtConfig {
   leewaySeconds: number;
 }
 
+export interface OrchestratorConfig {
+  baseUrl: string;
+  timeoutMs: number;
+}
+
+export interface BucketConfig {
+  capacity: number;
+  refillPerSec: number;
+}
+
+export interface RateLimitConfig {
+  enabled: boolean;
+  keyPrefix: string;
+  user: BucketConfig;
+  login: BucketConfig;
+}
+
+export interface RedisConfig {
+  host: string;
+  port: number;
+  password: string;
+}
+
 export interface AppConfig {
   http: { host: string; port: number };
   db: DbConfig;
   jwt: JwtConfig;
+  orchestrator: OrchestratorConfig;
+  redis: RedisConfig;
+  rateLimit: RateLimitConfig;
 }
 
 export const CONFIG = Symbol('CONFIG');
@@ -59,15 +96,35 @@ export function loadConfig(env: Env = process.env): AppConfig {
     }
     return v;
   };
-  const int = (key: string, def: number, min: number, max: number): number => {
+  const num = (key: string, def: number, min: number, max: number, integer: boolean): number => {
     const raw = env[key];
     if (raw === undefined || raw === '') return def;
     const n = Number(raw);
-    if (!Number.isInteger(n) || n < min || n > max) {
-      errors.push(`${key} must be an integer between ${min} and ${max}`);
+    if (!Number.isFinite(n) || (integer && !Number.isInteger(n)) || n < min || n > max) {
+      errors.push(`${key} must be ${integer ? 'an integer' : 'a number'} between ${min} and ${max}`);
       return def;
     }
     return n;
+  };
+  const int = (key: string, def: number, min: number, max: number) => num(key, def, min, max, true);
+  const bool = (key: string, def: boolean): boolean => {
+    const raw = env[key];
+    if (raw === undefined || raw === '') return def;
+    if (raw === 'true' || raw === '1') return true;
+    if (raw === 'false' || raw === '0') return false;
+    errors.push(`${key} must be true or false`);
+    return def;
+  };
+  const httpUrl = (key: string, def: string): string => {
+    const v = str(key, def);
+    try {
+      const u = new URL(v);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('scheme');
+      return v.replace(/\/+$/, '');
+    } catch {
+      errors.push(`${key} must be an http(s) URL`);
+      return def;
+    }
   };
 
   const config: AppConfig = {
@@ -89,6 +146,27 @@ export function loadConfig(env: Env = process.env): AppConfig {
       audience: str('JWT_AUDIENCE', 'orderflow'),
       ttlSeconds: int('JWT_TTL_SECONDS', 900, 60, 86400),
       leewaySeconds: int('JWT_LEEWAY_SECONDS', 30, 0, 300),
+    },
+    orchestrator: {
+      baseUrl: httpUrl('ORCHESTRATOR_BASE_URL', 'http://order-orchestrator:8080'),
+      timeoutMs: int('ORCHESTRATOR_TIMEOUT_MS', 3000, 100, 60000),
+    },
+    redis: {
+      host: str('REDIS_HOST', '127.0.0.1'),
+      port: int('REDIS_PORT', 6379, 1, 65535),
+      password: str('REDIS_PASSWORD', ''),
+    },
+    rateLimit: {
+      enabled: bool('RATE_LIMIT_ENABLED', true),
+      keyPrefix: str('RATE_LIMIT_KEY_PREFIX', 'rl'),
+      user: {
+        capacity: int('RATE_LIMIT_USER_CAPACITY', 30, 1, 100000),
+        refillPerSec: num('RATE_LIMIT_USER_REFILL_PER_SEC', 5, 0.001, 100000, false),
+      },
+      login: {
+        capacity: int('RATE_LIMIT_LOGIN_CAPACITY', 10, 1, 100000),
+        refillPerSec: num('RATE_LIMIT_LOGIN_REFILL_PER_SEC', 0.2, 0.001, 100000, false),
+      },
     },
   };
   if (errors.length > 0) {
