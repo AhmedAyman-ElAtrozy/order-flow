@@ -14,6 +14,8 @@
   .\scripts\dev.ps1 test-gateway    # api-identity: eslint, tsc strict, jest (against the dev Postgres)
   .\scripts\dev.ps1 test-gateway -Interop   # also prove the running orchestrator accepts gateway tokens
   .\scripts\dev.ps1 run-gateway     # build, migrate + seed, run the gateway on 127.0.0.1:3000 (then: .\scripts\demo-gateway.ps1)
+  .\scripts\dev.ps1 test-inventory  # inventory: ./mvnw verify on JDK 21 (against the dev Postgres)
+  .\scripts\dev.ps1 run-inventory   # run inventory on 127.0.0.1:8081 (JDK 21)
 
   If script execution is blocked:
   powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 up
@@ -21,7 +23,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway')]
+    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory')]
     [string]$Command,
 
     [Parameter(Position = 1)]
@@ -269,6 +271,80 @@ function Invoke-RunGateway {
     }
 }
 
+# --- inventory (Java 21 / Spring Boot) -------------------------------------
+
+$InventoryDir = Join-Path $Root 'services\inventory'
+
+# Find-Jdk21 returns a JDK 21 home: $env:INVENTORY_JAVA_HOME if set, else the
+# newest jdk-21* under Eclipse Adoptium or Java in Program Files. The global
+# JAVA_HOME is never changed; callers set it for their own process only.
+function Find-Jdk21 {
+    $candidates = @()
+    if ($env:INVENTORY_JAVA_HOME) { $candidates += $env:INVENTORY_JAVA_HOME }
+    foreach ($base in @('C:\Program Files\Eclipse Adoptium', 'C:\Program Files\Java')) {
+        if (Test-Path $base) {
+            $candidates += Get-ChildItem -Path $base -Directory -Filter 'jdk-21*' |
+                Sort-Object Name -Descending | ForEach-Object { $_.FullName }
+        }
+    }
+    foreach ($c in $candidates) {
+        if (Test-Path (Join-Path $c 'bin\java.exe')) { return $c }
+    }
+    Write-Host 'JDK 21 not found under C:\Program Files\Eclipse Adoptium or C:\Program Files\Java.' -ForegroundColor Red
+    Write-Host 'Install it (winget install EclipseAdoptium.Temurin.21.JDK) or set INVENTORY_JAVA_HOME.' -ForegroundColor Red
+    exit 1
+}
+
+# Set-InventoryEnv: JAVA_HOME and PATH point at JDK 21 for this process only,
+# plus the inventory_svc password and Postgres host port from .env.
+function Set-InventoryEnv([hashtable]$extra) {
+    $jdk = Find-Jdk21
+    $dotenv = Read-DevEnv
+    $values = @{
+        'JAVA_HOME'             = $jdk
+        'PATH'                  = (Join-Path $jdk 'bin') + ';' + $env:PATH
+        'INVENTORY_DB_PASSWORD' = $dotenv['INVENTORY_DB_PASSWORD']
+        'INVENTORY_DB_PORT'     = $dotenv['POSTGRES_HOST_PORT']
+    }
+    if ($extra) { foreach ($k in $extra.Keys) { $values[$k] = $extra[$k] } }
+    $saved = @{}
+    foreach ($k in $values.Keys) {
+        $saved[$k] = [Environment]::GetEnvironmentVariable($k, 'Process')
+        if ($values[$k]) { [Environment]::SetEnvironmentVariable($k, $values[$k], 'Process') }
+    }
+    Write-Host "    JAVA_HOME (this run only) = $jdk"
+    return $saved
+}
+
+function Invoke-TestInventory {
+    $saved = Set-InventoryEnv @{}
+    Push-Location $InventoryDir
+    try {
+        Step 'mvnw verify (services/inventory, JDK 21, integration tests against the dev Postgres as inventory_svc)'
+        & .\mvnw.cmd -B -ntp verify
+        exit $LASTEXITCODE
+    }
+    finally {
+        Pop-Location
+        Restore-Env $saved
+    }
+}
+
+function Invoke-RunInventory {
+    # Loopback only: the dev instance must not be reachable from the LAN.
+    $saved = Set-InventoryEnv @{ 'INVENTORY_HTTP_ADDRESS' = '127.0.0.1'; 'INVENTORY_HTTP_PORT' = '8081' }
+    Push-Location $InventoryDir
+    try {
+        Step 'Running inventory on http://127.0.0.1:8081 (Ctrl+C stops it)'
+        & .\mvnw.cmd -B -ntp spring-boot:run
+        exit $LASTEXITCODE
+    }
+    finally {
+        Pop-Location
+        Restore-Env $saved
+    }
+}
+
 # Read-DevEnv returns .env.example values overridden by .env values, so a
 # key added to .env.example after .env was created still has its dev default.
 function Read-DevEnv {
@@ -347,6 +423,8 @@ try {
         'run-orchestrator' { Invoke-RunOrchestrator }
         'test-gateway' { Invoke-TestGateway }
         'run-gateway' { Invoke-RunGateway }
+        'test-inventory' { Invoke-TestInventory }
+        'run-inventory' { Invoke-RunInventory }
     }
 }
 finally {
