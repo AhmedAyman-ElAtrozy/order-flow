@@ -1,0 +1,44 @@
+# Inventory configuration. Everything comes from env vars with documented
+# defaults; the DB password has NO default (from .env, never in git).
+#
+#   INVENTORY_HTTP_ADDRESS   default 0.0.0.0 (compose network; dev.ps1 run-inventory uses 127.0.0.1)
+#   INVENTORY_HTTP_PORT      default 8081
+#   INVENTORY_DB_HOST        default 127.0.0.1 (in compose: postgres)
+#   INVENTORY_DB_PORT        default 5433      (dev host port; in compose: 5432)
+#   INVENTORY_DB_NAME        default orderflow
+#   INVENTORY_DB_USER        default inventory_svc
+#   INVENTORY_DB_PASSWORD    required
+#   INVENTORY_DB_MAX_CONNS   default 10
+server:
+  address: ${INVENTORY_HTTP_ADDRESS:0.0.0.0}
+  port: ${INVENTORY_HTTP_PORT:8081}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+spring:
+  application:
+    name: inventory
+  datasource:
+    url: jdbc:postgresql://${INVENTORY_DB_HOST:127.0.0.1}:${INVENTORY_DB_PORT:5433}/${INVENTORY_DB_NAME:orderflow}?ApplicationName=inventory
+    username: ${INVENTORY_DB_USER:inventory_svc}
+    password: ${INVENTORY_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${INVENTORY_DB_MAX_CONNS:10}
+      connection-timeout: 3000
+  flyway:
+    # Migrations run at startup as inventory_svc (the schema owner), inside
+    # schema "inventory" only. The schema itself is created by db/init.sql.
+    schemas: inventory
+    default-schema: inventory
+    create-schemas: false
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
