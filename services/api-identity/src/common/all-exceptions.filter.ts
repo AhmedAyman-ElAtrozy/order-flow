@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import { ApiError, Errors } from './api-error';
 import { logger } from './logger';
 import { correlationIdOf } from '../middleware/correlation-id.middleware';
+import { UpstreamUnavailableError } from '../clients/order-service/order-service.client';
 
 // ErrorBody is the ONLY shape a non-2xx public response ever has.
 export interface ErrorBody {
@@ -37,6 +38,8 @@ export function sendError(res: Response, err: ApiError): void {
 
 export function toApiError(exception: unknown): ApiError {
   if (exception instanceof ApiError) return exception;
+  // Timeout, refused or reset talking to the Orchestrator: "retry later".
+  if (exception instanceof UpstreamUnavailableError) return Errors.upstreamUnavailable();
   if (exception instanceof HttpException) {
     const status = exception.getStatus();
     if (status === 401) return Errors.unauthenticated();
