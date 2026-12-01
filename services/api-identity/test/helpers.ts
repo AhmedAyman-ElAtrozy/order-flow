@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Controller, Get, INestApplication, Module, Type } from '@nestjs/common';
 import type { Pool } from 'pg';
+import request from 'supertest';
 import { createApp } from '../src/app.factory';
 import { AppModule } from '../src/app.module';
 import { loadConfig } from '../src/common/config';
@@ -81,10 +82,51 @@ class ProbeController {
 @Module({ imports: [AppModule], controllers: [ProbeController] })
 class ProbeAppModule {}
 
-export async function bootApp(root: Type<unknown> = ProbeAppModule): Promise<INestApplication> {
+// Test defaults: rate limits high enough that only the rate-limit tests hit
+// them, and an Orchestrator URL nothing listens on unless a test sets one.
+const TEST_ENV_DEFAULTS: Record<string, string> = {
+  RATE_LIMIT_USER_CAPACITY: '100000',
+  RATE_LIMIT_USER_REFILL_PER_SEC: '100000',
+  RATE_LIMIT_LOGIN_CAPACITY: '100000',
+  RATE_LIMIT_LOGIN_REFILL_PER_SEC: '100000',
+  ORCHESTRATOR_BASE_URL: 'http://127.0.0.1:9',
+};
+
+// bootApp builds the real app. `env` overrides apply only while the app's
+// configuration is created (it is read once, at module creation), so test
+// files cannot leak settings into each other.
+export async function bootApp(
+  root: Type<unknown> = ProbeAppModule,
+  env: Record<string, string> = {},
+): Promise<INestApplication> {
   requireTestEnv();
   await seedAll();
-  return createApp(root);
+  const values: Record<string, string> = { ...TEST_ENV_DEFAULTS, ...env };
+  const saved: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(values)) {
+    saved[k] = process.env[k];
+    // An explicit override always wins; a default never replaces a value
+    // the runner set (e.g. ORCHESTRATOR_BASE_URL for the interop test).
+    if (k in env || process.env[k] === undefined) process.env[k] = v;
+  }
+  try {
+    return await createApp(root);
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+}
+
+export { ProbeAppModule };
+
+export async function login(app: INestApplication, username: string): Promise<string> {
+  const res = await request(app.getHttpServer())
+    .post('/auth/login')
+    .send({ username, password: seedUser(username).password });
+  if (res.status !== 200) throw new Error(`login ${username} failed: ${res.status}`);
+  return (res.body as { accessToken: string }).accessToken;
 }
 
 // --- token crafting for negative tests ----------------------------------
