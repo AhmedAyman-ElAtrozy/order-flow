@@ -43,6 +43,16 @@ public class OutboxRepository {
                 .single();
     }
 
+    /**
+     * The database clock of the current transaction, as ISO-8601 UTC with milliseconds and a Z
+     * (contracts/events.md: occurredAt). The same clock as the state change it announces.
+     */
+    public String transactionTimeUtc() {
+        return jdbc.sql("SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"')")
+                .query(String.class)
+                .single();
+    }
+
     /** Unpublished rows, oldest first. Served by the partial index on {@code published_at IS NULL}. */
     public List<Row> unpublished(int limit) {
         return jdbc.sql("""
