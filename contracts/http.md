@@ -47,7 +47,17 @@ Every non-2xx public response has this body. Nothing else is ever returned: no s
 
 ### Roles and JWT
 
-Token: RS256 JWT, `Authorization: Bearer <token>`. Claims: `sub` (user id, UUID, which is the `customerId` for customers), `role` (`customer` | `support` | `ops_admin`), `iss`, `aud`, `iat`, `exp`. Lifetime 900 s (*proposed*). The role is read **only** from the token, never from the body (rule 16).
+Token: RS256 JWT, `Authorization: Bearer <token>`, header `{"alg":"RS256","typ":"JWT"}`. Claims:
+
+| Claim | Value |
+|---|---|
+| `sub` | user id, UUID, which is the `customerId` for customers |
+| `role` | `customer` \| `support` \| `ops_admin` |
+| `iss` | `orderflow-api-identity` (the gateway). Env `JWT_ISSUER` on both sides; the defaults match |
+| `aud` | `orderflow`. Env `JWT_AUDIENCE` on both sides. A verifier accepts a string or an array that contains it |
+| `iat`, `exp` | NumericDate seconds. `exp = iat + 900` |
+
+Lifetime 900 s (*proposed*). Verifiers accept only `alg` exactly `RS256` (never `none` or `HS256`), check the signature before reading claims, and allow 30 s clock skew on `exp`, `nbf` and `iat`. Every rejection returns the same `401 UNAUTHENTICATED` body. The role is read **only** from the token, never from the body (rule 16).
 
 | Endpoint | customer | support | ops_admin |
 |---|---|---|---|
