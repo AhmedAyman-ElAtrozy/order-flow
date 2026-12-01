@@ -1,0 +1,99 @@
+// Configuration from environment variables only. Every variable has a
+// documented default except secrets. Nothing here connects to anything.
+//
+//   GATEWAY_HTTP_HOST       default 0.0.0.0 (compose network; dev.ps1 run-gateway uses 127.0.0.1)
+//   GATEWAY_HTTP_PORT       default 3000
+//   IDENTITY_DB_HOST        default 127.0.0.1 (in compose: postgres)
+//   IDENTITY_DB_PORT        default 5433      (dev host port; in compose: 5432)
+//   IDENTITY_DB_NAME        default orderflow
+//   IDENTITY_DB_USER        default identity_svc
+//   IDENTITY_DB_PASSWORD    required, no default (from .env, never in git)
+//   IDENTITY_DB_MAX_CONNS   default 10
+//   JWT_PRIVATE_KEY_PATH    default keys/private.pem (PKCS#8 PEM, RSA >= 2048 bits)
+//   JWT_ISSUER              default orderflow-api-identity (must match the Orchestrator)
+//   JWT_AUDIENCE            default orderflow              (must match the Orchestrator)
+//   JWT_TTL_SECONDS         default 900
+//   JWT_LEEWAY_SECONDS      default 30 (clock skew allowed on exp/nbf/iat, same as the Orchestrator)
+//   LOG_LEVEL               default info
+
+export interface DbConfig {
+  host: string;
+  port: number;
+  database: string;
+  user: string;
+  password: string;
+  maxConns: number;
+}
+
+export interface JwtConfig {
+  privateKeyPath: string;
+  issuer: string;
+  audience: string;
+  ttlSeconds: number;
+  leewaySeconds: number;
+}
+
+export interface AppConfig {
+  http: { host: string; port: number };
+  db: DbConfig;
+  jwt: JwtConfig;
+}
+
+export const CONFIG = Symbol('CONFIG');
+
+type Env = Record<string, string | undefined>;
+
+export class ConfigError extends Error {}
+
+export function loadConfig(env: Env = process.env): AppConfig {
+  const errors: string[] = [];
+  const str = (key: string, def: string): string => {
+    const v = env[key];
+    return v !== undefined && v !== '' ? v : def;
+  };
+  const required = (key: string): string => {
+    const v = env[key];
+    if (v === undefined || v === '') {
+      errors.push(`${key} is required`);
+      return '';
+    }
+    return v;
+  };
+  const int = (key: string, def: number, min: number, max: number): number => {
+    const raw = env[key];
+    if (raw === undefined || raw === '') return def;
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < min || n > max) {
+      errors.push(`${key} must be an integer between ${min} and ${max}`);
+      return def;
+    }
+    return n;
+  };
+
+  const config: AppConfig = {
+    http: {
+      host: str('GATEWAY_HTTP_HOST', '0.0.0.0'),
+      port: int('GATEWAY_HTTP_PORT', 3000, 1, 65535),
+    },
+    db: {
+      host: str('IDENTITY_DB_HOST', '127.0.0.1'),
+      port: int('IDENTITY_DB_PORT', 5433, 1, 65535),
+      database: str('IDENTITY_DB_NAME', 'orderflow'),
+      user: str('IDENTITY_DB_USER', 'identity_svc'),
+      password: required('IDENTITY_DB_PASSWORD'),
+      maxConns: int('IDENTITY_DB_MAX_CONNS', 10, 1, 1000),
+    },
+    jwt: {
+      privateKeyPath: str('JWT_PRIVATE_KEY_PATH', 'keys/private.pem'),
+      issuer: str('JWT_ISSUER', 'orderflow-api-identity'),
+      audience: str('JWT_AUDIENCE', 'orderflow'),
+      ttlSeconds: int('JWT_TTL_SECONDS', 900, 60, 86400),
+      leewaySeconds: int('JWT_LEEWAY_SECONDS', 30, 0, 300),
+    },
+  };
+  if (errors.length > 0) {
+    // Names only: a value could be a secret.
+    throw new ConfigError(`invalid configuration: ${errors.join('; ')}`);
+  }
+  return config;
+}

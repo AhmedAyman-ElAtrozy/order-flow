@@ -11,6 +11,8 @@
   .\scripts\dev.ps1 contracts       # validate contracts/samples against contracts/schemas
   .\scripts\dev.ps1 test            # orchestrator: gofmt check, go vet, go test
   .\scripts\dev.ps1 run-orchestrator  # run the orchestrator on 127.0.0.1:8080 (then: .\scripts\demo-orders.ps1)
+  .\scripts\dev.ps1 test-gateway    # api-identity: eslint, tsc strict, jest (against the dev Postgres)
+  .\scripts\dev.ps1 test-gateway -Interop   # also prove the running orchestrator accepts gateway tokens
 
   If script execution is blocked:
   powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 up
@@ -18,13 +20,15 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator')]
+    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway')]
     [string]$Command,
 
     [Parameter(Position = 1)]
     [string]$Service,
 
-    [switch]$Force
+    [switch]$Force,
+
+    [switch]$Interop
 )
 
 $ErrorActionPreference = 'Continue'   # native stderr must not throw in PS 5.1
@@ -153,6 +157,98 @@ function Invoke-RunOrchestrator {
     }
 }
 
+# --- api-identity (gateway) ---------------------------------------------
+
+$GatewayDir = Join-Path $Root 'services\api-identity'
+
+function Assert-Node20 {
+    if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+        Write-Host 'node not found: install Node.js 20 or newer' -ForegroundColor Red
+        exit 1
+    }
+    # PS 5.1 mangles quotes inside native arguments, so split in PowerShell.
+    $major = [int](((& node -p 'process.versions.node') -split '\.')[0])
+    if ($major -lt 20) { Write-Host "Node $major found: Node.js 20 or newer is required" -ForegroundColor Red; exit 1 }
+}
+
+# Ensure-GatewayDeps runs npm ci when node_modules is missing or older than
+# the lockfile, so the installed tree is exactly what package-lock.json pins.
+function Ensure-GatewayDeps {
+    Assert-Node20
+    $marker = Join-Path $GatewayDir 'node_modules\.package-lock.json'
+    $lock = Join-Path $GatewayDir 'package-lock.json'
+    if ((-not (Test-Path $marker)) -or ((Get-Item $lock).LastWriteTime -gt (Get-Item $marker).LastWriteTime)) {
+        Step 'Installing pinned gateway dependencies (npm ci in services/api-identity)'
+        Push-Location $GatewayDir
+        try { & npm ci --no-audit --no-fund --loglevel=error } finally { Pop-Location }
+        if ($LASTEXITCODE -ne 0) { Write-Host 'npm ci failed' -ForegroundColor Red; exit 1 }
+    }
+}
+
+# Set-GatewayEnv sets, for this process only, what api-identity needs from
+# .env: the identity_svc password, the Postgres host port, the key path and
+# the seed passwords (falling back to .env.example for keys an older .env
+# lacks). Returns the previous values for Restore-Env.
+function Set-GatewayEnv([hashtable]$extra) {
+    $dotenv = Read-DevEnv
+    $values = @{
+        'IDENTITY_DB_PASSWORD' = $dotenv['IDENTITY_DB_PASSWORD']
+        'IDENTITY_DB_PORT'     = $dotenv['POSTGRES_HOST_PORT']
+        'JWT_PRIVATE_KEY_PATH' = (Join-Path $Root 'keys\private.pem')
+    }
+    foreach ($name in @('ALICE', 'BOB', 'SAM', 'OLGA')) {
+        $k = "IDENTITY_SEED_PASSWORD_$name"
+        $values[$k] = $dotenv[$k]
+    }
+    if ($extra) { foreach ($k in $extra.Keys) { $values[$k] = $extra[$k] } }
+    $saved = @{}
+    foreach ($k in $values.Keys) {
+        $saved[$k] = [Environment]::GetEnvironmentVariable($k, 'Process')
+        if ($values[$k]) { [Environment]::SetEnvironmentVariable($k, $values[$k], 'Process') }
+    }
+    return $saved
+}
+
+function Invoke-TestGateway {
+    Ensure-Keys
+    Ensure-GatewayDeps
+    $extra = @{}
+    if ($Interop) {
+        # Requires .\scripts\dev.ps1 run-orchestrator in another terminal.
+        $extra['ORCHESTRATOR_BASE_URL'] = 'http://127.0.0.1:8080'
+        $extra['GATEWAY_INTEROP'] = 'require'
+    }
+    $saved = Set-GatewayEnv $extra
+    Push-Location $GatewayDir
+    try {
+        Step 'eslint (services/api-identity)'
+        & npm run --silent lint
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        Write-Host '    OK'
+        Step 'tsc --noEmit (strict)'
+        & npm run --silent typecheck
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        Write-Host '    OK'
+        Step 'jest (integration tests against the dev Postgres as identity_svc)'
+        & npx jest --runInBand
+        exit $LASTEXITCODE
+    }
+    finally {
+        Pop-Location
+        Restore-Env $saved
+    }
+}
+
+# Read-DevEnv returns .env.example values overridden by .env values, so a
+# key added to .env.example after .env was created still has its dev default.
+function Read-DevEnv {
+    Ensure-Env
+    $values = Read-DotEnv (Join-Path $Root '.env.example')
+    $local = Read-DotEnv (Join-Path $Root '.env')
+    foreach ($k in $local.Keys) { $values[$k] = $local[$k] }
+    return $values
+}
+
 # Set-OrchestratorEnv sets, for this process only, the env vars the
 # Orchestrator needs from .env (the DB password and host port) plus $extra.
 # It returns the previous values for Restore-Env, so a dot-sourced run does
@@ -219,6 +315,7 @@ try {
         'contracts' { Invoke-Contracts }
         'test' { Invoke-Test }
         'run-orchestrator' { Invoke-RunOrchestrator }
+        'test-gateway' { Invoke-TestGateway }
     }
 }
 finally {

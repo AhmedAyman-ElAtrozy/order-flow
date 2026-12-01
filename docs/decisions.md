@@ -235,3 +235,58 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - The crash test stops relay A through the `AfterPublish` hook **after the Kafka ack and before the UPDATE**. That is the only state a SIGKILL can leave that matters. It is an in-process simulation, not an OS-level kill.
   - The orchestrator's own `main_test` runs with `RELAY_ENABLED=false`, so no second relay competes with the relay tests running in parallel. The relay wiring in `main` is exercised by `scripts/demo-outbox.ps1`.
   - Do not run `dev.ps1 run-orchestrator` while `dev.ps1 test` runs, for the same reason.
+
+## ADR-021: Gateway stack: NestJS 11, TypeScript 6, pinned dependencies
+
+- **Date:** 2026-12-01 (Task 07)
+- **Context:** `services/api-identity` is the NestJS gateway. Every dependency must be well known, pinned exactly, and released at least two weeks earlier (cutoff 2026-11-17).
+- **Decision:** runtime dependencies, pinned in `package.json` (`save-exact`) with `package-lock.json` committed:
+  - `@nestjs/common`, `@nestjs/core`, `@nestjs/platform-express` **11.2.10** (2026-11-12): the framework CLAUDE.md names. **Not 12.x:** NestJS 12 ships as ESM only, and Jest's CommonJS runtime (through ts-jest) cannot load it (`Must use import to load ES Module`). The 11.x line is still maintained (11.2.12 came out 2026-11-25) and is CommonJS.
+  - `express` **5.2.1**: the exact version `@nestjs/platform-express` 11.2.10 depends on, so there is one copy. It is used directly for `express.json()`.
+  - `class-validator` **0.15.1** and `class-transformer` **0.5.1**: the DTO validation CLAUDE.md requires.
+  - `reflect-metadata` **0.2.2** and `rxjs` **7.8.2**: Nest peer dependencies.
+  - `pino` **10.4.0**: JSON logs (CLAUDE.md style). It is used directly. nestjs-pino and pino-http were not needed (see ADR-024).
+  - `argon2` **0.45.2**: argon2id hashing (node-argon2, with prebuilt binaries for Windows and Linux).
+  - `pg` **8.23.1**: the standard Postgres driver.
+- **Dev dependencies:** `typescript` **6.0.3**. **Not 7.x:** both typescript-eslint 8.73 (`<6.1`) and ts-jest 29.4 (`<7`) refuse it. Also `jest` 30.5.2, `ts-jest` 29.4.15, `supertest` 7.3.2, `eslint` 10.15.0, `@eslint/js` 10.0.1, `typescript-eslint` 8.73.0 (type-checked recommended rules), `@types/node` 24.19.2 (matches the Node 24 runtime), `@types/express` 5.0.6, `@types/jest` 30.0.0, `@types/pg` 8.23.1, `@types/supertest` 7.2.1.
+- **No JWT library:** see ADR-022.
+- **tsconfig:** `strict`, `noImplicitOverride`, `noImplicitReturns`, `noUnusedLocals/Parameters`, CommonJS output, decorators with metadata (Nest DI).
+- **Known noise:** `npm install` warns that `glob@10` is deprecated. It is a transitive dev dependency of Jest, never shipped.
+- **Consequences:** `.\scripts\dev.ps1 test-gateway` runs eslint, `tsc --noEmit` and jest, and runs `npm ci` when the lockfile is newer than `node_modules`. Moving to Nest 12 later means switching the test runner to native ESM. That is a separate change.
+
+## ADR-022: Gateway JWTs with node:crypto; iss and aud fixed in contracts/
+
+- **Date:** 2026-12-01 (Task 07)
+- **Decision:** `TokenService` signs and verifies RS256 with `crypto.sign/verify('sha256', ..., rsaKey)` and no JWT library. This mirrors the Orchestrator's stdlib verifier (ADR-019), so both sides apply the same checks:
+  - shape: 3 base64url segments;
+  - `alg` is exactly `RS256`, so `none` and HS256-with-the-public-key (alg confusion) are refused; a `crit` header is refused;
+  - the signature is checked over the exact bytes received, and the claims are parsed only afterwards;
+  - `iss`, then `aud` (a string or an array), then `exp` (required), `nbf` and `iat` with 30 s leeway, `sub` a UUID, `role` in the three roles.
+  The reason for a rejection goes to the log only. The client always gets the same `401 UNAUTHENTICATED` body.
+- **Keys:** `JWT_PRIVATE_KEY_PATH` (default `keys/private.pem`; `dev.ps1` passes an absolute path). The public key is derived from the private key, so the gateway reads one file. The key must be RSA with at least 2048 bits.
+- **iss/aud:** `orderflow-api-identity` and `orderflow` are now written into contracts/http.md. They match the Orchestrator defaults (`JWT_ISSUER`, `JWT_AUDIENCE`) exactly, so no Go change was needed. `test/interop.e2e.spec.ts` proves it against the running Orchestrator: a gateway token on `GET /orders/{random uuid}` returns 404, and the same request without a token returns 401.
+- **Guards are global** (`APP_GUARD`: JwtAuthGuard, then RolesGuard). `@Public()` opens a route (only login). A non-public route without `@Roles` is denied with 403, so a forgotten decorator fails closed.
+- **The gateway does not check order ownership.** The Orchestrator does (rule 16). The gateway forwards the `Authorization` header unchanged (Task 08).
+
+## ADR-023: Login, users table, argon2id parameters, seed users
+
+- **Date:** 2026-12-01 (Task 07)
+- **Users table:** `identity.users(id uuid PK default gen_random_uuid(), username text UNIQUE, password_hash text, role text, created_at timestamptz)`, with CHECKs on the role set, the username pattern, and `password_hash LIKE '$argon2id$%'` (a plaintext or bcrypt value cannot be stored by mistake).
+- **Migrations:** a small in-code runner (`src/users/migrations.ts`) applied at startup by the gateway itself, as `identity_svc`. It takes a session advisory lock, then applies each migration in its own transaction together with its `identity.schema_migrations` row. That is the same shape as goose in the Orchestrator, without adding a dependency for one table.
+- **argon2id:** m=19456 KiB, t=2, p=1 (the OWASP minimum), about 30 ms per verify on the dev machine.
+- **Same answer, same time:** login always runs exactly one argon2 verify. For an unknown username it verifies against a **dummy hash** of a random secret, made at startup with the same parameters. Both failures throw the same `401 INVALID_CREDENTIALS` body (only `correlationId` differs). Measured: wrong password median 33.7 ms, unknown user 33.8 ms (ratio 1.00). Without the dummy hash an unknown user answers about 50 times faster.
+- **Seed users:** alice and bob (customer), sam (support), olga (ops_admin), with the **same UUIDs as `scripts/dev-token.mjs`**, so earlier dev tokens and orders still belong to the same people. Passwords come from `IDENTITY_SEED_PASSWORD_{ALICE,BOB,SAM,OLGA}` (at least 12 characters). Dev defaults are in `.env.example`, and `dev.ps1` falls back to `.env.example` for keys an older `.env` lacks. The seed is idempotent: a row whose hash already matches is left alone, and a changed password is re-hashed. It runs from `node dist/users/seed.cli.js` (dev only; `run-gateway` and the tests call it), never at login time.
+
+## ADR-024: Gateway correlation id, request context and logging
+
+- **Date:** 2026-12-01 (Task 07)
+- **Middleware order** (`src/app.factory.ts`, shared by `main.ts` and the tests):
+  1. `assignCorrelationId`: a new UUID per request, with any client value ignored. It is set on the response header immediately, so even a 400 for bad JSON carries it.
+  2. `express.json` (64 KiB, strict).
+  3. A body-parser error handler that returns the contract 400 instead of Express's HTML page.
+  4. `bindRequestContext` enters an `AsyncLocalStorage` scope.
+  5. The request log.
+  6. Nest: guards, the `StrictValidationPipe`, the handler, and `AllExceptionsFilter`.
+- **Why the context is bound after body parsing:** body-parser resumes on socket events, which run outside the request's async context. A scope entered before parsing would be lost.
+- **Logging:** a single pino logger writes JSON to stdout. A `mixin` adds `correlationId` (and `orderId` once a handler sets it) to every line written inside a request, and Nest's own logger is routed through pino. Headers and bodies are **never** logged. Redaction of `password`, `token`, `accessToken`, `authorization` and `cookie` paths is a second line of defence. A test captures stdout during successful logins, failed logins and token rejections, and asserts that no password, token, signature, argon2 hash, `Bearer ` or DB password appears.
+- **Validation:** `StrictValidationPipe` is `ValidationPipe` with `whitelist`, `forbidNonWhitelisted` and `forbidUnknownValues`. A body that is not a JSON object (array, string) is rejected first. Every failure is `400 VALIDATION_FAILED` with the first constraint message and its field path.
