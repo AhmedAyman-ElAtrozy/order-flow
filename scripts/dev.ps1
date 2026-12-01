@@ -317,6 +317,8 @@ function Set-InventoryEnv([hashtable]$extra) {
 }
 
 function Invoke-TestInventory {
+    # The handler tests validate produced envelopes with scripts/validate-contracts.mjs.
+    Ensure-ValidatorDeps
     $saved = Set-InventoryEnv @{}
     Push-Location $InventoryDir
     try {

@@ -10,7 +10,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ReservationRepository {
 
-    public enum Status { RESERVED, COMMITTED, RELEASED }
+    /** REJECTED: the order was answered with InventoryRejected; the row is a tombstone with no lines (ADR-028). */
+    public enum Status { RESERVED, COMMITTED, RELEASED, REJECTED }
 
     public record Reservation(UUID id, UUID orderId, Status status) {}
 
@@ -77,6 +78,17 @@ public class ReservationRepository {
     /** RESERVED to COMMITTED, exactly once. Empty after a release or a previous commit. */
     public Optional<UUID> markCommitted(UUID orderId) {
         return transition(orderId, Status.RESERVED, Status.COMMITTED);
+    }
+
+    /**
+     * Turns a just-claimed reservation into a REJECTED tombstone (ADR-028). Runs after the
+     * savepoint rollback, in the same transaction that claimed the row, so the order's slot is
+     * never free in between.
+     */
+    public boolean markRejected(UUID reservationId) {
+        return jdbc.sql("UPDATE reservations SET status = 'REJECTED', updated_at = now() WHERE id = :id AND status = 'RESERVED'")
+                .param("id", reservationId)
+                .update() == 1;
     }
 
     private Optional<UUID> transition(UUID orderId, Status from, Status to) {

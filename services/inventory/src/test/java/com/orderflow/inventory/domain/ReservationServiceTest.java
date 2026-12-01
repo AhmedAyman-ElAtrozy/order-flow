@@ -38,6 +38,7 @@ class ReservationServiceTest {
     String b;
     UUID orderId;
     final List<UUID> events = new ArrayList<>();
+    final List<UUID> extraOrders = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -51,12 +52,24 @@ class ReservationServiceTest {
     @AfterEach
     void cleanUp() {
         TestData.deleteOrder(jdbc, orderId);
+        extraOrders.forEach(o -> TestData.deleteOrder(jdbc, o));
         TestData.deleteEvents(jdbc, events.toArray(UUID[]::new));
         TestData.deleteSkus(jdbc, a, b);
     }
 
     private int reservationRows() {
         return jdbc.sql("SELECT count(*)::int FROM reservations WHERE order_id = :o").param("o", orderId).query(Integer.class).single();
+    }
+
+    private int lineRows() {
+        return jdbc.sql("SELECT count(*)::int FROM reservation_items WHERE reservation_id IN (SELECT id FROM reservations WHERE order_id = :o)")
+                .param("o", orderId).query(Integer.class).single();
+    }
+
+    /** A rejected order keeps only a REJECTED tombstone: no lines, no stock held (ADR-028). */
+    private void assertTombstoneOnly() {
+        assertThat(reservations.findByOrderId(orderId)).hasValueSatisfying(r -> assertThat(r.status()).isEqualTo(Status.REJECTED));
+        assertThat(lineRows()).as("no reservation lines survive").isZero();
     }
 
     @Test
@@ -70,6 +83,7 @@ class ReservationServiceTest {
         assertThat(stock.available(a)).contains(4);
         assertThat(stock.available(b)).contains(3);
         assertThat(reservations.findByOrderId(orderId).orElseThrow().status()).isEqualTo(Status.RESERVED);
+        assertThat(lineRows()).isEqualTo(2);
     }
 
     @Test
@@ -81,7 +95,7 @@ class ReservationServiceTest {
         assertThat(r).isEqualTo(new Rejected(RejectReason.OUT_OF_STOCK, b));
         assertThat(stock.available(a)).as("first item's decrement was rolled back").contains(5);
         assertThat(stock.available(b)).contains(0);
-        assertThat(reservationRows()).as("no reservation row survives").isZero();
+        assertTombstoneOnly();
     }
 
     @Test
@@ -91,22 +105,25 @@ class ReservationServiceTest {
 
         assertThat(r).isEqualTo(new Rejected(RejectReason.UNKNOWN_SKU, b));
         assertThat(stock.available(a)).contains(5);
-        assertThat(reservationRows()).isZero();
+        assertTombstoneOnly();
     }
 
     @Test
-    void invalidQuantityIsRejectedBeforeAnyWrite() {
+    void invalidQuantityIsRejectedWithoutTouchingStock() {
         stock.upsert(a, 5);
+        UUID other = UUID.randomUUID();
+        extraOrders.add(other);
         assertThat(service.reserve(orderId, List.of(new Item(a, 0)))).isEqualTo(new Rejected(RejectReason.INVALID_QUANTITY, a));
-        assertThat(service.reserve(orderId, List.of(new Item(a, 1001)))).isEqualTo(new Rejected(RejectReason.INVALID_QUANTITY, a));
+        assertThat(service.reserve(other, List.of(new Item(a, 1001)))).isEqualTo(new Rejected(RejectReason.INVALID_QUANTITY, a));
         assertThat(stock.available(a)).contains(5);
-        assertThat(reservationRows()).isZero();
+        assertTombstoneOnly();
     }
 
     @Test
     void duplicateSkusAreACallerError() {
         assertThatThrownBy(() -> service.reserve(orderId, List.of(new Item(a, 1), new Item(a, 2))))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThat(reservationRows()).isZero();
     }
 
     @Test
@@ -121,10 +138,26 @@ class ReservationServiceTest {
         assertThat(reservationRows()).isEqualTo(1);
     }
 
+    /** Answer once (ADR-028): stock arriving later does not turn a rejected order into a reserved one. */
+    @Test
+    void aRejectedOrderStaysRejectedEvenIfStockArrives() {
+        stock.upsert(a, 0);
+        assertThat(service.reserve(orderId, List.of(new Item(a, 1)))).isInstanceOf(Rejected.class);
+        stock.upsert(a, 10);
+
+        ReserveResult again = service.reserve(orderId, List.of(new Item(a, 1)));
+
+        assertThat(again).isInstanceOfSatisfying(AlreadyExists.class, ae -> {
+            assertThat(ae.status()).isEqualTo(Status.REJECTED);
+            assertThat(ae.items()).isEmpty();
+        });
+        assertThat(stock.available(a)).contains(10);
+    }
+
     /**
      * The Task 11 shape: an outer handler transaction writes its inbox row, calls reserve, and
-     * reserve is rejected. The savepoint rollback undoes only reserve's writes; the inbox row
-     * (and, in Task 11, the InventoryRejected outbox row) commits with the outer transaction.
+     * reserve is rejected. The savepoint rollback undoes only reserve's decrements; the inbox row
+     * and the tombstone commit with the outer transaction.
      */
     @Test
     void rejectionInsideAnOuterTransactionRollsBackOnlyToTheSavepoint() {
@@ -144,7 +177,7 @@ class ReservationServiceTest {
         assertThat(r).isEqualTo(new Rejected(RejectReason.OUT_OF_STOCK, b));
         assertThat(inbox.contains(eventId)).as("outer write committed").isTrue();
         assertThat(stock.available(a)).contains(5);
-        assertThat(reservationRows()).isZero();
+        assertTombstoneOnly();
     }
 
     /** And the converse: a reservation inside an outer transaction that then fails leaves nothing. */

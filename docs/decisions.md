@@ -372,3 +372,29 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - 8 concurrent reserves of one order: 1 Reserved, 7 AlreadyExists, one decrement.
   - Partial-failure tests and the savepoint-inside-an-outer-transaction test.
 - **Mutation test:** in a scratch copy, `tryDecrement` was replaced by SELECT available, a check in Java, then `UPDATE ... SET available = <absolute value>`. The concurrency test then failed **10 of 10** repetitions (`[Reserved] expected: 10L but was: 50L`): every buyer read the same stock and the updates overwrote each other. The real code was not changed.
+
+## ADR-028: Inventory handlers, inbox, "answer once" and envelope validation
+
+- **Date:** 2026-12-01 (Task 11)
+- **Handlers** (`domain/`), each **one `@Transactional` method**, called directly by tests (Kafka comes in Task 13):
+  - `ReserveStockHandler.handle(EventMeta, items)` handles OrderCreated. It inserts the inbox row, reserves (or rejects), then writes InventoryReserved or InventoryRejected to the outbox.
+  - `ReleaseReservationHandler.handle(EventMeta)` handles OrderCancelled. It inserts the inbox row, runs `UPDATE reservations SET status='RELEASED' WHERE order_id=? AND status='RESERVED' RETURNING id`, and **only if a row comes back** adds the quantities back (lines in SKU order, the same lock order as reserve) and writes InventoryReleased.
+  - `CommitReservationHandler.handle(EventMeta)` handles OrderConfirmed. It inserts the inbox row and moves RESERVED to COMMITTED. No event, because the contract has no InventoryCommitted.
+  - `EventMeta(eventId, orderId, correlationId)` is all a handler needs from the incoming envelope. Task 13's listener builds it after validation.
+- **Inbox first** (rule 3): `INSERT INTO processed_events ... ON CONFLICT DO NOTHING`. Zero rows means a duplicate, so the handler returns `DUPLICATE_EVENT` having changed nothing. `ON CONFLICT` is used instead of catching the unique violation because in Postgres a caught error still aborts the transaction.
+- **Release with no reservation** publishes nothing. contracts/events.md is explicit: InventoryReleased is "not emitted if there was nothing to release". The inbox row is still written, so a redelivery is a duplicate.
+- **Answer once** (the user chose this in Task 11): **Inventory answers each order at most once.** A later OrderCreated for an order it already answered (RESERVED, COMMITTED, RELEASED or REJECTED), even one with a **new eventId**, is recorded in the inbox, changes no stock, emits no event, and logs `warn` with eventId, orderId, correlationId and the existing status (`ALREADY_ANSWERED`).
+  - **Why:** the Orchestrator writes OrderCreated once, and the relay republishes the same eventId, so a new eventId is a producer anomaly (a bug or a manual replay). Re-reserving after a release would silently hold stock for a cancelled order. Re-reserving after a rejection would hold stock for an order already ended as `REJECTED_OUT_OF_STOCK` that nobody would ever release.
+  - **How:** migration **V2** adds `REJECTED` to `reservations.status`. A rejected order keeps its row (with no lines) as a **tombstone**, so `UNIQUE(order_id)` now covers every answered order.
+- **Amends ADR-027:** `reserve()` now claims the order's row in the **outer** transaction *before* the savepoint. Only the decrements and lines run under the savepoint. On rejection it rolls back to the savepoint, then runs `UPDATE ... SET status='REJECTED'` on the same row. The order's slot is never free between the attempt and the tombstone, so even a concurrent duplicate cannot slip in. An INVALID_QUANTITY rejection also leaves a tombstone. Rejecting still changes no stock.
+- **Envelopes** (`InventoryEventWriter`):
+  - `producer: "inventory"`, `version: 1`, a fresh eventId;
+  - `msg_key` = orderId;
+  - `correlationId` copied from the incoming event; `causationId` = the incoming eventId;
+  - `occurredAt` = the database clock of the transaction (`now()`, UTC, milliseconds, `Z`), the same choice as the Orchestrator (ADR-020);
+  - serialized with a plain Jackson 3 `JsonMapper` (from the Boot BOM, no new dependency) from string, number, list and map values only.
+- **Contract validation in Java tests:** **call the Node validator** (`node scripts/validate-contracts.mjs --event <files>`), the same validator as `dev.ps1 contracts` and the Go contracttest (ADR-020), instead of adding a Java JSON Schema library.
+  - **Why:** one validator means one interpretation of the draft 2020-12 schemas (`unevaluatedProperties`, formats) across all languages, and no new pinned dependency.
+  - **Cost:** the tests need node plus `scripts/node_modules`. `dev.ps1 test-inventory` now runs `Ensure-ValidatorDeps`, and the tests **fail** (they do not skip) when the validator is missing.
+  - `ContractValidatorTest` is a negative control: a wrong `producer` and an extra top-level field are both rejected.
+- **Failure injection:** `HandlerFailureTest` uses `@MockitoSpyBean` to make the outbox insert (the **last** write) throw. After a failed reserve, rejection or release there is no stock change, no reservation or tombstone, no inbox row and no outbox row, and the redelivered event then succeeds.
