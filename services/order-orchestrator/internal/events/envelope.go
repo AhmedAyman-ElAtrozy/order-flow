@@ -48,7 +48,10 @@ type Meta struct {
 	// CausationID: the request's correlationId for HTTP-caused events, the
 	// causing eventId for event-caused events (contracts/events.md).
 	CausationID string
-	// OccurredAt is when the state change committed (the database clock).
+	// OccurredAt is the database clock of the transaction that made the state
+	// change: Postgres now(), i.e. the transaction START time, not its commit
+	// time (no clock gives the commit time). Close enough for ordering by humans;
+	// consumers order by partition offset, never by this field.
 	OccurredAt time.Time
 }
 

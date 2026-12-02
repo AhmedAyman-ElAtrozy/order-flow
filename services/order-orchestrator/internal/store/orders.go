@@ -262,7 +262,7 @@ func (s *Store) ApplyTransition(ctx context.Context, before order.Order, out ord
 	}
 	after := out.Order
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		var committedAt time.Time
+		var txStartedAt time.Time // now() = transaction start time, not commit time
 		err := tx.QueryRow(ctx, `
 			UPDATE orders
 			SET status = $3, status_reason = $4, cancel_requested = $5,
@@ -271,7 +271,7 @@ func (s *Store) ApplyTransition(ctx context.Context, before order.Order, out ord
 			RETURNING updated_at`,
 			before.ID, before.Status, after.Status, nullable(string(after.StatusReason)),
 			after.CancelRequested, nullable(string(after.Exception)), before.CancelRequested,
-		).Scan(&committedAt)
+		).Scan(&txStartedAt)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrConcurrentUpdate
 		}
@@ -287,7 +287,7 @@ func (s *Store) ApplyTransition(ctx context.Context, before order.Order, out ord
 				OrderID:       before.ID,
 				CorrelationID: cause.CorrelationID,
 				CausationID:   cause.CausationID,
-				OccurredAt:    committedAt,
+				OccurredAt:    txStartedAt,
 			}
 			var env events.Envelope
 			switch e := eff.(type) {

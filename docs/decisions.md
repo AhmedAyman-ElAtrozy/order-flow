@@ -455,3 +455,32 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - `src/test/resources/application.properties` sets `inventory.kafka.consumer-enabled=false`, so tests that don't need Kafka never consume the real topic.
   - The database outage is simulated by wrapping the **real** Hikari DataSource so `getConnection()` throws while "down". The real database is untouched for other tests.
 - **Live evidence:** `run-inventory` consumed the real `orderflow.orders.v1` from earliest: 338 records with lag 0 on all 3 partitions. The 246 demo orders were answered `InventoryRejected`, because no stock rows existed for the demo SKUs.
+
+## ADR-031: Inventory outbox relay (Java mirror of the Go relay) and poison-row handling
+
+- **Date:** 2026-12-02 (Task 14)
+- **Same guarantees as ADR-020.** `messaging.out.OutboxRelay`:
+  - **One leader:** `pg_try_advisory_lock(7351662140022)`; the Orchestrator's relay uses `…021`.
+  - **A dedicated connection:** opened with `DriverManager`, **outside the Hikari pool**, so the pool can never hand the lock-holding session to anyone or recycle it. All outbox reads and updates run on it. When the session dies, the lock is released **and** the next statement fails, so the relay steps down instead of publishing as a ghost leader. At most the one row already sent can go out twice.
+  - The connection has a 15 s network timeout, so a half-open TCP connection can't hang the leader.
+  - Followers retry the lock every 4 poll intervals. Measured takeover after `pg_terminate_backend` of the leader's session: **210 ms**.
+  - `SELECT ... WHERE published_at IS NULL ORDER BY seq LIMIT batch`, then for each row a **synchronous** send (acks=all, idempotence, `max.in.flight=1`, `linger.ms=0`, key = `msg_key`, topic = the row's topic), then `UPDATE ... SET published_at=now() WHERE seq=? AND published_at IS NULL`.
+  - Timeouts are bounded (`max.block.ms`, `request.timeout.ms`, `delivery.timeout.ms` derived from `send-timeout-ms`), so a stopped broker makes sends fail instead of hanging.
+- **Differences from the Go relay:**
+  - **Back-off:** after a send failure the Go relay waits a fixed 1 s. The Java relay doubles from `retry-backoff-ms` up to `max-backoff-ms` (default 1 s to 30 s) per consecutive failure **of the same row**, and resets once that row goes out.
+  - **Poison reporting** (the Gate #1 carry-over):
+    - When one row fails `poison-threshold` times in a row (default 10), the relay logs **ERROR** with `seq`, `event_id` and the attempt count, and increments `inventory.outbox.poison_total` once per crossing.
+    - The gauge `inventory.outbox.oldest_unpublished_age_seconds` (from `min(created_at)` of unpublished rows; NaN if the database is unreachable) shows the stall.
+    - Both are visible at `/actuator/metrics`; actuator now exposes `health,metrics`.
+    - **The row is never skipped:** skipping would publish later events of the same order before an earlier one. The relay keeps retrying with the capped back-off, so a fixed cause recovers on its own.
+- **Configuration:** `INVENTORY_RELAY_ENABLED` (true), `INVENTORY_RELAY_LOCK_KEY`, `_POLL_INTERVAL_MS` (250), `_BATCH_SIZE` (100), `_RETRY_BACKOFF_MS` (1000), `_MAX_BACKOFF_MS` (30000), `_POISON_THRESHOLD` (10), `_SEND_TIMEOUT_MS` (30000).
+- **Graceful shutdown:** `OutboxRelayRunner` is a `SmartLifecycle` with a late phase. `stop()` ends the loop (sleeps are interruptible), and that closes the dedicated connection, which **releases the lock**. The Kafka producer bean closes afterwards.
+- **Test hook:** `FailBetweenSendAndMarkHook` is `@Profile("test")` **and** requires `inventory.test.fail-between-send-and-mark=true`. Modes are `throw` (fail the first N times per row; the relay steps down, resends and marks) and `halt`.
+  - It targets only rows with `seq` greater than the maximum when the hook was created. In the first version, a backlog left over from the Task 13 live run (about 246 rows) made every old row pay the step-down cost, and the test timed out.
+  - `HookAbsentInDefaultProfileTest` proves the hook is absent in the default profile even with the property set.
+- **Relay tests use the real `orderflow.inventory.v1`**, because the outbox CHECK pins the topic. A test-only topic override would risk marking real rows "published" onto a test topic.
+  - A reader captures the end offsets **before** each test and matches only that test's eventIds.
+  - Test events are contract-valid InventoryReleased envelopes for random orderIds. The Orchestrator's consumer (Task 15) logs and commits unknown orders.
+  - `src/test/resources` disables the relay by default, and relay test contexts use `@DirtiesContext`, so no cached relay publishes other tests' rows.
+- **Broker outage test:** `RelayBrokerOutageTest` really runs `docker compose stop kafka`. With rows waiting, nothing is marked. After `start kafka`, all rows are published in seq order. The test always restarts the broker in `@AfterEach`.
+- **Go carry-over:** the `OccurredAt` comment in `internal/events/envelope.go`, and the variable in `store.ApplyTransition` (`committedAt` became `txStartedAt`), now say what it is: `now()`, the **transaction start** time, not the commit time.
