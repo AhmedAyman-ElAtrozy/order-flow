@@ -18,6 +18,7 @@
   .\scripts\dev.ps1 run-inventory   # run inventory on 127.0.0.1:8081 (JDK 21): orders consumer + outbox relay
   .\scripts\dev.ps1 run-inventory -Profile test   # same, plus the test-only /test/stock seed endpoint (demos)
   .\scripts\dev.ps1 demo-saga       # end-to-end saga demo against the running services (see the script header)
+  .\scripts\dev.ps1 demo-confirm-release   # cancel/release and confirm/commit stories, stock printed per step
 
   If script execution is blocked:
   powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 up
@@ -25,7 +26,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory', 'demo-saga')]
+    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory', 'demo-saga', 'demo-confirm-release')]
     [string]$Command,
 
     [Parameter(Position = 1)]
@@ -437,6 +438,10 @@ try {
         'run-inventory' { Invoke-RunInventory }
         'demo-saga' {
             & (Join-Path $PSScriptRoot 'demo-saga-inventory.ps1')
+            exit $LASTEXITCODE
+        }
+        'demo-confirm-release' {
+            & (Join-Path $PSScriptRoot 'demo-confirm-release.ps1')
             exit $LASTEXITCODE
         }
     }
