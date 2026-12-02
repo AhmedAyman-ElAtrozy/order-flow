@@ -15,9 +15,7 @@ const (
 	codeIdemKeyReused       = "IDEMPOTENCY_KEY_REUSED"
 	codeInternal            = "INTERNAL"
 	codeUpstreamUnavailable = "UPSTREAM_UNAVAILABLE"
-	// codeNotImplemented is temporary (ADR-019): only POST /orders/{id}/cancel
-	// uses it, until Task 16.
-	codeNotImplemented = "NOT_IMPLEMENTED"
+	codeInvalidState        = "INVALID_STATE"
 
 	msgInternal = "internal error"
 )

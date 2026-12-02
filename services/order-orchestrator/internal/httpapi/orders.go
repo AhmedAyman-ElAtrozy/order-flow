@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/intake"
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/order"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store"
 )
 
@@ -188,18 +189,55 @@ func (a *api) getHistory(w http.ResponseWriter, r *http.Request, p Principal) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// cancelOrder: POST /orders/{id}/cancel.
-// TODO(Task 16): load the order, run order.Transition with CancelRequested
-// (reason CUSTOMER for customers, OPS for ops_admin) and answer 200 / 202
-// (deferred) / 409 (ErrOrderFinal) per contracts/http.md. The domain rules
-// already exist (internal/order); the outbox write needs Task 06.
+// deferredCancelJSON is the 202 body for a cancel that is recorded but not
+// executed (contracts/http.md, POST /orders/{id}/cancel).
+type deferredCancelJSON struct {
+	OrderID         string `json:"orderId"`
+	Status          string `json:"status"`
+	CancelRequested bool   `json:"cancelRequested"`
+}
+
+// cancelOrder: POST /orders/{id}/cancel (Task 16).
+//
+//	customer  -> own orders only (another customer's order: 404), reason CUSTOMER
+//	ops_admin -> any order, reason OPS
+//	support   -> 403
+//
+// 200 + the order (now CANCELLED) | 202 deferred (PAYMENT_PENDING/UNKNOWN,
+// rule 13) | 409 INVALID_STATE (CONFIRMED, CANCELLED, REJECTED_OUT_OF_STOCK).
+// The reason comes from the role, never from a body (rule 16).
 func (a *api) cancelOrder(w http.ResponseWriter, r *http.Request, p Principal) {
 	if p.Role != RoleCustomer && p.Role != RoleOpsAdmin {
 		writeError(w, r, http.StatusForbidden, codeForbidden, "only the owner or ops_admin can cancel")
 		return
 	}
-	setOrderID(r.Context(), strings.ToLower(r.PathValue("id")))
-	writeError(w, r, http.StatusNotImplemented, codeNotImplemented, "cancel is not implemented yet")
+	id := strings.ToLower(r.PathValue("id"))
+	setOrderID(r.Context(), id)
+	reason := order.ReasonCustomer
+	if p.Role == RoleOpsAdmin {
+		reason = order.ReasonOps
+	}
+	corr := CorrelationID(r.Context())
+	// HTTP-caused: causationId = the request's correlationId (contracts/events.md).
+	res, err := a.Canceller.Cancel(r.Context(), id, owner(p), reason, store.Cause{CorrelationID: corr, CausationID: corr})
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, r, http.StatusNotFound, codeNotFound, "order not found")
+		return
+	case errors.Is(err, order.ErrOrderFinal):
+		writeError(w, r, http.StatusConflict, codeInvalidState, "the order can no longer be cancelled")
+		return
+	case err != nil:
+		a.storeError(w, r, err)
+		return
+	}
+	if res.Deferred {
+		a.Log.InfoContext(r.Context(), "cancel deferred (payment outcome unknown)", "orderId", id, "correlationId", corr, "status", res.Order.Status)
+		writeJSON(w, http.StatusAccepted, deferredCancelJSON{OrderID: id, Status: string(res.Order.Status), CancelRequested: true})
+		return
+	}
+	a.Log.InfoContext(r.Context(), "order cancelled", "orderId", id, "correlationId", corr, "reason", reason)
+	writeJSON(w, http.StatusOK, toOrderJSON(res.Order))
 }
 
 // ---- error mapping ----
