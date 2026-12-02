@@ -398,3 +398,15 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - **Cost:** the tests need node plus `scripts/node_modules`. `dev.ps1 test-inventory` now runs `Ensure-ValidatorDeps`, and the tests **fail** (they do not skip) when the validator is missing.
   - `ContractValidatorTest` is a negative control: a wrong `producer` and an extra top-level field are both rejected.
 - **Failure injection:** `HandlerFailureTest` uses `@MockitoSpyBean` to make the outbox insert (the **last** write) throw. After a failed reserve, rejection or release there is no stock change, no reservation or tombstone, no inbox row and no outbox row, and the redelivered event then succeeds.
+
+## ADR-029: Vertical-slice demo: own its processes, never kill others
+
+- **Date:** 2026-12-01 (Task 12)
+- **Decision:** `scripts/demo-vertical-slice.ps1` is the one command for the Week 2 slice.
+  - It builds the Orchestrator to a temporary `.exe` and runs the gateway's compiled `dist/`, each started with `Start-Process -PassThru`. Env vars are set for that child only and restored at once. Logs go to a temporary folder, which the script prints.
+  - It **refuses to start** if 8080 or 3000 is already in use. It never kills a process it did not start.
+  - In `finally` it stops exactly the processes it started and checks that both ports are free. If the containers were **not** running before, it runs `docker compose stop` (data kept); `-KeepPlatform` skips that.
+  - It reuses existing pieces instead of new code: `dev.ps1 up`, the gateway seed CLI, `validate-contracts.mjs --event`, the console consumer (as in `demo-outbox.ps1`), and `dev.ps1 test-inventory` for the inventory step (`-SkipInventoryTests` to skip it).
+- **Why build binaries instead of `dev.ps1 run-*`:** `go run` and `npm` start child processes, and stopping the parent can leave the real server orphaned on its port. A built `.exe` and `node dist/main.js` are each a single process whose PID is the server.
+- **PS 5.1 note:** `Start-Process -PassThru` reports `ExitCode` only if `.Handle` was read while the process ran. `Start-Tracked` reads it.
+- **Evidence:** both paths pass. With the platform already up it is left running. Starting from stopped containers, the demo starts them and stops them again (all three `exited` afterwards).
