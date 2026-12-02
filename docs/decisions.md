@@ -549,3 +549,23 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - **cancel vs the InventoryReserved consumer:** always CANCELLED(CUSTOMER) with exactly one OrderCancelled and a history matching the path taken (observed 6 result-first, 44 cancel-first).
   - **cancel vs expiry:** always CANCELLED with exactly one OrderCancelled. When expiry wins, the cancel gets `ErrOrderFinal`, which is 409 (observed 35 CUSTOMER and 15 EXPIRED wins).
   - Why it holds: `store.Mutate`, `ProcessEvent` and `ExpireNext` all take the order row lock (`FOR UPDATE` / `SKIP LOCKED`) before deciding, and all write through the same guarded compare-and-set.
+
+## ADR-034: Confirm and release through Kafka; InventoryReleased as a history entry
+
+- **Date:** 2026-12-02 (Task 17)
+- **Inventory routing** (`EventRouter`): `OrderCancelled` goes to `ReleaseReservationHandler`, and `OrderConfirmed` goes to `CommitReservationHandler`. Validation, DLQ and ack rules are the same as for OrderCreated (ADR-030). The "not routed yet" branch and its enum value are gone, which closes the risk window noted in ADR-030.
+- **Orchestrator side** (the user's choice, following contracts/events.md "CANCELLED → CANCELLED (history entry only)"):
+  - New domain event `order.InventoryReleased`. For a CANCELLED order, `Transition` returns `Applied=true` with the **order unchanged**, no effects, and a history entry `CANCELLED → CANCELLED`, trigger `InventoryReleased`, keeping the cancel reason. Any other state ignores it.
+  - The 7 × 9 = 63-row matrix test and the end-state test were extended. "End states never change" still holds: the order value is identical.
+  - `saga.OnInventoryReleased` is routed by the consumer, so the inbox makes a redelivery a no-op. Inventory emits InventoryReleased **once per order** (`UPDATE ... WHERE status='RESERVED' RETURNING`), so there is exactly one such history row.
+  - **Contract change (approved):** `InventoryReleased` was added to the history trigger list in contracts/http.md. Migration `00005` widens `order_history_trigger_check`.
+- **No producer for OrderConfirmed yet (Week 4):**
+  - Inventory tests build envelopes with `Envelopes` and **validate each one** with the shared Node validator before sending, on temporary topics.
+  - The demo uses `scripts/publish-order-event.ps1`. It builds the envelope from the contract, **refuses to send it unless `validate-contracts.mjs --event` passes**, and produces with key = orderId and acks=all through the broker's console producer. With `-RawFile` it re-publishes exact bytes, to demonstrate a redelivery.
+  - This is a deliberate **test and demo exception** to "only the outbox relay produces to orderflow.orders.v1" (contracts/topics.md).
+  - Side effect in the demo: the Orchestrator's order stays STOCK_RESERVED while Inventory has COMMITTED, because no payment happened. That only affects the demo's own fresh SKUs and orders; Task 18's invariants are computed per scenario SKU and order.
+- **Demo support:** a test-profile, read-only `GET /test/reservations/{orderId}` (`ReservationAdminController`), absent in the default profile; `DefaultProfileTest` checks it.
+- **Evidence:**
+  - `ConfirmReleaseFlowTest` (real broker): cancel after reserve releases exactly once, including a same-eventId redelivery and a new-eventId cancel. Confirm gives COMMITTED, and a later cancel is a no-op. Commit after release is a no-op. **An expired PENDING order that got a reservation** (OrderCreated then OrderCancelled(EXPIRED) on the same key) ends RELEASED with the stock back.
+  - Go `TestInventoryReleasedIsAHistoryEntryOnlyOnce`.
+  - `scripts/demo-confirm-release.ps1` (`dev.ps1 demo-confirm-release`) against the running services prints stock after each step: 10 → 7 → 10 (cancel) → 10 (redeliveries) → 6 (reserve) → 6 (confirm) → 6 (cancel after commit) → 4 → 6 (release) → 6 (confirm after release).
