@@ -14,7 +14,9 @@ import org.springframework.core.env.Environment;
  * Even with the property switched ON, the after-commit hook does not exist outside the test
  * profile: production can never be told to crash itself.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = "inventory.test.fail-after-commit=true")
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.NONE,
+        properties = {"inventory.test.fail-after-commit=true", "inventory.test.fail-between-send-and-mark=true"})
 class HookAbsentInDefaultProfileTest {
 
     @Autowired ApplicationContext context;
@@ -26,5 +28,12 @@ class HookAbsentInDefaultProfileTest {
         assertThat(env.getProperty("inventory.test.fail-after-commit")).isEqualTo("true");
         assertThat(context.getBeanNamesForType(FailAfterCommitHook.class)).isEmpty();
         assertThat(context.getBeanNamesForType(AfterCommitHook.class)).isEmpty();
+    }
+
+    @Test
+    void noRelayFailBetweenSendAndMarkHookInTheDefaultProfile() {
+        assertThat(env.getProperty("inventory.test.fail-between-send-and-mark")).isEqualTo("true");
+        assertThat(context.getBeanNamesForType(com.orderflow.inventory.messaging.out.FailBetweenSendAndMarkHook.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(com.orderflow.inventory.messaging.out.AfterSendHook.class)).isEmpty();
     }
 }
