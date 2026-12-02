@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/config"
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/consumer"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/httpapi"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/intake"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/relay"
@@ -91,6 +92,31 @@ func run(ctx context.Context, log *slog.Logger) error {
 		log.Warn("outbox relay disabled (RELAY_ENABLED=false): events stay in the outbox")
 	}
 
+	// Inventory results consumer (Task 15): one goroutine, offsets committed
+	// only after each record's DB transaction.
+	consumerCtx, stopConsumer := context.WithCancel(context.Background())
+	defer stopConsumer()
+	consumerDone := make(chan error, 1)
+	if cfg.Consumer.Enabled {
+		cons, err := consumer.New(consumer.Config{
+			Brokers:       cfg.Consumer.Brokers,
+			Group:         cfg.Consumer.Group,
+			Topic:         cfg.Consumer.Topic,
+			DLQTopic:      cfg.Consumer.DLQTopic,
+			RetryInitial:  cfg.Consumer.RetryInitial,
+			RetryMax:      cfg.Consumer.RetryMax,
+			AfterDBCommit: consumer.BuildTagHook(), // nil unless built with -tags testhooks
+		}, st, log)
+		if err != nil {
+			return err
+		}
+		defer cons.Close()
+		go func() { consumerDone <- cons.Run(consumerCtx) }()
+	} else {
+		consumerDone <- nil
+		log.Warn("inventory consumer disabled (CONSUMER_ENABLED=false)")
+	}
+
 	srv := &http.Server{
 		Addr:              cfg.HTTP.Addr,
 		Handler:           handler,
@@ -124,6 +150,12 @@ func run(ctx context.Context, log *slog.Logger) error {
 	// The relay stops between records: a record is either acked and marked,
 	// acked and not marked (republished next start, consumers dedupe), or
 	// not sent. Nothing is lost.
+	// The consumer stops after the record it is on (never mid-transaction),
+	// leaving uncommitted offsets to be re-read (and deduplicated) later.
+	stopConsumer()
+	if err := <-consumerDone; err != nil {
+		return err
+	}
 	stopRelay()
 	if err := <-relayDone; err != nil {
 		return err

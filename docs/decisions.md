@@ -484,3 +484,39 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - `src/test/resources` disables the relay by default, and relay test contexts use `@DirtiesContext`, so no cached relay publishes other tests' rows.
 - **Broker outage test:** `RelayBrokerOutageTest` really runs `docker compose stop kafka`. With rows waiting, nothing is marked. After `start kafka`, all rows are published in seq order. The test always restarts the broker in `@AfterEach`.
 - **Go carry-over:** the `OccurredAt` comment in `internal/events/envelope.go`, and the variable in `store.ApplyTransition` (`committedAt` became `txStartedAt`), now say what it is: `now()`, the **transaction start** time, not the commit time.
+
+## ADR-032: Orchestrator inventory consumer and the inventory saga
+
+- **Date:** 2026-12-02 (Task 15)
+- **Consumer** (`internal/consumer`, franz-go v1.22.3, already used by the relay):
+  - group `orchestrator-inventory`, topic `orderflow.inventory.v1`, DLQ `orderflow.inventory.v1.dlq`;
+  - `DisableAutoCommit`, reset to the start, `BlockRebalanceOnPoll` (no partition is taken away mid-record; `AllowRebalance` runs after each polled batch), read_committed.
+  - **One goroutine handles records strictly in order** and never moves to the next record until the current one succeeded. This keeps per-partition order and never skips.
+- **Per record:**
+  1. `Parse` validates structure in Go, mirroring `contracts/schemas`, and ignores unknown fields (tolerant reader). An invalid or unparsable record, `key != orderId`, or invalid data for a known type is sent to the DLQ: original key and value, the contract headers `x-dlq-reason` / `x-dlq-error` / `x-original-*` / `x-dlq-consumer` / `x-dlq-at`, acks=all, synchronous. Only then is the offset committed. If the DLQ send fails, the offset is not committed and the record is retried.
+  2. An unknown (type, version) is logged and committed, with **no inbox row**.
+  3. Otherwise `store.ProcessEvent` runs **one transaction**:
+     - `INSERT INTO processed_events ... ON CONFLICT DO NOTHING` first; a conflict means a duplicate, which ends there.
+     - `SELECT ... FROM orders WHERE id=$1 FOR UPDATE`.
+     - The pure saga decision.
+     - The existing guarded compare-and-set (`status` **and** `cancel_requested`), history and outbox (`applyInTx`, extracted from `ApplyTransition`).
+     - `COMMIT`.
+  4. **Only after `ProcessEvent` returns** does `CommitRecords` commit that record's offset, synchronously (rule 4). A failed offset commit is only logged: the record will be redelivered and the inbox makes it a no-op.
+- **Why `FOR UPDATE` on top of the compare-and-set:** the decision is then made on the state that will actually be updated, so a cancel racing the result (Task 16) can't turn the event into a retry loop. The compare-and-set stays as the rule-5 guard.
+- **Saga** (`internal/saga`, pure): `OnInventoryReserved` and `OnInventoryRejected(reason)` translate a fact into an `order.Event` and call `order.Transition`, which stays the single decider.
+  - PENDING → STOCK_RESERVED, or PENDING → REJECTED_OUT_OF_STOCK for all three reasons. The reason goes into `statusReason` and the history row (ADR-010).
+  - Any other state is `Applied=false`: logged as "late or stale result ignored", with only the inbox row written. That covers CANCELLED: Inventory handles OrderCreated before OrderCancelled on the same partition, so it releases the stock itself.
+  - STOCK_RESERVED does **not** start payment (Week 4).
+- **Unknown orderId:** the inbox row is written, a WARN line is logged, and the record is committed, never retried forever.
+- **Transient errors** (database down, anything not poison): retried with back-off from 500 ms doubling to a 30 s cap (`CONSUMER_RETRY_INITIAL` / `CONSUMER_RETRY_MAX`), forever, no commit. Each attempt logs orderId, correlationId, partition and offset.
+- **InventoryReleased** is recognized but **not routed yet** (Task 17): it is committed with no inbox row, so a later replay can still process it. This carries the same risk as ADR-030.
+- **Inbox table:** `orders.processed_events(event_id uuid PK, processed_at)`, migration `00003`.
+- **Crash hook without touching the production path:**
+  - `consumer.Config.AfterDBCommit` is nil in production.
+  - Tests set it to return `ErrSimulatedCrash`, which makes `Run` stop immediately without committing.
+  - `main` wires `consumer.BuildTagHook()`, which is a no-op in a normal build. Only a binary built with `-tags testhooks` (Task 18) can be told to `os.Exit(99)` between the DB commit and the offset commit, via `ORCHESTRATOR_TEST_HALT_AFTER_DB_COMMIT=1`.
+- **Config:** `CONSUMER_ENABLED` (true), `CONSUMER_GROUP`, `INVENTORY_TOPIC`, `INVENTORY_DLQ_TOPIC`, `CONSUMER_RETRY_INITIAL`, `CONSUMER_RETRY_MAX`. `cmd/orchestrator`'s own test sets `CONSUMER_ENABLED=false`. Shutdown order: HTTP drains, then the consumer stops after its current record, then the relay stops.
+- **New test dependency:** `github.com/twmb/franz-go/pkg/kadm` **v1.20.0** (2026-11-09). It is franz-go's own admin package, and requires exactly our franz-go v1.22.3 and kmsg v1.15.1. Tests use it to create and delete temporary topics (`test.inventory.<id>` + `.dlq`, 3 partitions) and to read committed offsets.
+- **End-to-end:**
+  - `scripts/demo-saga-inventory.ps1` (`.\scripts\dev.ps1 demo-saga`) runs against `run-inventory -Profile test`, `run-orchestrator` and `run-gateway`. Orders reach STOCK_RESERVED, or REJECTED_OUT_OF_STOCK with OUT_OF_STOCK or UNKNOWN_SKU, in **0.4 s**.
+  - `run-inventory` gained `-Profile <name>` (it sets `SPRING_PROFILES_ACTIVE` for that run), because seeding stock needs the test-profile endpoint.

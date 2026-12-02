@@ -260,52 +260,63 @@ func (s *Store) ApplyTransition(ctx context.Context, before order.Order, out ord
 	if !out.Applied {
 		return nil // stale or duplicate: nothing to write
 	}
-	after := out.Order
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		var txStartedAt time.Time // now() = transaction start time, not commit time
-		err := tx.QueryRow(ctx, `
-			UPDATE orders
-			SET status = $3, status_reason = $4, cancel_requested = $5,
-			    exception = $6, updated_at = now()
-			WHERE id = $1 AND status = $2 AND cancel_requested = $7
-			RETURNING updated_at`,
-			before.ID, before.Status, after.Status, nullable(string(after.StatusReason)),
-			after.CancelRequested, nullable(string(after.Exception)), before.CancelRequested,
-		).Scan(&txStartedAt)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrConcurrentUpdate
-		}
-		if err != nil {
-			return fmt.Errorf("update order: %w", err)
-		}
-		if err := insertHistory(ctx, tx, before.ID, out.History, cause.CorrelationID); err != nil {
+		if err := applyInTx(ctx, tx, before, out, cause); err != nil {
 			return err
-		}
-		for _, eff := range out.Effects {
-			meta := events.Meta{
-				EventID:       uuid.NewString(),
-				OrderID:       before.ID,
-				CorrelationID: cause.CorrelationID,
-				CausationID:   cause.CausationID,
-				OccurredAt:    txStartedAt,
-			}
-			var env events.Envelope
-			switch e := eff.(type) {
-			case order.PublishOrderConfirmed:
-				env = events.OrderConfirmed(meta)
-			case order.PublishOrderCancelled:
-				env = events.OrderCancelled(meta, string(e.Reason))
-			default:
-				return fmt.Errorf("unknown effect %T", eff)
-			}
-			if err := insertOutbox(ctx, tx, env); err != nil {
-				return err
-			}
 		}
 		return s.beforeCommit(ctx, tx)
 	})
 	if err != nil {
 		return fmt.Errorf("apply %s to order %s: %w", out.History.Trigger, before.ID, err)
+	}
+	return nil
+}
+
+// applyInTx is the body of ApplyTransition inside an existing transaction:
+// the guarded compare-and-set, the history row and one outbox row per effect.
+// ProcessEvent (the Kafka consumer path) uses it after its inbox insert, so
+// inbox, state change, history and outbox commit together.
+func applyInTx(ctx context.Context, tx pgx.Tx, before order.Order, out order.Outcome, cause Cause) error {
+	after := out.Order
+	var txStartedAt time.Time // now() = transaction start time, not commit time
+	err := tx.QueryRow(ctx, `
+		UPDATE orders
+		SET status = $3, status_reason = $4, cancel_requested = $5,
+		    exception = $6, updated_at = now()
+		WHERE id = $1 AND status = $2 AND cancel_requested = $7
+		RETURNING updated_at`,
+		before.ID, before.Status, after.Status, nullable(string(after.StatusReason)),
+		after.CancelRequested, nullable(string(after.Exception)), before.CancelRequested,
+	).Scan(&txStartedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrConcurrentUpdate
+	}
+	if err != nil {
+		return fmt.Errorf("update order: %w", err)
+	}
+	if err := insertHistory(ctx, tx, before.ID, out.History, cause.CorrelationID); err != nil {
+		return err
+	}
+	for _, eff := range out.Effects {
+		meta := events.Meta{
+			EventID:       uuid.NewString(),
+			OrderID:       before.ID,
+			CorrelationID: cause.CorrelationID,
+			CausationID:   cause.CausationID,
+			OccurredAt:    txStartedAt,
+		}
+		var env events.Envelope
+		switch e := eff.(type) {
+		case order.PublishOrderConfirmed:
+			env = events.OrderConfirmed(meta)
+		case order.PublishOrderCancelled:
+			env = events.OrderCancelled(meta, string(e.Reason))
+		default:
+			return fmt.Errorf("unknown effect %T", eff)
+		}
+		if err := insertOutbox(ctx, tx, env); err != nil {
+			return err
+		}
 	}
 	return nil
 }

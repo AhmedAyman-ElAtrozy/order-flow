@@ -84,12 +84,33 @@ type Relay struct {
 	BatchSize    int
 }
 
+// Consumer is the orderflow.inventory.v1 consumer (internal/consumer, ADR-032).
+//
+//	CONSUMER_ENABLED        default true
+//	CONSUMER_GROUP          default orchestrator-inventory (contracts/topics.md)
+//	INVENTORY_TOPIC         default orderflow.inventory.v1
+//	INVENTORY_DLQ_TOPIC     default orderflow.inventory.v1.dlq
+//	CONSUMER_RETRY_INITIAL  default 500ms (first back-off after a transient failure)
+//	CONSUMER_RETRY_MAX      default 30s   (back-off cap; attempts are unlimited)
+//
+// Brokers are KAFKA_BROKERS, shared with the relay.
+type Consumer struct {
+	Brokers      []string
+	Enabled      bool
+	Group        string
+	Topic        string
+	DLQTopic     string
+	RetryInitial time.Duration
+	RetryMax     time.Duration
+}
+
 // Config is the whole Orchestrator configuration.
 type Config struct {
-	DB    DB
-	HTTP  HTTP
-	JWT   JWT
-	Relay Relay
+	DB       DB
+	HTTP     HTTP
+	JWT      JWT
+	Relay    Relay
+	Consumer Consumer
 }
 
 // ErrMissing is returned when a required variable is unset or empty.
@@ -128,6 +149,15 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 			LockKey:      r.int64("RELAY_LOCK_KEY", 7_351_662_140_021),
 			PollInterval: r.duration("RELAY_POLL_INTERVAL", 250*time.Millisecond),
 			BatchSize:    r.integer("RELAY_BATCH_SIZE", 100, 1, 10000),
+		},
+		Consumer: Consumer{
+			Brokers:      r.list("KAFKA_BROKERS", "127.0.0.1:9092"),
+			Enabled:      r.boolean("CONSUMER_ENABLED", true),
+			Group:        r.str("CONSUMER_GROUP", "orchestrator-inventory"),
+			Topic:        r.str("INVENTORY_TOPIC", "orderflow.inventory.v1"),
+			DLQTopic:     r.str("INVENTORY_DLQ_TOPIC", "orderflow.inventory.v1.dlq"),
+			RetryInitial: r.duration("CONSUMER_RETRY_INITIAL", 500*time.Millisecond),
+			RetryMax:     r.duration("CONSUMER_RETRY_MAX", 30*time.Second),
 		},
 	}
 	if len(r.errs) > 0 {

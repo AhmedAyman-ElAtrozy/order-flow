@@ -47,6 +47,9 @@ func TestRunServesAndShutsDownGracefully(t *testing.T) {
 	// row; a second relay here, running in a parallel test binary, would
 	// race them. The relay wiring is exercised by scripts/demo-outbox.ps1.
 	t.Setenv("RELAY_ENABLED", "false")
+	// Likewise the inventory consumer: it must not consume the REAL topic
+	// with the real group from a test. internal/consumer tests cover it.
+	t.Setenv("CONSUMER_ENABLED", "false")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
