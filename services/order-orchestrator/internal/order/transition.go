@@ -81,6 +81,20 @@ func Transition(o Order, e Event) (Outcome, error) {
 		return cancel(o, c)
 	}
 
+	// InventoryReleased never changes the state. For a CANCELLED order it is a
+	// history entry only (contracts/events.md: CANCELLED -> CANCELLED), keeping
+	// the cancel reason; in any other state it is ignored.
+	if _, ok := e.(InventoryReleased); ok {
+		if o.Status != StatusCancelled {
+			return unchanged(o), nil
+		}
+		return Outcome{
+			Order:   o,
+			Applied: true,
+			History: HistoryEntry{From: o.Status, To: o.Status, Trigger: e.Kind(), Reason: o.StatusReason},
+		}, nil
+	}
+
 	switch o.Status {
 	case StatusPending:
 		switch ev := e.(type) {

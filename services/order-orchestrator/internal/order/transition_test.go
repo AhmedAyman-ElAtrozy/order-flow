@@ -29,6 +29,7 @@ var (
 	evTimedOut  = order.PaymentTimedOut{}
 	evCancel    = order.CancelRequested{Reason: order.ReasonCustomer}
 	evExpiry    = order.ExpiryElapsed{}
+	evReleased  = order.InventoryReleased{}
 )
 
 // orderIn builds the input order for a state. End states carry the reason
@@ -76,7 +77,7 @@ type row struct {
 }
 
 // matrix is the full contract: one explicit row for every (state x event)
-// pair, 7 x 8 = 56. TestMatrixIsComplete fails if a pair is missing or
+// pair, 7 x 9 = 63. TestMatrixIsComplete fails if a pair is missing or
 // duplicated, so adding a state or an event forces a decision here.
 var matrix = []row{
 	// PENDING: waiting for Inventory.
@@ -88,6 +89,7 @@ var matrix = []row{
 	{pending, evTimedOut, ignored},
 	{pending, evCancel, to(cancelled, order.ReasonCustomer, order.PublishOrderCancelled{Reason: order.ReasonCustomer})},
 	{pending, evExpiry, to(cancelled, order.ReasonExpired, order.PublishOrderCancelled{Reason: order.ReasonExpired})},
+	{pending, evReleased, ignored}, // nothing reserved yet to release
 
 	// STOCK_RESERVED: stock held, payment not started.
 	{reserved, evReserved, ignored}, // duplicate
@@ -98,6 +100,7 @@ var matrix = []row{
 	{reserved, evTimedOut, ignored},
 	{reserved, evCancel, to(cancelled, order.ReasonCustomer, order.PublishOrderCancelled{Reason: order.ReasonCustomer})},
 	{reserved, evExpiry, ignored}, // rule 14: only PENDING expires
+	{reserved, evReleased, ignored},
 
 	// REJECTED_OUT_OF_STOCK: end state.
 	{rejected, evReserved, ignored},
@@ -108,6 +111,7 @@ var matrix = []row{
 	{rejected, evTimedOut, ignored},
 	{rejected, evCancel, final},
 	{rejected, evExpiry, ignored},
+	{rejected, evReleased, ignored}, // nothing was reserved
 
 	// PAYMENT_PENDING: adapter called, outcome open.
 	{payPend, evReserved, ignored},
@@ -118,6 +122,7 @@ var matrix = []row{
 	{payPend, evTimedOut, to(payUnk, "")},                                          // rule 11: timeout is UNKNOWN, never FAILED
 	{payPend, evCancel, expect{applied: true, to: payPend, cancelRequested: true}}, // rule 13: deferred
 	{payPend, evExpiry, ignored},                                                   // rule 14: never expires
+	{payPend, evReleased, ignored},
 
 	// PAYMENT_UNKNOWN: timed out, waiting for callback or reconciliation.
 	{payUnk, evReserved, ignored},
@@ -128,6 +133,7 @@ var matrix = []row{
 	{payUnk, evTimedOut, ignored}, // already unknown
 	{payUnk, evCancel, expect{applied: true, to: payUnk, cancelRequested: true}}, // rule 13: deferred
 	{payUnk, evExpiry, ignored},
+	{payUnk, evReleased, ignored},
 
 	// CONFIRMED: end state.
 	{confirmed, evReserved, ignored},
@@ -138,6 +144,7 @@ var matrix = []row{
 	{confirmed, evTimedOut, ignored},
 	{confirmed, evCancel, final},
 	{confirmed, evExpiry, ignored},
+	{confirmed, evReleased, ignored}, // committed, never released
 
 	// CANCELLED: end state.
 	{cancelled, evReserved, ignored}, // stale: reserve arrived after cancel
@@ -148,6 +155,9 @@ var matrix = []row{
 	{cancelled, evTimedOut, ignored},
 	{cancelled, evCancel, final},
 	{cancelled, evExpiry, ignored},
+	// The one Applied row that changes nothing: a history entry only
+	// (contracts/events.md, CANCELLED -> CANCELLED), keeping the cancel reason.
+	{cancelled, evReleased, to(cancelled, order.ReasonCustomer)},
 }
 
 func TestMatrixIsComplete(t *testing.T) {
@@ -278,7 +288,7 @@ func TestTransitionVariants(t *testing.T) {
 }
 
 func allEvents() []order.Event {
-	evs := []order.Event{evReserved, evInitiated, evConfirmed, evFailed, evTimedOut, evExpiry,
+	evs := []order.Event{evReserved, evInitiated, evConfirmed, evFailed, evTimedOut, evExpiry, evReleased,
 		order.CancelRequested{Reason: order.ReasonCustomer}, order.CancelRequested{Reason: order.ReasonOps}}
 	for _, r := range order.RejectReasons() {
 		evs = append(evs, order.InventoryRejected{Reason: r})
@@ -302,7 +312,13 @@ func TestTerminalStatesNeverChange(t *testing.T) {
 					}
 					continue
 				}
-				if err != nil || got.Applied || got.Order != in || got.Effects != nil {
+				// InventoryReleased on CANCELLED is Applied (a history entry) but
+				// changes nothing either: same order, no effects, From == To.
+				historyOnly := s == cancelled && ev.Kind() == order.KindInventoryReleased
+				if historyOnly && (!got.Applied || got.History.From != got.History.To) {
+					t.Errorf("%s + %s: want a history-only entry, got %+v", s, ev.Kind(), got)
+				}
+				if err != nil || (got.Applied && !historyOnly) || got.Order != in || got.Effects != nil {
 					t.Errorf("%s + %s changed an end state: %+v, err %v", s, ev.Kind(), got, err)
 				}
 			}
