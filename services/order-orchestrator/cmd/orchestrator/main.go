@@ -13,12 +13,14 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/cancel"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/config"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/consumer"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/httpapi"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/intake"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/relay"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store"
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/expiry"
 )
 
 func main() {
@@ -61,12 +63,26 @@ func run(ctx context.Context, log *slog.Logger) error {
 	}
 	st := store.New(pool)
 	handler := httpapi.New(httpapi.Deps{
-		Creator:  intake.New(st),
-		Reader:   st,
-		Verifier: httpapi.NewVerifier(key, cfg.JWT.Issuer, cfg.JWT.Audience, cfg.JWT.Leeway),
-		Ready:    pool.Ping,
-		Log:      log,
+		Creator:   intake.New(st),
+		Reader:    st,
+		Canceller: cancel.New(st),
+		Verifier:  httpapi.NewVerifier(key, cfg.JWT.Issuer, cfg.JWT.Audience, cfg.JWT.Leeway),
+		Ready:     pool.Ping,
+		Log:       log,
 	})
+
+	// Expiry worker (Task 16): PENDING too long -> CANCELLED(EXPIRED). Safe to
+	// run in every instance (FOR UPDATE SKIP LOCKED + guarded CAS).
+	expiryCtx, stopExpiry := context.WithCancel(context.Background())
+	defer stopExpiry()
+	expiryDone := make(chan error, 1)
+	if cfg.Expiry.Enabled {
+		w := expiry.New(st, expiry.Config{After: cfg.Expiry.After, Interval: cfg.Expiry.Interval, Batch: cfg.Expiry.Batch}, log)
+		go func() { expiryDone <- w.Run(expiryCtx) }()
+	} else {
+		expiryDone <- nil
+		log.Warn("expiry worker disabled (EXPIRY_ENABLED=false)")
+	}
 
 	// Outbox relay. Every instance runs one; the advisory lock makes exactly
 	// one of them publish. It has its own context so it stops only after the
@@ -154,6 +170,10 @@ func run(ctx context.Context, log *slog.Logger) error {
 	// leaving uncommitted offsets to be re-read (and deduplicated) later.
 	stopConsumer()
 	if err := <-consumerDone; err != nil {
+		return err
+	}
+	stopExpiry() // between transactions; an interrupted one simply rolls back
+	if err := <-expiryDone; err != nil {
 		return err
 	}
 	stopRelay()
