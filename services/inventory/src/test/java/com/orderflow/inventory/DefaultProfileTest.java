@@ -56,6 +56,9 @@ class DefaultProfileTest {
         HttpResponse<String> get = send("GET", "/test/stock/SKU-A1", null);
         assertThat(put.statusCode()).isEqualTo(404);
         assertThat(get.statusCode()).isEqualTo(404);
+
+        assertThat(context.getBeanNamesForType(com.orderflow.inventory.web.ReservationAdminController.class)).isEmpty();
+        assertThat(send("GET", "/test/reservations/" + java.util.UUID.randomUUID(), null).statusCode()).isEqualTo(404);
     }
 
     @Test
