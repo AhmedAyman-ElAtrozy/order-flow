@@ -2,10 +2,10 @@
 
 Kafka carries **order and inventory events only**. Payment is HTTP plus a signed callback and never goes on Kafka. No other topics exist (rule 18). Topics are created by `scripts/create-topics.ps1`, and broker auto-create is off.
 
-| Topic | Producer | Consumer (group id, proposed) | Events |
+| Topic | Producer | Consumer (group id, env-overridable) | Events |
 |---|---|---|---|
-| `orderflow.orders.v1` | order-orchestrator (outbox relay) | inventory (`inventory`) | OrderCreated, OrderConfirmed, OrderCancelled |
-| `orderflow.inventory.v1` | inventory (outbox relay) | order-orchestrator (`order-orchestrator`) | InventoryReserved, InventoryRejected, InventoryReleased |
+| `orderflow.orders.v1` | order-orchestrator (outbox relay) | inventory (`inventory-orders`) | OrderCreated, OrderConfirmed, OrderCancelled |
+| `orderflow.inventory.v1` | inventory (outbox relay) | order-orchestrator (`orchestrator-inventory`) | InventoryReserved, InventoryRejected, InventoryReleased |
 | `orderflow.orders.v1.dlq` | inventory (its consumer of `orderflow.orders.v1`) | none automated; read by ops | poison messages from `orderflow.orders.v1` |
 | `orderflow.inventory.v1.dlq` | order-orchestrator (its consumer of `orderflow.inventory.v1`) | none automated; read by ops | poison messages from `orderflow.inventory.v1` |
 

@@ -16,7 +16,7 @@ Values marked *proposed* may change. Changes are recorded in `docs/decisions.md`
 
 ## Error format
 
-Every non-2xx public response has this body. Nothing else is ever returned: no stack traces, and no upstream messages passed through.
+Every non-2xx public response has this body. Nothing else is ever returned: no stack traces, and upstream text never for 5xx or for non-orchestrator upstreams; the Orchestrator's 4xx `error` code and `message` are relayed (rebuilt as exactly these three fields, with the gateway's correlationId).
 
 ```json
 {
@@ -224,7 +224,7 @@ No body. Runs reconciliation for this order now: `GET /payments/{attemptId}` on 
 - Base URL `http://order-orchestrator:8080` (*proposed*), reachable on the compose network only.
 - **Same paths, bodies and status codes** as the public API above (except `/auth/login`, which the gateway handles itself).
 - The gateway forwards `Authorization` (the original JWT), `Idempotency-Key` and `X-Correlation-Id`. The Orchestrator **re-verifies the JWT itself** (RS256, rule 16) and derives `customerId` and role from it.
-- Gateway client timeout is 3 s. A timeout or connection error becomes `503 UPSTREAM_UNAVAILABLE`. An Orchestrator `500` stays `500` with the generic body. Upstream messages are never passed through.
+- Gateway client timeout is 3 s. A timeout or connection error becomes `503 UPSTREAM_UNAVAILABLE`. An Orchestrator `500` stays `500` with the generic body. Upstream text is relayed never for 5xx or for non-orchestrator upstreams; for an Orchestrator 4xx, its `error` code and `message` are relayed.
 
 ## 3. Orchestrator to Payment Adapter (internal)
 
