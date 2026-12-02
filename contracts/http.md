@@ -168,7 +168,7 @@ Returned by `POST /orders`, `GET /orders/{id}` and the cancel endpoint.
 }
 ```
 
-`entries` are oldest first. `trigger` is the domain event that caused the entry: `OrderCreated` (first entry, `fromStatus` null), `InventoryReserved`, `InventoryRejected`, `PaymentInitiated`, `PaymentConfirmed`, `PaymentFailed`, `PaymentTimedOut`, `CancelRequested`, `ExpiryElapsed`. A deferred cancel is an entry with `fromStatus` = `toStatus` and trigger `CancelRequested`. Errors: `401`, `404`, `429`, `500`, `503`.
+`entries` are oldest first. `trigger` is the domain event that caused the entry: `OrderCreated` (first entry, `fromStatus` null), `InventoryReserved`, `InventoryRejected`, `PaymentInitiated`, `PaymentConfirmed`, `PaymentFailed`, `PaymentTimedOut`, `CancelRequested`, `ExpiryElapsed`, `InventoryReleased`. A deferred cancel is an entry with `fromStatus` = `toStatus` and trigger `CancelRequested`. `InventoryReleased` is also `fromStatus` = `toStatus` = `CANCELLED` (history entry only, contracts/events.md), with the cancel reason; it is written once, when Inventory confirms the stock went back. Errors: `401`, `404`, `429`, `500`, `503`.
 
 ### `POST /orders/{id}/cancel`
 
