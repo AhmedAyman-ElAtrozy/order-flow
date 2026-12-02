@@ -178,11 +178,11 @@ func (c *Consumer) processOnce(ctx context.Context, log *slog.Logger, r *kgo.Rec
 	case TypeInventoryRejected:
 		reason := env.RejectReason
 		decide = func(o order.Order) (order.Outcome, error) { return saga.OnInventoryRejected(o, reason) }
+	case TypeInventoryReleased:
+		// CANCELLED -> CANCELLED history entry only (Task 17, contracts/events.md).
+		decide = saga.OnInventoryReleased
 	default:
-		// TODO(Task 17): InventoryReleased -> one CANCELLED->CANCELLED history row.
-		// Committed WITHOUT an inbox row, so Task 17 can still process it on a replay.
-		log.WarnContext(ctx, "InventoryReleased not routed yet (Task 17), committed without processing")
-		return nil
+		return fmt.Errorf("no route for known type %s", env.Type) // unreachable: Known() lists exactly these
 	}
 
 	res, out, err := c.store.ProcessEvent(ctx, env.EventID, env.OrderID, decide,

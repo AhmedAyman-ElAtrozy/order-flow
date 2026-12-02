@@ -34,3 +34,10 @@ func OnInventoryRejected(o order.Order, reason string) (order.Outcome, error) {
 	}
 	return order.Transition(o, order.InventoryRejected{Reason: r})
 }
+
+// OnInventoryReleased: Inventory gave the stock back after OrderCancelled.
+// For a CANCELLED order this is a history entry only (CANCELLED -> CANCELLED,
+// contracts/events.md); in any other state it changes nothing.
+func OnInventoryReleased(o order.Order) (order.Outcome, error) {
+	return order.Transition(o, order.InventoryReleased{})
+}
