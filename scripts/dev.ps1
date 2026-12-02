@@ -15,7 +15,9 @@
   .\scripts\dev.ps1 test-gateway -Interop   # also prove the running orchestrator accepts gateway tokens
   .\scripts\dev.ps1 run-gateway     # build, migrate + seed, run the gateway on 127.0.0.1:3000 (then: .\scripts\demo-gateway.ps1)
   .\scripts\dev.ps1 test-inventory  # inventory: ./mvnw verify on JDK 21 (against the dev Postgres)
-  .\scripts\dev.ps1 run-inventory   # run inventory on 127.0.0.1:8081 (JDK 21)
+  .\scripts\dev.ps1 run-inventory   # run inventory on 127.0.0.1:8081 (JDK 21): orders consumer + outbox relay
+  .\scripts\dev.ps1 run-inventory -Profile test   # same, plus the test-only /test/stock seed endpoint (demos)
+  .\scripts\dev.ps1 demo-saga       # end-to-end saga demo against the running services (see the script header)
 
   If script execution is blocked:
   powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 up
@@ -23,7 +25,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory')]
+    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory', 'demo-saga')]
     [string]$Command,
 
     [Parameter(Position = 1)]
@@ -31,7 +33,11 @@ param(
 
     [switch]$Force,
 
-    [switch]$Interop
+    [switch]$Interop,
+
+    # run-inventory only: Spring profile(s), e.g. "test" for the /test/stock seed endpoint.
+    [Alias('Profile')]
+    [string]$SpringProfile
 )
 
 $ErrorActionPreference = 'Continue'   # native stderr must not throw in PS 5.1
@@ -334,10 +340,12 @@ function Invoke-TestInventory {
 
 function Invoke-RunInventory {
     # Loopback only: the dev instance must not be reachable from the LAN.
-    $saved = Set-InventoryEnv @{ 'INVENTORY_HTTP_ADDRESS' = '127.0.0.1'; 'INVENTORY_HTTP_PORT' = '8081' }
+    $vars = @{ 'INVENTORY_HTTP_ADDRESS' = '127.0.0.1'; 'INVENTORY_HTTP_PORT' = '8081' }
+    if ($SpringProfile) { $vars['SPRING_PROFILES_ACTIVE'] = $SpringProfile }
+    $saved = Set-InventoryEnv $vars
     Push-Location $InventoryDir
     try {
-        Step 'Running inventory on http://127.0.0.1:8081 (Ctrl+C stops it)'
+        Step "Running inventory on http://127.0.0.1:8081 (profile: $(if ($SpringProfile) { $SpringProfile } else { 'default' }); Ctrl+C stops it)"
         & .\mvnw.cmd -B -ntp spring-boot:run
         exit $LASTEXITCODE
     }
@@ -427,6 +435,10 @@ try {
         'run-gateway' { Invoke-RunGateway }
         'test-inventory' { Invoke-TestInventory }
         'run-inventory' { Invoke-RunInventory }
+        'demo-saga' {
+            & (Join-Path $PSScriptRoot 'demo-saga-inventory.ps1')
+            exit $LASTEXITCODE
+        }
     }
 }
 finally {
