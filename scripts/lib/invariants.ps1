@@ -1,0 +1,134 @@
+<#
+  Task 18 invariants (dot-source after lib\services.ps1). Scoped to ONE
+  scenario run: its SKUs share a prefix, and its orders are the orders that
+  contain those SKUs. Every check prints PASS/FAIL with the numbers.
+
+  I1  per SKU: initial = available + held (RESERVED or COMMITTED reservations)
+  I2  per order: at most one reservation and at most one InventoryReserved/Rejected
+  I3  no unpublished outbox rows (both services), no duplicate eventIds, and every
+      event of the run validates against contracts/ (validate-contracts.mjs)
+  I4  per order: status = last history row; exactly one OrderCreated row; at most
+      one OrderCancelled; PENDING never left when idle; STOCK_RESERVED <-> RESERVED;
+      REJECTED_OUT_OF_STOCK <-> REJECTED tombstone; CANCELLED never leaves a
+      RESERVED (or COMMITTED) reservation; RELEASED <-> one InventoryReleased row
+  I5  inboxes: every Order* event of the run is in inventory.processed_events once,
+      every Inventory* event of the run is in orders.processed_events once
+#>
+
+function Test-Invariants([string]$prefix, [hashtable]$initial, [switch]$Quiet) {
+    if ($prefix -notmatch '^[A-Z0-9-]+$') { throw "bad prefix $prefix" }
+    $results = [ordered]@{}
+    $scope = "WITH so AS (SELECT DISTINCT order_id FROM orders.order_items WHERE sku LIKE '$prefix%')"
+
+    function Report([string]$id, [bool]$ok, [string]$numbers) {
+        $results[$id] = @{ ok = $ok; numbers = $numbers }
+        if (-not $Quiet) {
+            if ($ok) { Write-Host ("    [PASS] {0}  {1}" -f $id, $numbers) -ForegroundColor Green }
+            else { Write-Host ("    [FAIL] {0}  {1}" -f $id, $numbers) -ForegroundColor Red }
+        }
+    }
+
+    # I1 stock conservation.
+    $values = ($initial.Keys | ForEach-Object { "('$_', $($initial[$_]))" }) -join ','
+    $rows = Invoke-AdminSql @"
+WITH init(sku, initial) AS (VALUES $values),
+held AS (SELECT ri.sku, SUM(ri.quantity) q FROM inventory.reservation_items ri
+          JOIN inventory.reservations r ON r.id = ri.reservation_id
+         WHERE r.status IN ('RESERVED','COMMITTED') GROUP BY ri.sku)
+SELECT i.sku, i.initial, s.available, COALESCE(h.q, 0) FROM init i
+  JOIN inventory.stock s ON s.sku = i.sku LEFT JOIN held h ON h.sku = i.sku ORDER BY i.sku;
+"@
+    $bad = 0; $detail = @()
+    foreach ($r in $rows) {
+        $f = $r -split '\|'
+        if ([int]$f[1] -ne ([int]$f[2] + [int]$f[3])) { $bad++ }
+        $detail += "$($f[0].Substring($prefix.Length))=$($f[1])/$($f[2])+$($f[3])"
+    }
+    Report 'I1 stock conserved' ($bad -eq 0 -and $rows.Count -eq $initial.Count) ("skus=$($rows.Count) violations=$bad [initial/available+held: " + ($detail -join ' ') + ']')
+
+    # I2 at most one reservation and one answer per order.
+    $r2 = (Invoke-AdminSql @"
+$scope
+SELECT count(*),
+       count(*) FILTER (WHERE res > 1), count(*) FILTER (WHERE ans > 1), COALESCE(SUM(ans), 0)
+FROM (SELECT so.order_id,
+        (SELECT count(*) FROM inventory.reservations r WHERE r.order_id = so.order_id) res,
+        (SELECT count(*) FROM inventory.outbox o WHERE o.msg_key = so.order_id::text
+            AND o.event_type IN ('InventoryReserved','InventoryRejected')) ans FROM so) x;
+"@)[0] -split '\|'
+    Report 'I2 one reservation, one answer per order' ([int]$r2[1] -eq 0 -and [int]$r2[2] -eq 0) "orders=$($r2[0]) multiReservation=$($r2[1]) multiAnswer=$($r2[2]) answers=$($r2[3])"
+
+    # I3 outboxes drained, no duplicate eventIds, envelopes valid.
+    $r3 = (Invoke-AdminSql @"
+SELECT (SELECT count(*) FROM orders.outbox WHERE published_at IS NULL),
+       (SELECT count(*) FROM inventory.outbox WHERE published_at IS NULL),
+       (SELECT count(*) - count(DISTINCT event_id) FROM orders.outbox),
+       (SELECT count(*) - count(DISTINCT event_id) FROM inventory.outbox);
+"@)[0] -split '\|'
+    $payloads = Invoke-AdminSql @"
+$scope
+SELECT payload::text FROM orders.outbox o JOIN so ON o.msg_key = so.order_id::text
+UNION ALL
+SELECT payload::text FROM inventory.outbox o JOIN so ON o.msg_key = so.order_id::text;
+"@
+    $dir = Join-Path $script:RunDir ('envelopes-' + $prefix.TrimEnd('-'))
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    Get-ChildItem $dir -Filter *.json -ErrorAction SilentlyContinue | Remove-Item
+    $i = 0
+    foreach ($p in $payloads) { $i++; [System.IO.File]::WriteAllText((Join-Path $dir "e$i.json"), $p, (New-Object System.Text.UTF8Encoding($false))) }
+    $invalid = 0
+    if ($i -gt 0) {
+        $files = @(Get-ChildItem $dir -Filter *.json | ForEach-Object { $_.FullName })
+        $out = & node (Join-Path $script:Root 'scripts\validate-contracts.mjs') --event @files
+        $invalid = @($out | Where-Object { $_ -match '^\s*FAIL' }).Count
+        if ($LASTEXITCODE -ne 0 -and $invalid -eq 0) { $invalid = 1 }
+    }
+    $ok3 = ([int]$r3[0] -eq 0 -and [int]$r3[1] -eq 0 -and [int]$r3[2] -eq 0 -and [int]$r3[3] -eq 0 -and $invalid -eq 0)
+    Report 'I3 outboxes drained, no dup eventIds, valid envelopes' $ok3 "unpublished orders=$($r3[0]) inventory=$($r3[1]) dupEventIds orders=$($r3[2]) inventory=$($r3[3]) envelopes=$i invalid=$invalid"
+
+    # I4 per-order consistency.
+    $r4 = (Invoke-AdminSql @"
+$scope,
+o AS (
+  SELECT o.id, o.status,
+         (SELECT h.to_status FROM orders.order_history h WHERE h.order_id = o.id ORDER BY h.at DESC, h.id DESC LIMIT 1) last_to,
+         (SELECT count(*) FROM orders.order_history h WHERE h.order_id = o.id AND h."trigger" = 'OrderCreated') created_rows,
+         (SELECT count(*) FROM orders.order_history h WHERE h.order_id = o.id AND h."trigger" = 'InventoryReleased') released_rows,
+         (SELECT count(*) FROM orders.outbox ob WHERE ob.msg_key = o.id::text AND ob.event_type = 'OrderCancelled') cancels,
+         r.status res
+    FROM orders.orders o JOIN so ON so.order_id = o.id
+    LEFT JOIN inventory.reservations r ON r.order_id = o.id)
+SELECT count(*),
+  count(*) FILTER (WHERE status <> last_to),
+  count(*) FILTER (WHERE created_rows <> 1),
+  count(*) FILTER (WHERE cancels > 1),
+  count(*) FILTER (WHERE status = 'PENDING'),
+  count(*) FILTER (WHERE status = 'STOCK_RESERVED' AND res IS DISTINCT FROM 'RESERVED'),
+  count(*) FILTER (WHERE status = 'REJECTED_OUT_OF_STOCK' AND res IS DISTINCT FROM 'REJECTED'),
+  count(*) FILTER (WHERE status = 'CANCELLED' AND res IN ('RESERVED','COMMITTED')),
+  count(*) FILTER (WHERE (res = 'RELEASED') <> (released_rows = 1) OR released_rows > 1),
+  count(*) FILTER (WHERE status = 'STOCK_RESERVED'),
+  count(*) FILTER (WHERE status = 'REJECTED_OUT_OF_STOCK'),
+  count(*) FILTER (WHERE status = 'CANCELLED')
+FROM o;
+"@)[0] -split '\|'
+    $v4 = 0; for ($k = 1; $k -le 8; $k++) { $v4 += [int]$r4[$k] }
+    Report 'I4 state = history = reservation' ($v4 -eq 0) ("orders=$($r4[0]) [reserved=$($r4[9]) rejected=$($r4[10]) cancelled=$($r4[11])] violations: lastHistory=$($r4[1]) createdRows=$($r4[2]) multiCancel=$($r4[3]) pending=$($r4[4]) reservedNoRes=$($r4[5]) rejectedNoTomb=$($r4[6]) cancelledHolding=$($r4[7]) releasedRows=$($r4[8])")
+
+    # I5 inboxes match the events of the run.
+    $r5 = (Invoke-AdminSql @"
+$scope
+SELECT (SELECT count(*) FROM orders.outbox ob JOIN so ON ob.msg_key = so.order_id::text),
+       (SELECT count(*) FROM orders.outbox ob JOIN so ON ob.msg_key = so.order_id::text
+          JOIN inventory.processed_events pe ON pe.event_id = ob.event_id),
+       (SELECT count(*) FROM inventory.outbox ib JOIN so ON ib.msg_key = so.order_id::text),
+       (SELECT count(*) FROM inventory.outbox ib JOIN so ON ib.msg_key = so.order_id::text
+          JOIN orders.processed_events pe ON pe.event_id = ib.event_id),
+       (SELECT count(*) - count(DISTINCT event_id) FROM inventory.processed_events),
+       (SELECT count(*) - count(DISTINCT event_id) FROM orders.processed_events);
+"@)[0] -split '\|'
+    $ok5 = ($r5[0] -eq $r5[1] -and $r5[2] -eq $r5[3] -and [int]$r5[4] -eq 0 -and [int]$r5[5] -eq 0)
+    Report 'I5 inbox = distinct events handled' $ok5 "Order* events=$($r5[0]) in inventory inbox=$($r5[1]); Inventory* events=$($r5[2]) in orchestrator inbox=$($r5[3]); dup inbox ids inventory=$($r5[4]) orchestrator=$($r5[5])"
+
+    return $results
+}

@@ -1,0 +1,246 @@
+<#
+  Shared helpers for Task 18 (dot-source it):  . (Join-Path $PSScriptRoot 'lib\services.ps1')
+
+  Every service is started as ONE process whose PID IS the server (built
+  artifacts: inventory jar, orchestrator exe, gateway dist/), with its PID in
+  .run\<name>.pid and its output in .run\<name>.log. Kills target exactly that
+  PID, after checking the process name, so a recycled PID is never killed.
+  Nothing here ever kills "all java" or "all node" (ADR-035).
+  Windows PowerShell 5.1 compatible, ASCII only.
+#>
+
+$script:Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$script:RunDir = Join-Path $script:Root '.run'
+$script:ComposeFiles = @('-f', 'docker-compose.yml', '-f', 'docker-compose.dev.yml')
+New-Item -ItemType Directory -Force -Path $script:RunDir | Out-Null
+
+function Read-DotEnvFile([string]$path) {
+    $values = @{}
+    if (-not (Test-Path $path)) { return $values }
+    foreach ($line in Get-Content -LiteralPath $path) {
+        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$') { $values[$Matches[1]] = $Matches[2].Trim() }
+    }
+    return $values
+}
+
+function Get-DevEnv {
+    $v = Read-DotEnvFile (Join-Path $script:Root '.env.example')
+    $l = Read-DotEnvFile (Join-Path $script:Root '.env')
+    foreach ($k in $l.Keys) { $v[$k] = $l[$k] }
+    return $v
+}
+
+function Find-Jdk21 {
+    foreach ($base in @('C:\Program Files\Eclipse Adoptium', 'C:\Program Files\Java')) {
+        if (Test-Path $base) {
+            $d = Get-ChildItem -Path $base -Directory -Filter 'jdk-21*' | Sort-Object Name -Descending | Select-Object -First 1
+            if ($d -and (Test-Path (Join-Path $d.FullName 'bin\java.exe'))) { return $d.FullName }
+        }
+    }
+    throw 'JDK 21 not found'
+}
+
+$script:Services = @{
+    'inventory'    = @{ Process = 'java'; Ready = 'http://127.0.0.1:8081/actuator/health' }
+    'orchestrator' = @{ Process = 'orchestrator'; Ready = 'http://127.0.0.1:8080/readyz' }
+    'gateway'      = @{ Process = 'node'; Ready = 'http://127.0.0.1:3000/orders/00000000-0000-4000-8000-000000000000' }
+}
+
+function Pid-File([string]$name) { Join-Path $script:RunDir "$name.pid" }
+
+# Get-SvcProcess returns the live process recorded in the PID file, or $null.
+# The process name must match: a stale PID that Windows gave to another
+# program is ignored, never killed.
+function Get-SvcProcess([string]$name) {
+    $f = Pid-File $name
+    if (-not (Test-Path $f)) { return $null }
+    $procId = [int](Get-Content $f -TotalCount 1)
+    $p = Get-Process -Id $procId -ErrorAction SilentlyContinue
+    if ($p -and $p.ProcessName -eq $script:Services[$name].Process) { return $p }
+    return $null
+}
+
+function Build-Services {
+    $jdk = Find-Jdk21
+    Write-Host '==> build inventory jar (JDK 21)' -ForegroundColor Cyan
+    $saved = $env:JAVA_HOME; $savedPath = $env:PATH
+    $env:JAVA_HOME = $jdk; $env:PATH = (Join-Path $jdk 'bin') + ';' + $env:PATH
+    Push-Location (Join-Path $script:Root 'services\inventory')
+    try { & .\mvnw.cmd -B -ntp -q -DskipTests package } finally { Pop-Location; $env:JAVA_HOME = $saved; $env:PATH = $savedPath }
+    if ($LASTEXITCODE -ne 0) { throw 'inventory build failed' }
+    Write-Host '==> build orchestrator (-tags testhooks: the crash hook is compiled in, OFF unless its env var is set)' -ForegroundColor Cyan
+    Push-Location (Join-Path $script:Root 'services\order-orchestrator')
+    try { & go build -tags testhooks -o (Join-Path $script:RunDir 'orchestrator.exe') ./cmd/orchestrator } finally { Pop-Location }
+    if ($LASTEXITCODE -ne 0) { throw 'orchestrator build failed' }
+    Write-Host '==> build gateway' -ForegroundColor Cyan
+    Push-Location (Join-Path $script:Root 'services\api-identity')
+    try { & npm run --silent build } finally { Pop-Location }
+    if ($LASTEXITCODE -ne 0) { throw 'gateway build failed' }
+}
+
+# Start-Svc starts one service with its env (+ $extraEnv, + Java -D $props)
+# and waits until it answers. Env vars are set for the child only.
+function Start-Svc([string]$name, [hashtable]$extraEnv = @{}, [string[]]$props = @(), [int]$readySeconds = 120, [switch]$NoWait) {
+    if (Get-SvcProcess $name) { throw "$name is already running (pid $((Get-SvcProcess $name).Id))" }
+    $dev = Get-DevEnv
+    $envVars = @{}
+    switch ($name) {
+        'inventory' {
+            $jdk = Find-Jdk21
+            $file = Join-Path $jdk 'bin\java.exe'
+            $jar = Get-ChildItem (Join-Path $script:Root 'services\inventory\target') -Filter 'inventory-*.jar' | Where-Object { $_.Name -notlike '*.original' } | Select-Object -First 1
+            $args2 = @($props | ForEach-Object { "-D$_" }) + @('-jar', $jar.FullName)
+            $dir = Join-Path $script:Root 'services\inventory'
+            $envVars = @{
+                'INVENTORY_DB_PASSWORD' = $dev['INVENTORY_DB_PASSWORD']; 'INVENTORY_DB_PORT' = $dev['POSTGRES_HOST_PORT']
+                'INVENTORY_HTTP_ADDRESS' = '127.0.0.1'; 'INVENTORY_HTTP_PORT' = '8081'; 'SPRING_PROFILES_ACTIVE' = 'test'
+            }
+        }
+        'orchestrator' {
+            $file = Join-Path $script:RunDir 'orchestrator.exe'
+            $args2 = @()
+            $dir = Join-Path $script:Root 'services\order-orchestrator'
+            $envVars = @{
+                'ORDERS_DB_PASSWORD' = $dev['ORDERS_DB_PASSWORD']; 'ORDERS_DB_PORT' = $dev['POSTGRES_HOST_PORT']
+                'ORCHESTRATOR_HTTP_ADDR' = '127.0.0.1:8080'; 'JWT_PUBLIC_KEY_PATH' = (Join-Path $script:Root 'keys\public.pem')
+            }
+        }
+        'gateway' {
+            $file = 'node'
+            $args2 = @('dist/main.js')
+            $dir = Join-Path $script:Root 'services\api-identity'
+            $envVars = @{
+                'IDENTITY_DB_PASSWORD' = $dev['IDENTITY_DB_PASSWORD']; 'IDENTITY_DB_PORT' = $dev['POSTGRES_HOST_PORT']
+                'JWT_PRIVATE_KEY_PATH' = (Join-Path $script:Root 'keys\private.pem'); 'REDIS_PASSWORD' = $dev['REDIS_PASSWORD']
+                'GATEWAY_HTTP_HOST' = '127.0.0.1'; 'GATEWAY_HTTP_PORT' = '3000'; 'ORCHESTRATOR_BASE_URL' = 'http://127.0.0.1:8080'
+                # Scenario bursts (50 orders in seconds) must not hit the per-user rate limit.
+                'RATE_LIMIT_USER_CAPACITY' = '100000'; 'RATE_LIMIT_USER_REFILL_PER_SEC' = '100000'
+                'RATE_LIMIT_LOGIN_CAPACITY' = '100000'; 'RATE_LIMIT_LOGIN_REFILL_PER_SEC' = '100000'
+            }
+            foreach ($n in @('ALICE', 'BOB', 'SAM', 'OLGA')) { $envVars["IDENTITY_SEED_PASSWORD_$n"] = $dev["IDENTITY_SEED_PASSWORD_$n"] }
+        }
+        default { throw "unknown service $name" }
+    }
+    foreach ($k in $extraEnv.Keys) { $envVars[$k] = $extraEnv[$k] }
+
+    $saved = @{}
+    foreach ($k in $envVars.Keys) {
+        $saved[$k] = [Environment]::GetEnvironmentVariable($k, 'Process')
+        [Environment]::SetEnvironmentVariable($k, $envVars[$k], 'Process')
+    }
+    try {
+        if ($name -eq 'gateway') {
+            # Users table + synthetic users, as identity_svc (idempotent).
+            $seed = Start-Process -FilePath 'node' -ArgumentList 'dist/users/seed.cli.js' -WorkingDirectory $dir -NoNewWindow -PassThru -Wait
+        }
+        $log = Join-Path $script:RunDir "$name.log"
+        $params = @{ FilePath = $file; WorkingDirectory = $dir; NoNewWindow = $true; PassThru = $true
+                     RedirectStandardOutput = $log; RedirectStandardError = (Join-Path $script:RunDir "$name.err.log") }
+        if ($args2.Count -gt 0) { $params['ArgumentList'] = $args2 }
+        $p = Start-Process @params
+        $null = $p.Handle
+    } finally {
+        foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k], 'Process') }
+    }
+    Set-Content -Path (Pid-File $name) -Value $p.Id -Encoding ascii
+    Write-Host "    started $name pid $($p.Id)"
+    if ($NoWait) { return $p }
+    $deadline = (Get-Date).AddSeconds($readySeconds)
+    while ((Get-Date) -lt $deadline) {
+        if ($p.HasExited) { throw "$name exited during startup (code $($p.ExitCode)); see .run\$name.log" }
+        try { Invoke-WebRequest -Uri $script:Services[$name].Ready -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop | Out-Null; return $p }
+        catch [System.Net.WebException] { if ($_.Exception.Response -and $name -eq 'gateway') { return $p } }
+        catch { }
+        Start-Sleep -Milliseconds 500
+    }
+    throw "$name not ready within $readySeconds s"
+}
+
+# Kill-Svc: TerminateProcess on exactly the recorded PID (the Windows kill -9).
+function Kill-Svc([string]$name) {
+    $p = Get-SvcProcess $name
+    if (-not $p) { Remove-Item (Pid-File $name) -ErrorAction SilentlyContinue; Write-Host "    $name not running"; return }
+    Stop-Process -Id $p.Id -Force
+    $p.WaitForExit(15000) | Out-Null
+    Remove-Item (Pid-File $name) -ErrorAction SilentlyContinue
+    Write-Host "    killed $name pid $($p.Id)"
+}
+
+# Wait-SvcExit: for test hooks that halt the process by themselves.
+function Wait-SvcExit([string]$name, [int]$seconds = 120) {
+    $f = Pid-File $name
+    $procId = [int](Get-Content $f -TotalCount 1)
+    $deadline = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $deadline) {
+        $p = Get-Process -Id $procId -ErrorAction SilentlyContinue
+        if (-not $p -or $p.ProcessName -ne $script:Services[$name].Process) {
+            Remove-Item $f -ErrorAction SilentlyContinue
+            return $true
+        }
+        Start-Sleep -Milliseconds 300
+    }
+    return $false
+}
+
+# ---- data access for checks (dev only) -----------------------------------------------
+# Admin SQL through the postgres container: the invariant checks read BOTH
+# service schemas, which no service may do. A dev/test tool, never a service.
+function Invoke-AdminSql([string]$sql) {
+    # Native stderr must not become a terminating error (PS 5.1 + ErrorActionPreference Stop); the exit code decides.
+    $ErrorActionPreference = 'Continue'
+    $dev = Get-DevEnv
+    Push-Location $script:Root
+    try {
+        $out = $sql | & docker compose @script:ComposeFiles exec -T -e "PGPASSWORD=$($dev['POSTGRES_ADMIN_PASSWORD'])" postgres `
+            psql -h 127.0.0.1 -U $dev['POSTGRES_ADMIN_USER'] -d orderflow -At -F '|' -v ON_ERROR_STOP=1 -f - 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "psql failed: $out" }
+        # The leading comma keeps a ONE-row result an array: without it PowerShell
+        # unwraps it into a string, and [0] then returns its first character.
+        return , @($out | Where-Object { $_ -ne '' })
+    } finally { Pop-Location }
+}
+
+function Invoke-Kafka([string[]]$kafkaArgs) {
+    # The console tools log their normal --timeout-ms exit at ERROR on stderr; never fatal here.
+    $ErrorActionPreference = 'Continue'
+    Push-Location $script:Root
+    try {
+        $env:MSYS_NO_PATHCONV = '1'
+        return @(& docker compose @script:ComposeFiles exec -T kafka @kafkaArgs 2>$null)
+    } finally { Pop-Location }
+}
+
+# Total lag of a consumer group over its topic (0 = caught up). -1 if unknown.
+function Get-GroupLag([string]$group) {
+    $out = Invoke-Kafka @('/opt/kafka/bin/kafka-consumer-groups.sh', '--bootstrap-server', 'kafka:19092', '--describe', '--group', $group)
+    $lag = 0; $rows = 0
+    foreach ($l in $out) {
+        $f = ($l -split '\s+') | Where-Object { $_ -ne '' }
+        if ($f.Count -ge 6 -and $f[0] -eq $group) {
+            $rows++
+            if ($f[5] -match '^\d+$') { $lag += [int64]$f[5] }
+            elseif ($f[4] -eq '0') { }   # empty partition, nothing committed: nothing to consume
+            else { return -1 }           # records exist but no committed offset yet
+        }
+    }
+    if ($rows -eq 0) { return -1 }
+    return $lag
+}
+
+function Invoke-Http([string]$Method, [string]$Url, [string]$Token, [hashtable]$Headers, [string]$Body) {
+    $h = @{}
+    if ($Token) { $h['Authorization'] = "Bearer $Token" }
+    if ($Headers) { foreach ($k in $Headers.Keys) { $h[$k] = $Headers[$k] } }
+    $params = @{ Uri = $Url; Method = $Method; Headers = $h; UseBasicParsing = $true; TimeoutSec = 10 }
+    if ($Body) { $params['Body'] = $Body; $params['ContentType'] = 'application/json' }
+    try {
+        $r = Invoke-WebRequest @params
+        return @{ Status = [int]$r.StatusCode; Body = $r.Content }
+    } catch [System.Net.WebException] {
+        $resp = $_.Exception.Response
+        if (-not $resp) { return @{ Status = 0; Body = $_.Exception.Message } }
+        $text = ''
+        if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $text = $_.ErrorDetails.Message }
+        return @{ Status = [int]$resp.StatusCode; Body = $text }
+    }
+}

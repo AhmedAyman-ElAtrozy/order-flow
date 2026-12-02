@@ -569,3 +569,24 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - `ConfirmReleaseFlowTest` (real broker): cancel after reserve releases exactly once, including a same-eventId redelivery and a new-eventId cancel. Confirm gives COMMITTED, and a later cancel is a no-op. Commit after release is a no-op. **An expired PENDING order that got a reservation** (OrderCreated then OrderCancelled(EXPIRED) on the same key) ends RELEASED with the stock back.
   - Go `TestInventoryReleasedIsAHistoryEntryOnlyOnce`.
   - `scripts/demo-confirm-release.ps1` (`dev.ps1 demo-confirm-release`) against the running services prints stock after each step: 10 → 7 → 10 (cancel) → 10 (redeliveries) → 6 (reserve) → 6 (confirm) → 6 (cancel after commit) → 4 → 6 (release) → 6 (confirm after release).
+
+## ADR-035: Restart and replay testing: PID-file process control, scoped invariants
+
+- **Date:** 2026-12-02 (Task 18)
+- **Process control** (`scripts/lib/services.ps1`, `scripts/kill-restart.ps1`):
+  - Every service runs as **one process whose PID is the server**: `java -jar` for the Inventory jar (test profile, so its seed endpoints exist), `.run\orchestrator.exe`, and `node dist/main.js` for the gateway.
+  - Each PID goes to `.run\<name>.pid` and each log to `.run\<name>.log`; `.run/` is gitignored.
+  - A kill is `Stop-Process -Force` on **exactly that PID** (TerminateProcess, the Windows kill -9), and only after checking that the process name still matches. A recycled PID is never killed, and nothing ever kills "all java/node/go".
+- **Hooks in real processes:**
+  - Inventory gets them as `-D` system properties, with the test profile already active.
+  - The Orchestrator binary for these scenarios is built with **`-tags testhooks`**. Its crash hook is compiled in but **off** unless `ORCHESTRATOR_TEST_HALT_AFTER_DB_COMMIT=1` is set for that start. The production build has no hook at all (ADR-032).
+- **Invariants** (`scripts/lib/invariants.ps1`, `scripts/check-invariants.ps1`):
+  - They are SQL run as the Postgres **admin** user through the container, because they read both service schemas. This is a dev and test tool, never a service; the "no service reads another service's tables" rule still holds for services.
+  - Each scenario run seeds **fresh SKUs with a run prefix**. Its orders are the orders containing those SKUs, and initial stock is recorded in `.run\initial-<prefix>.json`. So the invariants are exact per run and unaffected by older demo data (for example the simulated confirms of ADR-034). Scoping is not weakening: within a run every rule is checked on every row.
+  - I3's "no unpublished rows" check is global, across both outboxes.
+- **Idle** means no PENDING order in the run, both outboxes drained, and both consumer groups at lag 0, observed **twice in a row** 1 s apart. A message in flight always shows up as either an unpublished row or a lag.
+- **Replay (S6):**
+  - Inventory and the Orchestrator are stopped, both groups reset to earliest (`kafka-consumer-groups --reset-offsets --to-earliest --execute`, which needs inactive groups), and the services restarted.
+  - The run waits for idle, then compares a digest of all scenario data (orders, history count, reservations, stock, outbox counts) and re-checks the invariants of every earlier run.
+  - Expected side effect: poison records already on the topics are dead-lettered **again** on a replay. This is a harmless duplicate DLQ copy (ADR-012).
+- **Windows note:** processes started with `Start-Process` inherit the caller's stdout. Running the scripts from another shell **with a pipe** (`| tail`) blocks until the services exit, so redirect to a file instead.
