@@ -104,6 +104,19 @@ type Consumer struct {
 	RetryMax     time.Duration
 }
 
+// Expiry is the PENDING-order expiry worker (internal/workers/expiry, rule 14).
+//
+//	EXPIRY_ENABLED         default true
+//	ORDER_EXPIRY_AFTER     default 15m (PENDING longer than this becomes CANCELLED/EXPIRED)
+//	ORDER_EXPIRY_INTERVAL  default 30s (how often the worker looks)
+//	ORDER_EXPIRY_BATCH     default 100 (max orders expired per tick)
+type Expiry struct {
+	Enabled  bool
+	After    time.Duration
+	Interval time.Duration
+	Batch    int
+}
+
 // Config is the whole Orchestrator configuration.
 type Config struct {
 	DB       DB
@@ -111,6 +124,7 @@ type Config struct {
 	JWT      JWT
 	Relay    Relay
 	Consumer Consumer
+	Expiry   Expiry
 }
 
 // ErrMissing is returned when a required variable is unset or empty.
@@ -158,6 +172,12 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 			DLQTopic:     r.str("INVENTORY_DLQ_TOPIC", "orderflow.inventory.v1.dlq"),
 			RetryInitial: r.duration("CONSUMER_RETRY_INITIAL", 500*time.Millisecond),
 			RetryMax:     r.duration("CONSUMER_RETRY_MAX", 30*time.Second),
+		},
+		Expiry: Expiry{
+			Enabled:  r.boolean("EXPIRY_ENABLED", true),
+			After:    r.duration("ORDER_EXPIRY_AFTER", 15*time.Minute),
+			Interval: r.duration("ORDER_EXPIRY_INTERVAL", 30*time.Second),
+			Batch:    r.integer("ORDER_EXPIRY_BATCH", 100, 1, 10000),
 		},
 	}
 	if len(r.errs) > 0 {
