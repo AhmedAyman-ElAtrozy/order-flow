@@ -410,3 +410,48 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
 - **Why build binaries instead of `dev.ps1 run-*`:** `go run` and `npm` start child processes, and stopping the parent can leave the real server orphaned on its port. A built `.exe` and `node dist/main.js` are each a single process whose PID is the server.
 - **PS 5.1 note:** `Start-Process -PassThru` reports `ExitCode` only if `.Handle` was read while the process ran. `Start-Tracked` reads it.
 - **Evidence:** both paths pass. With the platform already up it is left running. Starting from stopped containers, the demo starts them and stops them again (all three `exited` afterwards).
+
+## ADR-030: Inventory Kafka consumer: manual ack after commit, DLQ, endless back-off
+
+- **Date:** 2026-12-02 (Task 13)
+- **Dependency:** `spring-boot-starter-kafka`, with versions managed by the Spring Boot 4.1.2 BOM: **spring-kafka 4.1.2**, **kafka-clients 4.2.2**. These clients support brokers 2.1 and later, so they work with our 3.9.1 broker. No version is pinned by hand.
+- **Consumer** (`messaging.in.KafkaConsumerConfig`):
+  - `enable.auto.commit=false`, `auto.offset.reset=earliest`, AckMode **MANUAL_IMMEDIATE** with sync commits;
+  - raw `byte[]` key and value, so a poison record is forwarded byte for byte;
+  - `max.poll.records=50`;
+  - **concurrency 3**, one thread per partition. One key always maps to one partition and so to one thread, which keeps per-order order (rule 8).
+  - Group id defaults to `inventory-orders` (`INVENTORY_KAFKA_GROUP_ID`). contracts/topics.md was updated to this name with the user's approval. Topic and DLQ names come from config, so tests can use temporary topics.
+- **The ack is the last step** (`OrdersEventListener`, rule 4). `ack.acknowledge()` runs only after one of:
+  - (a) the handler returned, which means its `@Transactional` method committed;
+  - (b) a poison record was produced to the DLQ and the broker acknowledged it (`send().get()`);
+  - (c) an unknown or not-yet-routed type was skipped.
+
+  An exception anywhere else means no ack.
+- **Validation in Java** (`EnvelopeParser`), mirroring contracts/schemas:
+  - `NOT_JSON`: not one JSON object. This includes invalid UTF-8, duplicate keys and trailing tokens.
+  - `ENVELOPE_INVALID`: the nine fields and their formats. This is checked even for unknown types: an invalid envelope is poison, an unknown type is not.
+  - `KEY_MISMATCH`: the record key differs from the envelope `orderId`.
+  - `DATA_INVALID`: a known (type, version) whose `data` breaks its schema, including a quantity outside 1 to 1000 or the wrong producer. So `INVALID_QUANTITY` stays only a defensive branch in the domain.
+  - **Tolerant reader:** unknown extra fields are ignored (contracts/events.md, "Versioning"). An optional field added by a producer never sends records to the DLQ. This is a deliberate difference from the closed producer-side schemas.
+- **DLQ** (`DeadLetterPublisher`):
+  - The original key and value go to `orderflow.orders.v1.dlq` with the **contract headers** (the user chose them over the task's names): `x-dlq-reason`, `x-dlq-error` (one line, at most 300 characters, no stack trace), `x-original-topic`, `x-original-partition`, `x-original-offset`, `x-dlq-consumer`, `x-dlq-at`.
+  - The producer uses acks=all and idempotence, and the send is synchronous. If the DLQ send fails, the exception propagates with no ack, so the record is retried.
+  - Duplicate SKUs (`IllegalArgumentException` from the handler, whose transaction has rolled back) go out as `HANDLER_FAILED`.
+- **Transient failures** (`KafkaErrorConfig`):
+  - A `DefaultErrorHandler` uses `ExponentialBackOff`: 500 ms, x2, capped at 30 s, with unlimited attempts and elapsed time. It seeks back the failed record and everything after it, which keeps the order.
+  - `setClassifications(Map.of(), true)` makes **every** exception retryable, removing the built-in fatal list.
+  - **Bug found and fixed during the task:** the first version called `defaultFalse(true)`, which made every exception *not* retryable. The recoverer ran each time, there was no back-off, and the attempt counter stayed at 1. The outage test now asserts attempts 1, 2, 3, 4 with gaps of about 0.5, 1 and 2 s.
+  - The recoverer throws ("refusing to skip"), so even a STOP could never skip a record.
+  - One WARN line per attempt with orderId, correlationId, topic, partition, offset and the root cause. The handler's own stack-trace logging is set to DEBUG.
+- **Unknown (type, version):** a WARN line and an ack, with **no** `processed_events` row (contract rule).
+- **Not routed yet (risk):** OrderCancelled and OrderConfirmed are validated, logged at WARN "not routed yet (Task 17)" and acknowledged with no inbox row. **Risk:** anything consumed in this window is not released or committed by Inventory once Task 17 ships, because its offset is already committed. Task 17 must either ship before real cancels happen, or reset `inventory-orders` to earliest. A replay is safe: handled OrderCreated events are inbox duplicates, and these events have no inbox row, so they would be processed.
+- **Logging:** `logging.pattern.level` adds `[orderId=… correlationId=…]` from MDC to every line written while handling a record. `org.apache.kafka` logs at WARN, because the client dumps its whole config at INFO.
+- **Test hook** (Task 18): `FailAfterCommitHook` is `@Profile("test")` **and** requires `inventory.test.fail-after-commit=true`.
+  - Mode `throw` (default) fails the first N deliveries of each eventId after the commit, with N set by `inventory.test.fail-after-commit-times`.
+  - Mode `halt` runs `Runtime.halt(99)`.
+  - `HookAbsentInDefaultProfileTest` sets the property in the default profile and proves that no hook bean exists.
+- **Tests on the real broker:**
+  - Each Kafka test class creates temporary topics `test.<name>.<id>` and `.dlq` (3 partitions) and a unique group, then deletes them. This is the same reasoning as the probe topic (ADR-006): they exist for seconds and are not part of the contract.
+  - `src/test/resources/application.properties` sets `inventory.kafka.consumer-enabled=false`, so tests that don't need Kafka never consume the real topic.
+  - The database outage is simulated by wrapping the **real** Hikari DataSource so `getConnection()` throws while "down". The real database is untouched for other tests.
+- **Live evidence:** `run-inventory` consumed the real `orderflow.orders.v1` from earliest: 338 records with lag 0 on all 3 partitions. The 246 demo orders were answered `InventoryRejected`, because no stock rows existed for the demo SKUs.
