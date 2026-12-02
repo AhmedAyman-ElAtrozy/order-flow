@@ -9,6 +9,14 @@
 #   INVENTORY_DB_USER        default inventory_svc
 #   INVENTORY_DB_PASSWORD    required
 #   INVENTORY_DB_MAX_CONNS   default 10
+#   KAFKA_BROKERS                    default 127.0.0.1:9092 (in compose: kafka:19092)
+#   INVENTORY_KAFKA_GROUP_ID         default inventory-orders (contracts/topics.md)
+#   INVENTORY_ORDERS_TOPIC           default orderflow.orders.v1
+#   INVENTORY_ORDERS_DLQ_TOPIC       default orderflow.orders.v1.dlq
+#   INVENTORY_CONSUMER_ENABLED       default true
+#   INVENTORY_CONSUMER_CONCURRENCY   default 3 (one thread per partition)
+#   INVENTORY_RETRY_INITIAL_MS       default 500   (transient failure back-off start)
+#   INVENTORY_RETRY_MAX_MS           default 30000 (back-off cap; attempts are unlimited)
 server:
   address: ${INVENTORY_HTTP_ADDRESS:0.0.0.0}
   port: ${INVENTORY_HTTP_PORT:8081}
@@ -33,6 +41,25 @@ spring:
     default-schema: inventory
     create-schemas: false
     locations: classpath:db/migration
+
+inventory:
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:127.0.0.1:9092}
+    group-id: ${INVENTORY_KAFKA_GROUP_ID:inventory-orders}
+    orders-topic: ${INVENTORY_ORDERS_TOPIC:orderflow.orders.v1}
+    dlq-topic: ${INVENTORY_ORDERS_DLQ_TOPIC:orderflow.orders.v1.dlq}
+    consumer-enabled: ${INVENTORY_CONSUMER_ENABLED:true}
+    concurrency: ${INVENTORY_CONSUMER_CONCURRENCY:3}
+    retry-initial-ms: ${INVENTORY_RETRY_INITIAL_MS:500}
+    retry-max-ms: ${INVENTORY_RETRY_MAX_MS:30000}
+
+logging:
+  pattern:
+    # Every line written while handling a record carries the order and the flow (MDC).
+    level: "%5p [orderId=%X{orderId:--} correlationId=%X{correlationId:--}]"
+  level:
+    # The Kafka client logs its full config at INFO on every (re)connect.
+    org.apache.kafka: WARN
 
 management:
   endpoints:
