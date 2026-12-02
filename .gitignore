@@ -20,3 +20,6 @@ dist/
 target/
 bin/
 coverage/
+
+# Task 18: PID files and logs of processes started by scripts/kill-restart.ps1
+.run/
