@@ -216,8 +216,9 @@ class OrdersConsumerTest {
         created2.put("data", Map.of("anything", "new"));
         kafka.send(0, o.toString(), Envelopes.of(created2));
 
-        UUID notRouted = event();
-        kafka.send(0, o.toString(), Envelopes.orderCancelled(notRouted, o, UUID.randomUUID(), "CUSTOMER"));
+        // Routed since Task 17: a cancel with nothing to release is a handled no-op.
+        UUID cancelNothing = event();
+        kafka.send(0, o.toString(), Envelopes.orderCancelled(cancelNothing, o, UUID.randomUUID(), "CUSTOMER"));
 
         UUID next = order();
         kafka.send(0, next.toString(), Envelopes.orderCreated(event(), next, UUID.randomUUID(), List.of(new Line(s, 1))));
@@ -225,7 +226,8 @@ class OrdersConsumerTest {
         await("the record after the skipped ones is handled", Duration.ofSeconds(30), () -> !outboxOf(next).isEmpty());
         assertThat(inbox.contains(unknownType)).as("unknown type: no processed_events row").isFalse();
         assertThat(inbox.contains(v2)).as("unknown version: no processed_events row").isFalse();
-        assertThat(inbox.contains(notRouted)).as("not routed yet: no processed_events row").isFalse();
+        assertThat(inbox.contains(cancelNothing)).as("OrderCancelled is routed now: it writes its inbox row").isTrue();
+        assertThat(outboxOf(o)).as("nothing to release: no InventoryReleased").isEmpty();
         assertThat(kafka.readDlq(100, Duration.ofSeconds(3)).stream()
                 .filter(r -> r.key() != null && new String(r.key(), StandardCharsets.UTF_8).equals(o.toString())))
                 .as("skipped, not dead-lettered").isEmpty();

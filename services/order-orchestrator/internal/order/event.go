@@ -15,6 +15,7 @@ const (
 	KindPaymentTimedOut   EventKind = "PaymentTimedOut"
 	KindCancelRequested   EventKind = "CancelRequested"
 	KindExpiryElapsed     EventKind = "ExpiryElapsed"
+	KindInventoryReleased EventKind = "InventoryReleased"
 )
 
 // TriggerOrderCreated is the history trigger of an order's first entry. It is
@@ -33,6 +34,7 @@ func AllEventKinds() []EventKind {
 		KindPaymentTimedOut,
 		KindCancelRequested,
 		KindExpiryElapsed,
+		KindInventoryReleased,
 	}
 }
 
@@ -71,6 +73,11 @@ type CancelRequested struct{ Reason StatusReason }
 // ExpiryElapsed: the expiry timer fired for this order.
 type ExpiryElapsed struct{}
 
+// InventoryReleased: Inventory released the order's reservation after
+// OrderCancelled (Task 17). It never changes the state: for a CANCELLED order
+// it is a history entry only (contracts/events.md), anything else ignores it.
+type InventoryReleased struct{}
+
 func (InventoryReserved) Kind() EventKind { return KindInventoryReserved }
 func (InventoryRejected) Kind() EventKind { return KindInventoryRejected }
 func (PaymentInitiated) Kind() EventKind  { return KindPaymentInitiated }
@@ -79,6 +86,7 @@ func (PaymentFailed) Kind() EventKind     { return KindPaymentFailed }
 func (PaymentTimedOut) Kind() EventKind   { return KindPaymentTimedOut }
 func (CancelRequested) Kind() EventKind   { return KindCancelRequested }
 func (ExpiryElapsed) Kind() EventKind     { return KindExpiryElapsed }
+func (InventoryReleased) Kind() EventKind { return KindInventoryReleased }
 
 func (InventoryReserved) validate() error { return nil }
 func (PaymentInitiated) validate() error  { return nil }
@@ -86,6 +94,7 @@ func (PaymentConfirmed) validate() error  { return nil }
 func (PaymentFailed) validate() error     { return nil }
 func (PaymentTimedOut) validate() error   { return nil }
 func (ExpiryElapsed) validate() error     { return nil }
+func (InventoryReleased) validate() error { return nil }
 
 func (e InventoryRejected) validate() error {
 	switch e.Reason {

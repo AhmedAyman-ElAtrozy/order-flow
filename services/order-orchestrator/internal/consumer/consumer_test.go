@@ -464,10 +464,13 @@ func TestUnknownTypesAreSkippedWithoutAnInboxRowAndUnknownOrdersAreCommitted(t *
 	startConsumer(t, k, st, nil)
 
 	waitFor(t, "all committed", 30*time.Second, func() bool { return k.committed() == last+1 })
-	for name, id := range map[string]string{"unknown type": unknownType, "unknown version": unknownVersion, "not routed yet": released} {
+	for name, id := range map[string]string{"unknown type": unknownType, "unknown version": unknownVersion} {
 		if inInbox(t, p, id) {
 			t.Errorf("%s wrote a processed_events row", name)
 		}
+	}
+	if !inInbox(t, p, released) {
+		t.Error("InventoryReleased is routed since Task 17: it must write its inbox row")
 	}
 	if !inInbox(t, p, ghost) {
 		t.Error("unknown order: the inbox row should be written so a redelivery is a no-op")
@@ -521,5 +524,44 @@ func TestDatabaseOutageRetriesWithoutCommittingAndLosesNothing(t *testing.T) {
 	}
 	if ra, rb := rec.results(ea), rec.results(eb); len(ra) != 1 || len(rb) != 1 {
 		t.Errorf("each event applied exactly once: a=%v b=%v", ra, rb)
+	}
+}
+
+// Task 17: InventoryReleased for a CANCELLED order is one CANCELLED->CANCELLED
+// history row with the cancel reason; a redelivery adds nothing; for an order
+// in any other state it changes nothing.
+func TestInventoryReleasedIsAHistoryEntryOnlyOnce(t *testing.T) {
+	p := storetest.Pool(t)
+	st := store.New(p)
+	k := newKafka(t)
+	cancelled, pending := newPendingOrder(t, p, st), newPendingOrder(t, p, st)
+	if _, err := p.Exec(context.Background(), `UPDATE orders SET status = 'CANCELLED', status_reason = 'CUSTOMER' WHERE id = $1`, cancelled); err != nil {
+		t.Fatal(err)
+	}
+	e1, e2 := uuid.NewString(), uuid.NewString()
+	cleanupEvents(t, p, e1, e2)
+	rel := func(id, ev string) []byte { return envelope(ev, "InventoryReleased", id, map[string]any{}) }
+
+	k.send(cancelled, rel(cancelled, e1))
+	k.send(cancelled, rel(cancelled, e1)) // redelivered
+	last := k.send(pending, rel(pending, e2))
+	startConsumer(t, k, st, nil)
+	waitFor(t, "all committed", 30*time.Second, func() bool { return k.committed() == last+1 })
+
+	var from, to, reason string
+	if err := p.QueryRow(context.Background(), `SELECT from_status, to_status, reason FROM order_history WHERE order_id = $1 AND "trigger" = 'InventoryReleased'`, cancelled).Scan(&from, &to, &reason); err != nil {
+		t.Fatalf("history row: %v", err)
+	}
+	if from != "CANCELLED" || to != "CANCELLED" || reason != "CUSTOMER" {
+		t.Errorf("history = %s -> %s (%s)", from, to, reason)
+	}
+	if n := historyRows(t, p, cancelled, "InventoryReleased"); n != 1 {
+		t.Errorf("InventoryReleased rows = %d, want exactly 1", n)
+	}
+	if s, r := status(t, p, cancelled); s != "CANCELLED" || r != "CUSTOMER" {
+		t.Errorf("state changed: %s %s", s, r)
+	}
+	if n := historyRows(t, p, pending, "InventoryReleased"); n != 0 {
+		t.Errorf("a PENDING order got an InventoryReleased row")
 	}
 }
