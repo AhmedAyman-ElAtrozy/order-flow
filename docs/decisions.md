@@ -520,3 +520,32 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
 - **End-to-end:**
   - `scripts/demo-saga-inventory.ps1` (`.\scripts\dev.ps1 demo-saga`) runs against `run-inventory -Profile test`, `run-orchestrator` and `run-gateway`. Orders reach STOCK_RESERVED, or REJECTED_OUT_OF_STOCK with OUT_OF_STOCK or UNKNOWN_SKU, in **0.4 s**.
   - `run-inventory` gained `-Profile <name>` (it sets `SPRING_PROFILES_ACTIVE` for that run), because seeding stock needs the test-profile endpoint.
+
+## ADR-033: Order expiry and customer cancel (supersedes the temporary 501 of ADR-019 and ADR-025)
+
+- **Date:** 2026-12-02 (Task 16)
+- **The temporary 501 is gone everywhere:**
+  - The Orchestrator handler, `codeNotImplemented` and its test are removed.
+  - The gateway's `passThrough501` option and its test are removed.
+  - `relay()` has no exceptions left: any upstream 5xx, a 501 included, becomes 500 INTERNAL, and a gateway test proves it.
+  - **This supersedes** the "Temporary 501" parts of ADR-019 and ADR-025. Public status codes are back to 400/401/403/404/409/429/500/503 only.
+- **Cancel use case** (`internal/cancel`, `store.Mutate`): one transaction.
+  - `SELECT ... FOR UPDATE`, owner-scoped for customers (another customer's order is 404, rule 16), then the pure `order.Transition(order, CancelRequested{reason})`, then `applyInTx` (guarded compare-and-set on `status` **and** `cancel_requested`, history, outbox).
+  - The reason comes from the role, never from a body: customer gives `CUSTOMER`, ops_admin gives `OPS`, support gets 403. These are the exact contract names; the task text's "CUSTOMER_REQUEST" does not exist in contracts/events.md.
+  - PENDING or STOCK_RESERVED: **200**, the order CANCELLED, and an OrderCancelled outbox row (causationId = the request's correlationId).
+  - PAYMENT_PENDING or PAYMENT_UNKNOWN: **202** `{orderId, status, cancelRequested:true}`, deferred (rule 13), with a `CancelRequested` history row (from = to) and no event. A repeat returns 202 again and writes nothing.
+  - CONFIRMED, CANCELLED or REJECTED_OUT_OF_STOCK: **409 INVALID_STATE**.
+  - **"Idempotent" means no second effect.** A second cancel of an order cancelled by the first returns 409, exactly as contracts/http.md says for CANCELLED. It never writes a second event.
+- **Expiry worker** (`internal/workers/expiry`, `store.ExpireNext`):
+  - Each tick expires up to `ORDER_EXPIRY_BATCH` orders, **one transaction each**: `SELECT ... WHERE status='PENDING' AND created_at < now() - $after ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED`, then the pure `Transition(order, ExpiryElapsed)`, then `applyInTx` (CANCELLED/EXPIRED, an `ExpiryElapsed` history row, OrderCancelled in the outbox).
+  - The **age is judged by the database clock**, so `Transition` stays clock-free (rule 6).
+  - The loop is bounded by attempts, not by expirations, so a selected-but-not-applied row can never make it spin.
+  - **Only PENDING is ever selected.** PAYMENT_PENDING and PAYMENT_UNKNOWN never expire (rule 14). STOCK_RESERVED does not expire either: **the user's decision** for Week 3, also the existing Transition table. Week 4's payment initiator moves those orders on.
+  - **The timer event keeps the flow:** OrderCancelled(EXPIRED) has the order's **original** correlationId (from the `OrderCreated` history row) and `causationId` = the order's OrderCreated eventId (contracts/events.md, timer-caused events).
+  - **Several workers are safe:** `SKIP LOCKED` means two workers never take the same row, and a row held by a cancel or by the consumer is skipped this tick. The compare-and-set decides any remaining race.
+  - Migration `00004` adds the partial index `orders (created_at) WHERE status='PENDING'`.
+  - Config: `EXPIRY_ENABLED` (true), `ORDER_EXPIRY_AFTER` (15m), `ORDER_EXPIRY_INTERVAL` (30s), `ORDER_EXPIRY_BATCH` (100). `cmd/orchestrator`'s own test disables it.
+- **Races** (tests, 50 runs each, with 0–2 ms jitter so both orders really happen):
+  - **cancel vs the InventoryReserved consumer:** always CANCELLED(CUSTOMER) with exactly one OrderCancelled and a history matching the path taken (observed 6 result-first, 44 cancel-first).
+  - **cancel vs expiry:** always CANCELLED with exactly one OrderCancelled. When expiry wins, the cancel gets `ErrOrderFinal`, which is 409 (observed 35 CUSTOMER and 15 EXPIRED wins).
+  - Why it holds: `store.Mutate`, `ProcessEvent` and `ExpireNext` all take the order row lock (`FOR UPDATE` / `SKIP LOCKED`) before deciding, and all write through the same guarded compare-and-set.

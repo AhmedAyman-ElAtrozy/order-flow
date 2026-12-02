@@ -162,14 +162,37 @@ describe('orders: forwarding to the Orchestrator', () => {
   });
 
   describe('POST /orders/{id}/cancel', () => {
-    it('passes the Orchestrator 501 through unchanged (temporary until Task 16)', async () => {
-      const raw = '{"error":"NOT_IMPLEMENTED","message":"cancel is not implemented yet","correlationId":"abc"}\n';
-      fake.next({ kind: 'reply', status: 501, raw });
+    it('relays 200 with the cancelled order, byte for byte', async () => {
+      const raw = JSON.stringify({ ...ORDER_BODY, status: 'CANCELLED', statusReason: 'CUSTOMER' });
+      fake.next({ kind: 'reply', status: 200, raw });
       const res = await http().post(`/orders/${ORDER_ID}/cancel`).set('Authorization', `Bearer ${alice}`);
-      expect(res.status).toBe(501);
+      expect(res.status).toBe(200);
       expect(res.text).toBe(raw);
       expect(fake.seen[0].method).toBe('POST');
       expect(fake.seen[0].url).toBe(`/orders/${ORDER_ID}/cancel`);
+      expect(fake.seen[0].headers.authorization).toBe(`Bearer ${alice}`);
+    });
+
+    it('relays 202 for a deferred cancel (payment outcome unknown)', async () => {
+      const raw = JSON.stringify({ orderId: ORDER_ID, status: 'PAYMENT_UNKNOWN', cancelRequested: true });
+      fake.next({ kind: 'reply', status: 202, raw });
+      const res = await http().post(`/orders/${ORDER_ID}/cancel`).set('Authorization', `Bearer ${alice}`);
+      expect(res.status).toBe(202);
+      expect(res.text).toBe(raw);
+    });
+
+    it('relays 409 INVALID_STATE as { error, message, correlationId }', async () => {
+      fake.next({ kind: 'reply', status: 409, body: { error: 'INVALID_STATE', message: 'the order can no longer be cancelled', correlationId: 'x' } });
+      const res = await http().post(`/orders/${ORDER_ID}/cancel`).set('Authorization', `Bearer ${alice}`);
+      expect(res.status).toBe(409);
+      expect(res.body).toEqual({ error: 'INVALID_STATE', message: 'the order can no longer be cancelled', correlationId: res.headers['x-correlation-id'] });
+    });
+
+    it('never exposes a 501 any more: an upstream 501 becomes 500 INTERNAL', async () => {
+      fake.next({ kind: 'reply', status: 501, body: { error: 'NOT_IMPLEMENTED', message: 'x' } });
+      const res = await http().post(`/orders/${ORDER_ID}/cancel`).set('Authorization', `Bearer ${alice}`);
+      expect(res.status).toBe(500);
+      expect(res.body.error).toBe('INTERNAL');
     });
 
     it('allows ops_admin, forbids support', async () => {

@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/cancel"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/intake"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/order"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store"
@@ -66,11 +67,12 @@ func newEnv(t *testing.T) *env {
 	k, _ := keys(t)
 	v := NewVerifier(&k.PublicKey, "orderflow-api-identity", "orderflow", 30*time.Second)
 	h := New(Deps{
-		Creator:  intake.New(st),
-		Reader:   st,
-		Verifier: v,
-		Ready:    pool.Ping,
-		Log:      slog.New(slog.NewJSONHandler(logs, nil)),
+		Creator:   intake.New(st),
+		Reader:    st,
+		Canceller: cancel.New(st),
+		Verifier:  v,
+		Ready:     pool.Ping,
+		Log:       slog.New(slog.NewJSONHandler(logs, nil)),
 	})
 	return &env{t: t, h: h, logs: logs, store: st}
 }
@@ -378,15 +380,113 @@ func TestCorrelationIDInResponsesAndLogs(t *testing.T) {
 	}
 }
 
-func TestCancelIsNotImplementedYet(t *testing.T) {
+// createVia creates an order through the API and returns its id.
+func (e *env) createVia(tok string) string {
+	e.t.Helper()
+	r := e.do("POST", "/orders", tok, key(), orderBody)
+	if r.status != http.StatusCreated {
+		e.t.Fatalf("create: %d %s", r.status, r.body)
+	}
+	var o struct {
+		OrderID string `json:"orderId"`
+	}
+	_ = json.Unmarshal([]byte(r.body), &o)
+	return o.OrderID
+}
+
+func (e *env) setStatus(id string, s order.Status) {
+	e.t.Helper()
+	if _, err := storetest.Pool(e.t).Exec(context.Background(), `UPDATE orders SET status = $2 WHERE id = $1`, id, s); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func (e *env) outboxCancels(id string) int {
+	e.t.Helper()
+	var n int
+	_ = storetest.Pool(e.t).QueryRow(context.Background(),
+		`SELECT count(*) FROM outbox WHERE msg_key = $1 AND event_type = 'OrderCancelled'`, id).Scan(&n)
+	return n
+}
+
+// Task 16: the real cancel replaces the temporary 501 (ADR-019, ADR-033).
+func TestCancelFollowsTheContractForEveryStartingState(t *testing.T) {
 	e := newEnv(t)
 	_, tok := e.customer()
-	r := e.do("POST", "/orders/"+uuid.NewString()+"/cancel", tok, nil, "")
-	if r.status != http.StatusNotImplemented || r.errBody(t).Error != "NOT_IMPLEMENTED" {
-		t.Fatalf("customer: %d %s", r.status, r.body)
+
+	immediate := []order.Status{order.StatusPending, order.StatusStockReserved}
+	for _, s := range immediate {
+		id := e.createVia(tok)
+		e.setStatus(id, s)
+		r := e.do("POST", "/orders/"+id+"/cancel", tok, nil, "")
+		var o orderJSON
+		_ = json.Unmarshal([]byte(r.body), &o)
+		if r.status != http.StatusOK || o.Status != "CANCELLED" || o.StatusReason == nil || *o.StatusReason != "CUSTOMER" {
+			t.Fatalf("%s: %d %s", s, r.status, r.body)
+		}
+		if n := e.outboxCancels(id); n != 1 {
+			t.Errorf("%s: %d OrderCancelled rows, want 1", s, n)
+		}
+		// Repeating it changes nothing more; the contract answers 409 for a CANCELLED order.
+		r2 := e.do("POST", "/orders/"+id+"/cancel", tok, nil, "")
+		if r2.status != http.StatusConflict || r2.errBody(t).Error != "INVALID_STATE" || e.outboxCancels(id) != 1 {
+			t.Errorf("%s repeat: %d %s, events %d", s, r2.status, r2.body, e.outboxCancels(id))
+		}
 	}
-	if r := e.do("POST", "/orders/"+uuid.NewString()+"/cancel", tokenFor(t, uuid.NewString(), RoleSupport), nil, ""); r.status != http.StatusForbidden {
+
+	for _, s := range []order.Status{order.StatusPaymentPending, order.StatusPaymentUnknown} {
+		id := e.createVia(tok)
+		e.setStatus(id, s)
+		for i := 0; i < 2; i++ { // deferred, and a repeat is deferred again
+			r := e.do("POST", "/orders/"+id+"/cancel", tok, nil, "")
+			want := fmt.Sprintf(`{"orderId":"%s","status":"%s","cancelRequested":true}`, id, s)
+			if r.status != http.StatusAccepted || strings.TrimSpace(r.body) != want {
+				t.Fatalf("%s #%d: %d %s", s, i+1, r.status, r.body)
+			}
+		}
+		if n := e.outboxCancels(id); n != 0 {
+			t.Errorf("%s: deferred cancel wrote %d OrderCancelled", s, n)
+		}
+		var rows int
+		_ = storetest.Pool(t).QueryRow(context.Background(), `SELECT count(*) FROM order_history WHERE order_id = $1 AND "trigger" = 'CancelRequested'`, id).Scan(&rows)
+		if rows != 1 {
+			t.Errorf("%s: %d CancelRequested history rows, want 1", s, rows)
+		}
+	}
+
+	for _, s := range []order.Status{order.StatusConfirmed, order.StatusCancelled, order.StatusRejectedOutOfStock} {
+		id := e.createVia(tok)
+		e.setStatus(id, s)
+		r := e.do("POST", "/orders/"+id+"/cancel", tok, nil, "")
+		if r.status != http.StatusConflict || r.errBody(t).Error != "INVALID_STATE" {
+			t.Fatalf("%s: %d %s", s, r.status, r.body)
+		}
+	}
+}
+
+func TestCancelIsOwnerScopedAndRoleChecked(t *testing.T) {
+	e := newEnv(t)
+	_, alice := e.customer()
+	_, bob := e.customer()
+	id := e.createVia(alice)
+
+	if r := e.do("POST", "/orders/"+id+"/cancel", bob, nil, ""); r.status != http.StatusNotFound || r.errBody(t).Error != "NOT_FOUND" {
+		t.Fatalf("other customer: %d %s", r.status, r.body)
+	}
+	if r := e.do("POST", "/orders/"+uuid.NewString()+"/cancel", alice, nil, ""); r.status != http.StatusNotFound {
+		t.Fatalf("missing order: %d", r.status)
+	}
+	if r := e.do("POST", "/orders/not-a-uuid/cancel", alice, nil, ""); r.status != http.StatusNotFound {
+		t.Fatalf("bad id: %d", r.status)
+	}
+	if r := e.do("POST", "/orders/"+id+"/cancel", tokenFor(t, uuid.NewString(), RoleSupport), nil, ""); r.status != http.StatusForbidden {
 		t.Fatalf("support: %d", r.status)
+	}
+	r := e.do("POST", "/orders/"+id+"/cancel", tokenFor(t, uuid.NewString(), RoleOpsAdmin), nil, "")
+	var o orderJSON
+	_ = json.Unmarshal([]byte(r.body), &o)
+	if r.status != http.StatusOK || o.StatusReason == nil || *o.StatusReason != "OPS" {
+		t.Fatalf("ops_admin: %d %s", r.status, r.body)
 	}
 }
 

@@ -50,6 +50,8 @@ func TestRunServesAndShutsDownGracefully(t *testing.T) {
 	// Likewise the inventory consumer: it must not consume the REAL topic
 	// with the real group from a test. internal/consumer tests cover it.
 	t.Setenv("CONSUMER_ENABLED", "false")
+	// And the expiry worker: it must not expire other tests' (or demo) orders.
+	t.Setenv("EXPIRY_ENABLED", "false")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)

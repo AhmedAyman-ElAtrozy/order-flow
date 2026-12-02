@@ -11,7 +11,9 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/cancel"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/intake"
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/order"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store"
 )
 
@@ -26,11 +28,17 @@ type OrderReader interface {
 	GetHistory(ctx context.Context, id, ownerID string) ([]store.HistoryRow, error)
 }
 
+// OrderCanceller runs the cancel use case (internal/cancel).
+type OrderCanceller interface {
+	Cancel(ctx context.Context, id, ownerID string, reason order.StatusReason, cause store.Cause) (cancel.Result, error)
+}
+
 // Deps are the handler's collaborators, wired in cmd/orchestrator.
 type Deps struct {
-	Creator  OrderCreator
-	Reader   OrderReader
-	Verifier *Verifier
+	Creator   OrderCreator
+	Reader    OrderReader
+	Canceller OrderCanceller
+	Verifier  *Verifier
 	// Ready reports whether dependencies (the database) are reachable.
 	Ready func(ctx context.Context) error
 	Log   *slog.Logger

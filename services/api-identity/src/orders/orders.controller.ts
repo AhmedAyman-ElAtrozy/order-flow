@@ -53,7 +53,8 @@ export class OrdersController {
     @Param('id', OrderIdPipe) id: string,
     @Res() res: Response,
   ): Promise<void> {
-    // TEMPORARY: the Orchestrator answers 501 until Task 16 (ADR-019, ADR-025).
-    relay(res, await this.orders.cancel(authorization, id), { passThrough501: true });
+    // 200 (cancelled), 202 (deferred, rule 13) or 409 INVALID_STATE, relayed
+    // as the Orchestrator answers. Never retried (OrdersService.cancel).
+    relay(res, await this.orders.cancel(authorization, id));
   }
 }

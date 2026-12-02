@@ -4,12 +4,6 @@ import { logger } from '../../common/logger';
 import { setOrderId } from '../../common/request-context';
 import type { UpstreamResponse } from './order-service.client';
 
-export interface RelayOptions {
-  // TEMPORARY (ADR-019, ADR-025): the Orchestrator answers cancel with 501
-  // until Task 16. Only the cancel route passes it through unchanged.
-  passThrough501?: boolean;
-}
-
 const CODE_RE = /^[A-Z][A-Z_]{1,63}$/;
 const MAX_MESSAGE = 500;
 
@@ -19,17 +13,14 @@ const MAX_MESSAGE = 500;
 //   4xx:   the Orchestrator's error code and message pass through, rebuilt
 //          as exactly { error, message, correlationId } with the gateway's id;
 //          a status outside the public list is mapped to one inside it.
-//   5xx:   never passed through. 502/503/504 -> 503 UPSTREAM_UNAVAILABLE,
+//   5xx:   never passed through (no exception: the temporary 501 for cancel
+//          is gone, ADR-033). 502/503/504 -> 503 UPSTREAM_UNAVAILABLE,
 //          anything else -> 500 INTERNAL "internal error".
-export function relay(res: Response, up: UpstreamResponse, opts: RelayOptions = {}): void {
+export function relay(res: Response, up: UpstreamResponse): void {
   if (up.status >= 200 && up.status < 300) {
     rememberOrderId(up.body);
     if (up.location) res.setHeader('Location', up.location);
     res.status(up.status).type('application/json').send(up.body);
-    return;
-  }
-  if (up.status === 501 && opts.passThrough501) {
-    res.status(501).type('application/json').send(up.body);
     return;
   }
   throw upstreamError(up);
