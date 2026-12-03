@@ -7,6 +7,7 @@
     .\scripts\kill-restart.ps1 build          # once (jar, testhooks exe, gateway dist)
     .\scripts\scenarios.ps1                   # all scenarios, 3 runs each
     .\scripts\scenarios.ps1 -Scenario S3 -Runs 1
+    .\scripts\scenarios.ps1 -Scenario S1,S2 -Out scenario-results-chunkA.md
 
   Each run seeds 5 fresh SKUs (prefix SKU-S<n>R<run>-<rand>-; two of them scarce, so
   some orders are rejected), creates a burst of 50 orders through the gateway
@@ -24,17 +25,20 @@
     S7 a poisoned record in the middle of the burst on each topic -> DLQ
     S8 docker compose restart postgres mid-burst; services reconnect without a restart
 
-  Results: .run\scenario-results.md (table) and per-run lines on the console.
+  Results: .run\scenario-results.md (or -Out), rewritten after every run, and per-run
+  lines on the console.
   Run it from PowerShell, or from another shell with output redirected to a
   file: the services it starts inherit its stdout.
 #>
 [CmdletBinding()]
 param(
     [ValidateSet('S1', 'S2', 'S3', 'S3b', 'S4', 'S5', 'S6', 'S7', 'S8', 'all')]
-    [string]$Scenario = 'all',
+    [string[]]$Scenario = @('all'),
     [int]$Runs = 3,
     [int]$Orders = 50,
-    [int]$IdleTimeout = 300
+    [int]$IdleTimeout = 300,
+    # file name under .run\; rewritten after every run so a crash keeps finished rows
+    [string]$Out = 'scenario-results.md'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -154,7 +158,8 @@ function Record($s, $run, $data, $killed, $evidence, $idle) {
     $ok = @($r.Values | Where-Object { -not $_.ok }).Count -eq 0
     $inv = ($r.Keys | ForEach-Object { ($_ -split ' ')[0] + '=' + $(if ($r[$_].ok) { 'PASS' } else { 'FAIL' }) }) -join ' '
     [void]$script:Table.Add([pscustomobject]@{ Scenario = $s; Run = $run; Result = $(if ($ok) { 'PASS' } else { 'FAIL' }); Killed = $killed
-            Evidence = $evidence; IdleS = $idle; Invariants = $inv; I1 = $r['I1 stock conserved'].numbers; I4 = $r['I4 state = history = reservation'].numbers
+            Evidence = $evidence; IdleS = $idle; Invariants = $inv; I1 = $r['I1 stock conserved'].numbers
+            I2 = $r['I2 one reservation, one answer per order'].numbers; I3 = $r['I3 outboxes drained, topic = outbox, valid envelopes'].numbers; I4 = $r['I4 state = history = reservation'].numbers
             I5 = $r['I5 inbox = distinct events handled'].numbers; Prefix = $data.prefix })
     $color = if ($ok) { 'Green' } else { 'Red' }
     Write-Host ("==> {0} run {1}: {2} (idle after {3} s) {4}" -f $s, $run, $(if ($ok) { 'PASS' } else { 'FAIL' }), $idle, $evidence) -ForegroundColor $color
@@ -393,28 +398,33 @@ function S7($run) {
 }
 
 # ---- main ---------------------------------------------------------------------------
-$list = if ($Scenario -eq 'all') { @('S1', 'S2', 'S3', 'S3b', 'S4', 'S5', 'S6', 'S7', 'S8') } else { @($Scenario) }
+function Write-Results {
+    $md = @('| Scenario | Run | Result | Killed | Evidence | Idle (s) | Invariants |', '|---|---|---|---|---|---|---|')
+    foreach ($r in $script:Table) { $md += "| $($r.Scenario) | $($r.Run) | $($r.Result) | $($r.Killed) | $($r.Evidence) | $($r.IdleS) | $($r.Invariants) |" }
+    $md += ''
+    $md += '| Scenario | Run | I1 numbers | I2 numbers | I3 numbers | I4 numbers | I5 numbers |'
+    $md += '|---|---|---|---|---|---|---|'
+    foreach ($r in $script:Table) { $md += "| $($r.Scenario) | $($r.Run) | $($r.I1) | $($r.I2) | $($r.I3) | $($r.I4) | $($r.I5) |" }
+    $file = Join-Path $script:RunDir $Out
+    [System.IO.File]::WriteAllText($file, ($md -join "`r`n"))
+    return $file
+}
+
+$list = if ($Scenario -contains 'all') { @('S1', 'S2', 'S3', 'S3b', 'S4', 'S5', 'S6', 'S7', 'S8') } else { @($Scenario) }
 try {
     foreach ($s in $list) {
         for ($run = 1; $run -le $Runs; $run++) {
             Write-Host "==> $s run $run" -ForegroundColor Cyan
             try { & $s $run } catch {
                 Write-Host "    ERROR: $_" -ForegroundColor Red
-                [void]$script:Table.Add([pscustomobject]@{ Scenario = $s; Run = $run; Result = 'ERROR'; Killed = ''; Evidence = "$_"; IdleS = ''; Invariants = ''; I1 = ''; I4 = ''; I5 = ''; Prefix = '' })
+                [void]$script:Table.Add([pscustomobject]@{ Scenario = $s; Run = $run; Result = 'ERROR'; Killed = ''; Evidence = "$_"; IdleS = ''; Invariants = ''; I1 = ''; I2 = ''; I3 = ''; I4 = ''; I5 = ''; Prefix = '' })
                 Ensure-Up
             }
+            [void](Write-Results)
         }
     }
 } finally {
-    $md = @('| Scenario | Run | Result | Killed | Evidence | Idle (s) | Invariants |', '|---|---|---|---|---|---|---|')
-    foreach ($r in $script:Table) { $md += "| $($r.Scenario) | $($r.Run) | $($r.Result) | $($r.Killed) | $($r.Evidence) | $($r.IdleS) | $($r.Invariants) |" }
-    $md += ''
-    $md += '| Scenario | Run | I1 numbers | I4 numbers | I5 numbers |'
-    $md += '|---|---|---|---|---|'
-    foreach ($r in $script:Table) { $md += "| $($r.Scenario) | $($r.Run) | $($r.I1) | $($r.I4) | $($r.I5) |" }
-    $out = Join-Path $script:RunDir 'scenario-results.md'
-    [System.IO.File]::WriteAllText($out, ($md -join "`r`n"))
-    Write-Host "Results: $out"
+    Write-Host "Results: $(Write-Results)"
 }
 $bad = @($script:Table | Where-Object { $_.Result -ne 'PASS' }).Count
 if ($bad -eq 0) { Write-Host 'SCENARIOS: PASS' -ForegroundColor Green; exit 0 }
