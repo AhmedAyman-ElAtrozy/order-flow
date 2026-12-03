@@ -590,3 +590,17 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - The run waits for idle, then compares a digest of all scenario data (orders, history count, reservations, stock, outbox counts) and re-checks the invariants of every earlier run.
   - Expected side effect: poison records already on the topics are dead-lettered **again** on a replay. This is a harmless duplicate DLQ copy (ADR-012).
 - **Windows note:** processes started with `Start-Process` inherit the caller's stdout. Running the scripts from another shell **with a pipe** (`| tail`) blocks until the services exit, so redirect to a file instead.
+
+### ADR-035 addendum: Gate #2 scenarios S3b and S8, I3 topic check (2026-12-03)
+
+- **S3b, Orchestrator relay between send and mark.** A second build-tag hook (`internal/relay/testhook_on.go`, `-tags testhooks` only) exits the process right after the broker acked an outbox row and before `published_at` is set. It is **off** unless `ORCHESTRATOR_TEST_HALT_BETWEEN_SEND_AND_MARK=1`, and it only fires for rows with `seq` greater than the outbox's `max(seq)` at startup, so a backlog can't trigger it early.
+  - A normal build contains no hook: `testhook_off.go` returns nil without touching the database, `TestNormalBuildHasNoCrashHooks` sets both env vars and checks that, and the normal binary doesn't even contain the env var names (a `grep -c` on the binary gives 0, against 1 for the testhooks build).
+  - The scenario requires the window to be hit (`halted=True`), the OrderCreated to be on `orderflow.orders.v1` twice, and Inventory to log the second copy as a skipped duplicate; otherwise the run FAILs even if the invariants pass.
+- **S8, Postgres restart.** `docker compose restart postgres` runs in the background at order 25 while the burst continues. The script restarts no service. A run FAILs unless both service PIDs are unchanged and both relays logged stepping down **and** becoming leader again (the advisory lock dies with its session). The consumer retry counts are reported.
+- **I3 now compares the topics with the outboxes** for the run's orders (key = orderId, both topics read from the beginning):
+  - (a) every outbox `event_id` is on its topic;
+  - (b) every `event_id` on the topics under those keys exists in an outbox (no ghosts);
+  - (c) `event_id`s on a topic more than once are counted. That's allowed (at-least-once) and reported only.
+  - It replaces the old "duplicate `event_id` in an outbox" counter, which could never fail because `outbox.event_id` is UNIQUE.
+- **Constraint-guaranteed counters are labelled "sanity", not evidence:** I2 `multiReservation` (`reservations.order_id` UNIQUE) and I5 duplicate inbox ids (`processed_events.event_id` PRIMARY KEY). Every other check can actually fail.
+- **The self-test** (`check-invariants.ps1 -SelfTest`) now also renames one published outbox `event_id` and requires I3 to FAIL, then restores it.
