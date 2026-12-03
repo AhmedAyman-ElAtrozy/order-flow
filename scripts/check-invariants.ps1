@@ -58,7 +58,7 @@ finally { Invoke-AdminSql "UPDATE inventory.stock SET available = available - 1 
 if ($f1 -contains 'I1') { Write-Host "    [PASS] +1 phantom unit on $sku is caught by I1 (failing: $($f1 -join ','))" -ForegroundColor Green }
 else { Write-Host "    [FAIL] +1 phantom unit on $sku was NOT caught" -ForegroundColor Red; $bad++ }
 
-$oid = @(Invoke-AdminSql "SELECT o.id FROM orders.orders o WHERE o.status = 'STOCK_RESERVED' AND o.id IN (SELECT order_id FROM orders.order_items WHERE sku LIKE '$Prefix%') LIMIT 1;")[0]
+$oid = (Invoke-AdminSql "SELECT o.id FROM orders.orders o WHERE o.status = 'STOCK_RESERVED' AND o.id IN (SELECT order_id FROM orders.order_items WHERE sku LIKE '$Prefix%') LIMIT 1;")[0]
 if ($oid) {
     Invoke-AdminSql "UPDATE orders.orders SET status = 'CANCELLED' WHERE id = '$oid';" | Out-Null
     try { $f2 = Failed (Test-Invariants $Prefix $initial -Quiet) }
@@ -72,7 +72,7 @@ if ($oid) {
 # 3) topic vs outbox: rename one published OrderCreated outbox row's event_id. The
 #    real id is now on the topic but in no outbox (ghost) and the new id is in the
 #    outbox but never on the topic (missing): I3 must FAIL. Then restore the id.
-$ev = @(Invoke-AdminSql "SELECT o.seq, o.event_id::text FROM orders.outbox o WHERE o.event_type = 'OrderCreated' AND o.published_at IS NOT NULL AND o.msg_key IN (SELECT order_id::text FROM orders.order_items WHERE sku LIKE '$Prefix%') ORDER BY o.seq LIMIT 1;")
+$ev = Invoke-AdminSql "SELECT o.seq, o.event_id::text FROM orders.outbox o WHERE o.event_type = 'OrderCreated' AND o.published_at IS NOT NULL AND o.msg_key IN (SELECT order_id::text FROM orders.order_items WHERE sku LIKE '$Prefix%') ORDER BY o.seq LIMIT 1;"
 if ($ev.Count -gt 0) {
     $seq, $realId = $ev[0] -split '\|'
     $fake = [guid]::NewGuid().ToString()
