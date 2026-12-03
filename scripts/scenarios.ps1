@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Task 18 restart/replay scenarios S1-S7 with real processes, each run followed
+  Task 18 restart/replay scenarios S1-S8 (plus S3b) with real processes, each run followed
   by the invariants I1-I5 (scripts\lib\invariants.ps1).
 
 .DESCRIPTION
@@ -17,10 +17,12 @@
     S1 kill Inventory (PID) in the middle of the burst, restart it
     S2 kill the Orchestrator while orders and inventory results are in flight
     S3 Inventory relay halts between send and mark (hook), restart: duplicates on the topic
+    S3b Orchestrator relay halts between send and mark (testhooks build), restart: OrderCreated twice
     S4 each consumer halts between DB commit and offset commit (hooks), restart
     S5 docker compose restart kafka mid-flow
     S6 replay: reset both consumer groups to earliest when idle; nothing may change
     S7 a poisoned record in the middle of the burst on each topic -> DLQ
+    S8 docker compose restart postgres mid-burst; services reconnect without a restart
 
   Results: .run\scenario-results.md (table) and per-run lines on the console.
   Run it from PowerShell, or from another shell with output redirected to a
@@ -28,7 +30,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'all')]
+    [ValidateSet('S1', 'S2', 'S3', 'S3b', 'S4', 'S5', 'S6', 'S7', 'S8', 'all')]
     [string]$Scenario = 'all',
     [int]$Runs = 3,
     [int]$Orders = 50,
@@ -59,7 +61,7 @@ function Login([string]$user) {
 
 # New-RunData seeds 5 fresh SKUs: three with plenty, two scarce.
 function New-RunData([string]$s, [int]$run) {
-    $prefix = "SKU-$s" + "R$run-" + ([guid]::NewGuid().ToString('N').Substring(0, 4).ToUpper()) + '-'
+    $prefix = "SKU-$($s.ToUpper())" + "R$run-" + ([guid]::NewGuid().ToString('N').Substring(0, 4).ToUpper()) + '-'
     $initial = @{ ($prefix + 'A') = 60; ($prefix + 'B') = 60; ($prefix + 'C') = 60; ($prefix + 'D') = 8; ($prefix + 'E') = 3 }
     foreach ($k in $initial.Keys) {
         $r = Invoke-Http 'PUT' "$INV/test/stock/$k" '' @{} ('{"available":' + $initial[$k] + '}')
@@ -199,6 +201,32 @@ function S3($run) {
     Record 'S3' $run $data 'inventory relay (hook: halt between send and mark)' "halted=$($script:halted) eventsSentTwice=$dups created=$($burst.made.Count) cancels=[$c]" $idle
 }
 
+# S3b (Gate #2): the ORCHESTRATOR relay halts between the broker ack and published_at
+# (testhooks build + ORCHESTRATOR_TEST_HALT_BETWEEN_SEND_AND_MARK=1; only rows written
+# after its start). After the restart the same OrderCreated is sent again: it must be on
+# orderflow.orders.v1 twice and Inventory's inbox must absorb the second copy.
+function S3b($run) {
+    Ensure-Up
+    $data = New-RunData 'S3b' $run
+    $t = @{ alice = (Login 'alice'); bob = (Login 'bob') }
+    $invDup0 = Count-LogLines 'inventory' 'duplicate OrderCreated skipped'
+    $script:halted = $false
+    $burst = New-Burst $data $t @{
+        20 = { Kill-Svc 'orchestrator'; Start-Svc 'orchestrator' @{ 'ORCHESTRATOR_TEST_HALT_BETWEEN_SEND_AND_MARK' = '1' } -NoWait | Out-Null }
+        30 = { $script:halted = Wait-SvcExit 'orchestrator' 90; Start-Svc 'orchestrator' | Out-Null }
+    }
+    $c = Invoke-Cancels $burst $t 8
+    $idle = Wait-Idle $data.prefix
+    $ids = Invoke-AdminSql "SELECT event_id::text FROM orders.outbox WHERE event_type = 'OrderCreated' AND msg_key IN (SELECT DISTINCT order_id::text FROM orders.order_items WHERE sku LIKE '$($data.prefix)%');"
+    $topic = Read-Topic 'orderflow.orders.v1'
+    $twice = 0
+    foreach ($id in $ids) { if (@($topic | Where-Object { $_ -like "*$id*" }).Count -gt 1) { $twice++ } }
+    $invDup = (Count-LogLines 'inventory' 'duplicate OrderCreated skipped') - $invDup0
+    Record 'S3b' $run $data 'orchestrator relay (hook: halt between broker ack and published_at)' "halted=$($script:halted) orderCreatedOnTopicTwice=$twice inventoryDuplicateSkipped=$invDup created=$($burst.made.Count) refusedWhileDown=$($burst.failed) cancels=[$c]" $idle
+    # The scenario only proves something if the window was really hit and absorbed.
+    if (-not $script:halted -or $twice -lt 1 -or $invDup -lt 1) { $script:Table[$script:Table.Count - 1].Result = 'FAIL' }
+}
+
 function S4($run) {
     Ensure-Up
     $data = New-RunData 'S4' $run
@@ -231,6 +259,65 @@ function S5($run) {
     $c = Invoke-Cancels $burst $t 8
     $idle = Wait-Idle $data.prefix
     Record 'S5' $run $data 'kafka container (docker compose restart, at order 25)' "created=$($burst.made.Count) cancels=[$c]" $idle
+}
+
+# S8 (Gate #2): Postgres restart in the middle of the burst. Nothing is restarted by the
+# script: all three services must reconnect on their own (same PIDs), both relays must lose
+# and regain leadership (the advisory lock dies with its session), and both consumers must
+# retry without committing offsets, then continue.
+#
+# The restart is done as `docker compose stop postgres` ... `docker compose start postgres`
+# (what `restart` does) so the outage is long enough to prove the consumer path: while the
+# database is down the script re-sends one REAL event of this run per topic, byte for byte
+# from the outbox (a legal at-least-once duplicate, no ghost). Each consumer receives it with
+# no database, must retry without committing its offset, and after the restart must skip it
+# as a duplicate (inbox). The burst keeps going while the database is down (refused orders).
+function S8($run) {
+    Ensure-Up
+    $data = New-RunData 'S8' $run
+    $t = @{ alice = (Login 'alice'); bob = (Login 'bob') }
+    $pids0 = "$((Get-SvcProcess 'inventory').Id)/$((Get-SvcProcess 'orchestrator').Id)/$((Get-SvcProcess 'gateway').Id)"
+    $pat = [ordered]@{
+        invStepDown = @('inventory', 'stepped down'); invLeader = @('inventory', ' is leader lockKey=')
+        orchStepDown = @('orchestrator', 'relay stepped down'); orchLeader = @('orchestrator', 'relay is leader')
+        invRetry = @('inventory', 'transient failure, will retry (offset NOT committed)')
+        orchRetry = @('orchestrator', 'transient failure, will retry (offset NOT committed)')
+        invDupSkip = @('inventory', 'duplicate OrderCreated skipped')
+        orchDupSkip = @('orchestrator', 'duplicate event skipped (inbox)')
+    }
+    $before = @{}; foreach ($k in $pat.Keys) { $before[$k] = Count-LogLines $pat[$k][0] $pat[$k][1] }
+    $scopeSql = "msg_key IN (SELECT DISTINCT order_id::text FROM orders.order_items WHERE sku LIKE '$($data.prefix)%')"
+    $script:pgDownAt = $null; $script:pgUpAt = $null
+    $burst = New-Burst $data $t @{
+        25 = {
+            # Two real, already-published events of this run (read while the database is up).
+            $script:dupO = (Invoke-AdminSql "SELECT msg_key || '|' || payload::text FROM orders.outbox WHERE event_type = 'OrderCreated' AND published_at IS NOT NULL AND $scopeSql ORDER BY seq LIMIT 1;")[0]
+            $script:dupI = (Invoke-AdminSql "SELECT msg_key || '|' || payload::text FROM inventory.outbox WHERE published_at IS NOT NULL AND $scopeSql ORDER BY seq LIMIT 1;")[0]
+            Invoke-Compose @('stop', 'postgres')
+            $script:pgDownAt = Get-Date
+            $k, $v = $script:dupO -split '\|', 2; Send-Raw 'orderflow.orders.v1' $k $v
+            $k, $v = $script:dupI -split '\|', 2; Send-Raw 'orderflow.inventory.v1' $k $v
+            Start-Sleep -Seconds 3   # let both consumers hit the dead database and retry
+        }
+        30 = { Invoke-Compose @('start', 'postgres'); $script:pgUpAt = Get-Date }
+    }
+    $down = [math]::Round(($script:pgUpAt - $script:pgDownAt).TotalSeconds)
+    $c = Invoke-Cancels $burst $t 8
+    $idle = Wait-Idle $data.prefix
+    $d = @{}; foreach ($k in $pat.Keys) { $d[$k] = (Count-LogLines $pat[$k][0] $pat[$k][1]) - $before[$k] }
+    $pids1 = "$((Get-SvcProcess 'inventory').Id)/$((Get-SvcProcess 'orchestrator').Id)/$((Get-SvcProcess 'gateway').Id)"
+    $ev = (($pat.Keys | ForEach-Object { "$_=$($d[$_])" }) -join ' ')
+    Record 'S8' $run $data 'postgres container (stop at order 25, start at order 30; services NOT restarted)' "samePids=$($pids0 -eq $pids1) dbDownS=$down $ev created=$($burst.made.Count) refusedWhileDown=$($burst.failed) cancels=[$c]" $idle
+    $need = @('invStepDown', 'invLeader', 'orchStepDown', 'orchLeader', 'invRetry', 'orchRetry', 'invDupSkip', 'orchDupSkip')
+    if ($pids0 -ne $pids1 -or @($need | Where-Object { $d[$_] -lt 1 }).Count -gt 0) {
+        $script:Table[$script:Table.Count - 1].Result = 'FAIL'
+    }
+}
+
+function Invoke-Compose([string[]]$composeArgs) {
+    $ErrorActionPreference = 'Continue'   # docker prints progress on stderr
+    Push-Location $script:Root
+    try { & docker compose @script:ComposeFiles @composeArgs 2>$null | Out-Null } finally { Pop-Location }
 }
 
 function Get-Snapshot {
@@ -306,7 +393,7 @@ function S7($run) {
 }
 
 # ---- main ---------------------------------------------------------------------------
-$list = if ($Scenario -eq 'all') { @('S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7') } else { @($Scenario) }
+$list = if ($Scenario -eq 'all') { @('S1', 'S2', 'S3', 'S3b', 'S4', 'S5', 'S6', 'S7', 'S8') } else { @($Scenario) }
 try {
     foreach ($s in $list) {
         for ($run = 1; $run -le $Runs; $run++) {
