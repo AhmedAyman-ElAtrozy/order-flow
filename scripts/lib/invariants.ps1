@@ -5,15 +5,72 @@
 
   I1  per SKU: initial = available + held (RESERVED or COMMITTED reservations)
   I2  per order: at most one reservation and at most one InventoryReserved/Rejected
-  I3  no unpublished outbox rows (both services), no duplicate eventIds, and every
-      event of the run validates against contracts/ (validate-contracts.mjs)
+  I3  no unpublished outbox rows (both services); TOPIC = OUTBOX for the run's orders
+      (both topics read from the beginning, key = orderId): (a) every outbox event_id
+      is on its topic at least once, (b) every event_id on the topics for those keys
+      exists in an outbox (no ghost events), (c) event_ids on a topic more than once
+      are counted (allowed: at-least-once, report only); every event of the run
+      validates against contracts/ (validate-contracts.mjs)
   I4  per order: status = last history row; exactly one OrderCreated row; at most
       one OrderCancelled; PENDING never left when idle; STOCK_RESERVED <-> RESERVED;
       REJECTED_OUT_OF_STOCK <-> REJECTED tombstone; CANCELLED never leaves a
       RESERVED (or COMMITTED) reservation; RELEASED <-> one InventoryReleased row
   I5  inboxes: every Order* event of the run is in inventory.processed_events once,
       every Inventory* event of the run is in orders.processed_events once
+
+  Which checks can actually fail (Gate #2): some counters are guaranteed by a
+  database constraint and are kept only as sanity output, never as evidence:
+    - I2 multiReservation      reservations.order_id is UNIQUE
+    - I5 dup inbox ids         processed_events.event_id is the PRIMARY KEY (both)
+    - outbox duplicate ids     outbox.event_id is UNIQUE (both); removed from I3
+  Everything else is a real check of behaviour: I1 (arithmetic over stock and
+  reservations), I2 multiAnswer (no UNIQUE on answers), I3 unpublished rows,
+  topic-vs-outbox (a)/(b) and envelope validity, all of I4, and I5 coverage
+  (every event of one service is in the other's inbox).
 #>
+
+# Topic vs outbox for the run's orders (part of I3). Reads both topics from the
+# beginning and keeps the records whose key is one of the run's orderIds.
+#   missing  outbox event_ids not on their topic          (must be 0: nothing lost)
+#   ghosts   event_ids on the topics not in any outbox    (must be 0: nothing invented)
+#   dupIds   event_ids on a topic more than once           (allowed, at-least-once; reported)
+# A record without a parsable eventId under a run key also counts as a ghost.
+function Test-TopicMatchesOutbox([string]$scope) {
+    $rows = Invoke-AdminSql @"
+$scope
+SELECT 'O|' || o.event_id::text FROM orders.outbox o JOIN so ON o.msg_key = so.order_id::text
+UNION ALL
+SELECT 'I|' || i.event_id::text FROM inventory.outbox i JOIN so ON i.msg_key = so.order_id::text
+UNION ALL
+SELECT 'K|' || so.order_id::text FROM so;
+"@
+    $keys = New-Object 'System.Collections.Generic.HashSet[string]'
+    $expect = @{ O = (New-Object 'System.Collections.Generic.HashSet[string]'); I = (New-Object 'System.Collections.Generic.HashSet[string]') }
+    foreach ($r in $rows) {
+        $t, $v = $r -split '\|', 2
+        if ($t -eq 'K') { [void]$keys.Add($v) } else { [void]$expect[$t].Add($v.ToLower()) }
+    }
+    $res = @{ outboxIds = $expect.O.Count + $expect.I.Count; records = 0; missing = 0; ghosts = 0; dupIds = 0 }
+    foreach ($pair in @(@('O', 'orderflow.orders.v1'), @('I', 'orderflow.inventory.v1'))) {
+        $seen = @{}
+        $lines = Invoke-Kafka @('/opt/kafka/bin/kafka-console-consumer.sh', '--bootstrap-server', 'kafka:19092', '--topic', $pair[1],
+            '--from-beginning', '--property', 'print.key=true', '--timeout-ms', '10000')
+        foreach ($l in $lines) {
+            $tab = $l.IndexOf("`t")
+            if ($tab -lt 0) { continue }
+            if (-not $keys.Contains($l.Substring(0, $tab))) { continue }
+            $res.records++
+            if ($l -match '"eventId"\s*:\s*"([0-9a-fA-F-]{36})"') {
+                $id = $Matches[1].ToLower()
+                $seen[$id] = 1 + [int]$seen[$id]
+                if (-not ($expect.O.Contains($id) -or $expect.I.Contains($id))) { $res.ghosts++ }
+            } else { $res.ghosts++ }
+        }
+        foreach ($id in $expect[$pair[0]]) { if (-not $seen.ContainsKey($id)) { $res.missing++ } }
+        $res.dupIds += @($seen.Values | Where-Object { $_ -gt 1 }).Count
+    }
+    return $res
+}
 
 function Test-Invariants([string]$prefix, [hashtable]$initial, [switch]$Quiet) {
     if ($prefix -notmatch '^[A-Z0-9-]+$') { throw "bad prefix $prefix" }
@@ -56,15 +113,17 @@ FROM (SELECT so.order_id,
         (SELECT count(*) FROM inventory.outbox o WHERE o.msg_key = so.order_id::text
             AND o.event_type IN ('InventoryReserved','InventoryRejected')) ans FROM so) x;
 "@)[0] -split '\|'
-    Report 'I2 one reservation, one answer per order' ([int]$r2[1] -eq 0 -and [int]$r2[2] -eq 0) "orders=$($r2[0]) multiReservation=$($r2[1]) multiAnswer=$($r2[2]) answers=$($r2[3])"
+    Report 'I2 one reservation, one answer per order' ([int]$r2[1] -eq 0 -and [int]$r2[2] -eq 0) "orders=$($r2[0]) multiReservation=$($r2[1])(UNIQUE,sanity) multiAnswer=$($r2[2]) answers=$($r2[3])"
 
-    # I3 outboxes drained, no duplicate eventIds, envelopes valid.
+    # I3 outboxes drained, topic = outbox for the run's orders, envelopes valid.
+    # (The old "no duplicate eventIds in an outbox" counter was removed: outbox.event_id
+    # is UNIQUE, so it could never fail.)
     $r3 = (Invoke-AdminSql @"
 SELECT (SELECT count(*) FROM orders.outbox WHERE published_at IS NULL),
-       (SELECT count(*) FROM inventory.outbox WHERE published_at IS NULL),
-       (SELECT count(*) - count(DISTINCT event_id) FROM orders.outbox),
-       (SELECT count(*) - count(DISTINCT event_id) FROM inventory.outbox);
+       (SELECT count(*) FROM inventory.outbox WHERE published_at IS NULL);
 "@)[0] -split '\|'
+    $tc = Test-TopicMatchesOutbox $scope
+    $ok3topic = ($tc.missing -eq 0 -and $tc.ghosts -eq 0 -and $tc.outboxIds -gt 0)
     $payloads = Invoke-AdminSql @"
 $scope
 SELECT payload::text FROM orders.outbox o JOIN so ON o.msg_key = so.order_id::text
@@ -83,8 +142,10 @@ SELECT payload::text FROM inventory.outbox o JOIN so ON o.msg_key = so.order_id:
         $invalid = @($out | Where-Object { $_ -match '^\s*FAIL' }).Count
         if ($LASTEXITCODE -ne 0 -and $invalid -eq 0) { $invalid = 1 }
     }
-    $ok3 = ([int]$r3[0] -eq 0 -and [int]$r3[1] -eq 0 -and [int]$r3[2] -eq 0 -and [int]$r3[3] -eq 0 -and $invalid -eq 0)
-    Report 'I3 outboxes drained, no dup eventIds, valid envelopes' $ok3 "unpublished orders=$($r3[0]) inventory=$($r3[1]) dupEventIds orders=$($r3[2]) inventory=$($r3[3]) envelopes=$i invalid=$invalid"
+    $ok3 = ([int]$r3[0] -eq 0 -and [int]$r3[1] -eq 0 -and $ok3topic -and $invalid -eq 0)
+    Report 'I3 outboxes drained, topic = outbox, valid envelopes' $ok3 ("unpublished orders=$($r3[0]) inventory=$($r3[1]) " +
+        "topic: outboxIds=$($tc.outboxIds) records=$($tc.records) missingOnTopic=$($tc.missing) ghosts=$($tc.ghosts) onTopicMoreThanOnce=$($tc.dupIds) " +
+        "envelopes=$i invalid=$invalid")
 
     # I4 per-order consistency.
     $r4 = (Invoke-AdminSql @"
@@ -128,7 +189,7 @@ SELECT (SELECT count(*) FROM orders.outbox ob JOIN so ON ob.msg_key = so.order_i
        (SELECT count(*) - count(DISTINCT event_id) FROM orders.processed_events);
 "@)[0] -split '\|'
     $ok5 = ($r5[0] -eq $r5[1] -and $r5[2] -eq $r5[3] -and [int]$r5[4] -eq 0 -and [int]$r5[5] -eq 0)
-    Report 'I5 inbox = distinct events handled' $ok5 "Order* events=$($r5[0]) in inventory inbox=$($r5[1]); Inventory* events=$($r5[2]) in orchestrator inbox=$($r5[3]); dup inbox ids inventory=$($r5[4]) orchestrator=$($r5[5])"
+    Report 'I5 inbox = distinct events handled' $ok5 "Order* events=$($r5[0]) in inventory inbox=$($r5[1]); Inventory* events=$($r5[2]) in orchestrator inbox=$($r5[3]); dup inbox ids (PK,sanity) inventory=$($r5[4]) orchestrator=$($r5[5])"
 
     return $results
 }
