@@ -96,10 +96,15 @@ func run(ctx context.Context, log *slog.Logger) error {
 			return err
 		}
 		defer pub.Close()
+		afterPublish, err := relay.BuildTagHook(ctx, pool) // nil unless built with -tags testhooks
+		if err != nil {
+			return err
+		}
 		rl := relay.New(pool.Config().ConnConfig, pub, relay.Config{
 			LockKey:      cfg.Relay.LockKey,
 			BatchSize:    cfg.Relay.BatchSize,
 			PollInterval: cfg.Relay.PollInterval,
+			AfterPublish: afterPublish,
 		}, log)
 		go func() { relayDone <- rl.Run(relayCtx) }()
 		log.Info("outbox relay started", "brokers", cfg.Relay.Brokers, "lockKey", cfg.Relay.LockKey)
