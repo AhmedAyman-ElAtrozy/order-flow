@@ -646,3 +646,47 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - Logs are pino JSON. Every payment line carries `correlationId` (the Orchestrator's `X-Correlation-Id`, or a new UUID) plus `orderId` and `attemptId`.
   - Headers, bodies, tokens and the callback URL are never logged; a test greps the process output.
 - **Validation:** exactly the five request fields; UUID ids (lower-cased); `amountMinor` a positive safe integer; `currency` `EGP` only (the one currency of the system); `callbackUrl` http(s), at most 2048 characters; a JSON body of at most 64 KiB. Anything else is `400 VALIDATION_FAILED` and creates nothing.
+
+## ADR-037: Payment initiation: INITIATING before the call, one attempt per order, resume with the same attemptId
+
+- **Date:** 2026-12-05 (Task 20)
+- **One attempt per order:** `payment_attempts(order_id UNIQUE)`. An order is paid with one attemptId for its whole life. Every call for it (the first POST, a resume, and in Task 22 a re-POST after a 404) reuses that id, so the adapter's idempotency covers every retry. A second attempt for the same order would need a new id and could charge twice.
+- **Ordering (rule 11), three steps, no transaction open during HTTP:**
+  1. `InitiateNext` takes one STOCK_RESERVED order without an attempt (`FOR UPDATE OF o SKIP LOCKED`).
+     - It inserts `INITIATING` with `ON CONFLICT (order_id) DO NOTHING`.
+     - It applies `PaymentInitiated` through the existing guarded compare-and-set (STOCK_RESERVED → PAYMENT_PENDING plus a history row; no event), and commits.
+  2. The adapter is called with a 3 s deadline (`PAYMENT_TIMEOUT`).
+  3. `ApplyPaymentAnswer` locks the attempt, then the order, and stores the answer in a new transaction:
+     - CONFIRMED → `PaymentConfirmed` (OrderConfirmed in the outbox);
+     - FAILED → `PaymentFailed` (CANCELLED/PAYMENT_FAILED, OrderCancelled);
+     - PENDING → attempt PENDING, order unchanged;
+     - anything without a clear answer → `PaymentTimedOut` (PAYMENT_UNKNOWN).
+- **No new transition:** the existing table already has every pair used here.
+- **What is UNKNOWN, never FAILED:**
+  - a timeout, a connection error, a 5xx, or a 200 whose body does not match;
+  - **any 4xx** (400/401/409). That is our bug or misconfiguration, not a decline, so it also sets `alert = 'ADAPTER_REJECTED'` for the exceptions list (Task 23) and logs at ERROR with the status.
+  - Only a 200 with `FAILED` is a decline.
+- **Crash recovery:** the INITIATING row gets `next_check_at = now() + PAYMENT_RESUME_AFTER` (20 s).
+  - `ClaimResume` takes a due INITIATING attempt (`SKIP LOCKED`), bumps `tries` and `next_check_at` (back-off ResumeAfter·2^(tries-1), cap 5 min) and commits **before** the call, so no second worker resumes it at the same time. Then it calls with the same attemptId.
+  - After `PAYMENT_RESUME_MAX_TRIES` (5) calls without a stored answer, it gives up: UNKNOWN, and reconciliation (Task 22) owns it.
+  - If the worker's own shutdown cancels a call, the result is ignored and the attempt stays INITIATING, because our cancellation says nothing about the payment.
+- **Causation of payment events:** OrderConfirmed / OrderCancelled(PAYMENT_FAILED) caused by the synchronous answer carry the order's **original** correlationId and `causationId = attemptId`. contracts/events.md names the attemptId for outcomes found by asking the adapter (reconciliation); the synchronous answer is the same kind of fact. Callback-caused events (Task 21) will use the `providerEventId`.
+- **Concurrency:** `PAYMENT_INITIATOR_CONCURRENCY` (4) goroutines per instance, each doing one order at a time. Instances and goroutines are equally safe: SKIP LOCKED, UNIQUE(order_id), and the claim-before-call for resumes.
+- **Config:**
+  - `PAYMENT_INITIATOR_ENABLED` (true);
+  - `PAYMENT_ADAPTER_URL` (`http://payment-adapter:8080`; dev `http://127.0.0.1:8083`);
+  - `PAYMENT_SERVICE_TOKEN` (required when the initiator is on, ≥ 16 chars);
+  - `PAYMENT_CALLBACK_URL` (`http://order-orchestrator:8080/internal/payment-callbacks`);
+  - `PAYMENT_TIMEOUT` 3s, `PAYMENT_INITIATOR_INTERVAL` 500ms, `PAYMENT_RESUME_AFTER` 20s, `PAYMENT_RESUME_MAX_TRIES` 5;
+  - `PAYMENT_PENDING_CHECK_AFTER` 2m and `PAYMENT_UNKNOWN_CHECK_AFTER` 5s (written into `next_check_at` now, read by the reconciler in Task 22).
+- **Crash hooks:** two, in the Week 3 style.
+  - In-process: `Config.AfterInitiateCommit` returns `ErrSimulatedCrash` in the Go tests.
+  - Real process: `-tags testhooks` with `ORCHESTRATOR_TEST_HALT_AFTER_INITIATING_COMMIT=1` exits with 97 right after the INITIATING commit. A normal build has no hook (`TestNormalBuildHasNoInitiatingCrashHook`).
+- **Tests use the real adapter:** `internal/paymentclient/adaptertest` runs `node services/payment-adapter/src/main.js` as a child process (test API on) and puts a recording reverse proxy in front of it, so tests assert the exact JSON and headers the Orchestrator sent and every attemptId per order. `dev.ps1 test` now installs the adapter's dependencies and passes `PAYMENTS_DB_*` for the child. Tests scope the worker to a fresh customer (`Config.Scope`, empty in production), so leftover orders in the dev database are never touched by a test.
+- **Harnesses:**
+  - The Week 2 vertical-slice demo and the Week 3 restart/replay scenarios start the Orchestrator with `PAYMENT_INITIATOR_ENABLED=false`. They run without an adapter, and their invariants expect STOCK_RESERVED to stay put. Task 24 brings payments into the process harness.
+  - `kill-restart.ps1` knows a fifth service, `payment` (`node src/main.js`, 127.0.0.1:8083).
+- **The faked OrderConfirmed is gone:**
+  - `demo-confirm-release.ps1` now uses real payments: a total ending in 90 fails and releases; a SUCCESS total confirms and commits. Redeliveries re-publish the **real** bytes read from the topic.
+  - Inventory's `ConfirmReleaseFlowTest` still builds its own input envelopes, because it tests the consumer in isolation on temporary topics. That is a fixture, not a stand-in for a missing producer, and its comment now says so.
+- **Rollout effect seen in dev:** the first run of the initiator paid the 1,877 STOCK_RESERVED orders left from the Week 3 scenario runs (all SUCCESS amounts, all CONFIRMED, Inventory committed them). That is the intended behaviour for orders that were waiting for payment, but those Week 3 runs' data changed, so their old invariant numbers no longer describe the current rows.

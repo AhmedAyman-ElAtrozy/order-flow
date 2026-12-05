@@ -18,9 +18,11 @@ import (
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/consumer"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/httpapi"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/intake"
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/paymentclient"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/relay"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/expiry"
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/payment"
 )
 
 func main() {
@@ -82,6 +84,35 @@ func run(ctx context.Context, log *slog.Logger) error {
 	} else {
 		expiryDone <- nil
 		log.Warn("expiry worker disabled (EXPIRY_ENABLED=false)")
+	}
+
+	// Payment initiator (Task 20): STOCK_RESERVED -> INITIATING row + PAYMENT_PENDING
+	// committed BEFORE the adapter call, then the answer in a new transaction.
+	// Safe in every instance (SKIP LOCKED, UNIQUE(order_id)).
+	paymentCtx, stopPayment := context.WithCancel(context.Background())
+	defer stopPayment()
+	paymentDone := make(chan error, 1)
+	if cfg.Payment.InitiatorEnabled {
+		client := paymentclient.New(paymentclient.Config{
+			BaseURL: cfg.Payment.AdapterURL, ServiceToken: cfg.Payment.ServiceToken, Timeout: cfg.Payment.Timeout,
+		})
+		w := payment.New(st, client, payment.Config{
+			CallbackURL:    cfg.Payment.CallbackURL,
+			Interval:       cfg.Payment.Interval,
+			Concurrency:    cfg.Payment.Concurrency,
+			ResumeMaxTries: cfg.Payment.ResumeMaxTries,
+			Timing: store.PaymentTiming{
+				ResumeAfter:       cfg.Payment.ResumeAfter,
+				PendingCheckAfter: cfg.Payment.PendingCheckAfter,
+				UnknownCheckAfter: cfg.Payment.UnknownCheckAfter,
+			},
+			AfterInitiateCommit: payment.BuildTagHook(), // nil unless built with -tags testhooks
+		}, log)
+		go func() { paymentDone <- w.Run(paymentCtx) }()
+		log.Info("payment initiator started", "adapter", cfg.Payment.AdapterURL)
+	} else {
+		paymentDone <- nil
+		log.Warn("payment initiator disabled (PAYMENT_INITIATOR_ENABLED=false): STOCK_RESERVED orders wait")
 	}
 
 	// Outbox relay. Every instance runs one; the advisory lock makes exactly
@@ -175,6 +206,12 @@ func run(ctx context.Context, log *slog.Logger) error {
 	// leaving uncommitted offsets to be re-read (and deduplicated) later.
 	stopConsumer()
 	if err := <-consumerDone; err != nil {
+		return err
+	}
+	// A call in flight is abandoned: its attempt stays INITIATING and is resumed
+	// with the same attemptId on the next start.
+	stopPayment()
+	if err := <-paymentDone; err != nil {
 		return err
 	}
 	stopExpiry() // between transactions; an interrupted one simply rolls back

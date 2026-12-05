@@ -29,9 +29,11 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * Task 17 through a real broker: OrderCancelled releases, OrderConfirmed commits. There is no
- * payment yet, so nothing produces OrderConfirmed: the test builds contract envelopes itself and
- * VALIDATES each one against contracts/schemas before sending it.
+ * Task 17 through a real broker: OrderCancelled releases, OrderConfirmed commits. This tests
+ * Inventory's consumer in isolation on temporary topics, so it builds its INPUT envelopes itself
+ * (a test fixture, not a stand-in for a missing producer: since Task 20 the Orchestrator emits the
+ * real OrderConfirmed after a confirmed payment) and VALIDATES each one against contracts/schemas
+ * before sending it.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

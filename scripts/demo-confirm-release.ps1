@@ -1,24 +1,31 @@
 <#
 .SYNOPSIS
-  Task 17 story end to end, printing stock before and after each step:
-  reserve -> customer cancel -> release (once, even when redelivered);
-  reserve -> confirm (commit) -> cancel after commit is a no-op;
-  reserve -> cancel -> confirm after release is a no-op.
+  Task 17 story end to end, now with REAL payments (Task 20), printing stock before
+  and after each step:
+    A. reserve -> payment FAILED -> OrderCancelled(PAYMENT_FAILED) -> release, exactly
+       once even when OrderCancelled is redelivered (same bytes, and a new eventId);
+    B. reserve -> payment CONFIRMED -> the real OrderConfirmed -> reservation COMMITTED;
+       a cancel afterwards is 409 and stock stays; the same OrderConfirmed bytes
+       redelivered change nothing.
 
 .DESCRIPTION
   Start the services first (platform: .\scripts\dev.ps1 up):
     .\scripts\dev.ps1 run-inventory -Profile test   # 127.0.0.1:8081 (/test/stock, /test/reservations)
-    .\scripts\dev.ps1 run-orchestrator              # 127.0.0.1:8080
+    .\scripts\dev.ps1 run-payment-adapter           # 127.0.0.1:8083
+    .\scripts\dev.ps1 run-orchestrator              # 127.0.0.1:8080 (payment initiator on)
     .\scripts\dev.ps1 run-gateway                   # 127.0.0.1:3000
   Then:
     .\scripts\dev.ps1 demo-confirm-release
 
-  OrderConfirmed has no real producer before payments (Week 4): steps 4 and 6
-  publish a contract-validated OrderConfirmed with scripts/publish-order-event.ps1.
-  The Orchestrator's order then stays STOCK_RESERVED (no payment happened) while
-  Inventory commits: a simulation, by design (ADR-034).
-  The expiry -> release story is covered by ConfirmReleaseFlowTest (Inventory)
-  and the expiry worker tests (Orchestrator).
+  The outcome is chosen by price (contracts/http.md, payment scenarios): a total
+  ending in 90 is FAIL, anything ending 00-89 is SUCCESS.
+  Since Task 20 nothing here fakes OrderConfirmed: it comes from the Orchestrator's
+  outbox after the adapter confirmed the payment. Redeliveries re-publish the REAL
+  bytes read from the topic (scripts/publish-order-event.ps1 -RawFile); the one
+  hand-built event left is an OrderCancelled with a NEW eventId (story A, step 3),
+  which shows Inventory's "release once" rule.
+  The "confirm after release" and expiry -> release stories are covered by
+  ConfirmReleaseFlowTest (Inventory) and the expiry worker tests (Orchestrator).
   Windows PowerShell 5.1 compatible, ASCII only.
 #>
 [CmdletBinding()]
@@ -92,8 +99,8 @@ function Wait-Until([scriptblock]$cond) {
     return $false
 }
 
-function New-Order([string]$token, [string]$sku, [int]$qty) {
-    $body = '{"items":[{"sku":"' + $sku + '","quantity":' + $qty + ',"unitPriceMinor":1000}],"currency":"EGP"}'
+function New-Order([string]$token, [string]$sku, [int]$qty, [int]$unitPrice) {
+    $body = '{"items":[{"sku":"' + $sku + '","quantity":' + $qty + ',"unitPriceMinor":' + $unitPrice + '}],"currency":"EGP"}'
     $r = Invoke-Api 'POST' "$GatewayUrl/orders" $token @{ 'Idempotency-Key' = 'cr-' + [guid]::NewGuid().ToString('N') } $body
     if ($r.Status -ne 201) { return $null }
     return ($r.Body | ConvertFrom-Json).orderId
@@ -103,6 +110,27 @@ function OrderStatus([string]$token, [string]$id) {
     $r = Invoke-Api 'GET' "$GatewayUrl/orders/$id" $token @{} ''
     if ($r.Status -ne 200) { return '' }
     return ($r.Body | ConvertFrom-Json).status
+}
+
+# Raw-Event returns the exact bytes of the first event of $type for order $id on
+# orderflow.orders.v1, or $null.
+function Raw-Event([string]$id, [string]$type) {
+    Push-Location $Root
+    try {
+        $out = & docker compose -f docker-compose.yml -f docker-compose.dev.yml exec -T kafka /opt/kafka/bin/kafka-console-consumer.sh `
+            --bootstrap-server kafka:19092 --topic orderflow.orders.v1 --from-beginning `
+            --property print.key=true --property 'key.separator=|' --timeout-ms 8000 2>$null
+        $line = $out | Where-Object { $_ -like "$id|*" -and $_ -like "*`"type`":`"$type`"*" } | Select-Object -First 1
+    } finally { Pop-Location }
+    if (-not $line) { return $null }
+    return $line.Substring($line.IndexOf('|') + 1)
+}
+
+function Republish([string]$id, [string]$raw) {
+    $file = Join-Path ([System.IO.Path]::GetTempPath()) ("orderflow-redeliver-$id.json")
+    [System.IO.File]::WriteAllText($file, $raw, (New-Object System.Text.UTF8Encoding($false)))
+    & $Publish -OrderId $id -RawFile $file | Out-Null
+    Remove-Item $file -ErrorAction SilentlyContinue
 }
 
 function Triggers([string]$token, [string]$id) {
@@ -121,62 +149,37 @@ try { $token = ($login.Body | ConvertFrom-Json).accessToken } catch {}
 if (-not $token) { Check 'login' $false "$($login.Status)"; exit 1 }
 Show 'initial' $sku
 
-# --- story A: reserve, cancel, release once ----------------------------------------
-Write-Host '==> A. reserve 3, customer cancel, release exactly once' -ForegroundColor Cyan
-$a = New-Order $token $sku 3
-Check '1. order A -> STOCK_RESERVED' (Wait-Until { (OrderStatus $token $a) -eq 'STOCK_RESERVED' }) "status=$(OrderStatus $token $a)"
-Show 'after reserve A' $sku
-$c = Invoke-Api 'POST' "$GatewayUrl/orders/$a/cancel" $token @{} ''
-Check '2. customer cancel via gateway -> 200 CANCELLED' ($c.Status -eq 200 -and ($c.Body | ConvertFrom-Json).status -eq 'CANCELLED') "$($c.Status) $($c.Body)"
-Check '2b. Inventory released: stock back to 10, reservation RELEASED' (Wait-Until { (Stock $sku) -eq 10 -and (Reservation $a) -eq 'RELEASED' }) "stock=$(Stock $sku) reservation=$(Reservation $a)"
-Show 'after cancel A' $sku
-Check '2c. Orchestrator history ends with InventoryReleased (once)' (Wait-Until { (@(Triggers $token $a) | Where-Object { $_ -eq 'InventoryReleased' }).Count -eq 1 }) ((Triggers $token $a) -join ',')
+# --- story A: reserve, payment FAILED, release once ----------------------------------
+Write-Host '==> A. reserve 3, payment FAILED (total 3 x 1030 = 3090: ends in 90), release exactly once' -ForegroundColor Cyan
+$a = New-Order $token $sku 3 1030
+Check '1. order A -> CANCELLED / PAYMENT_FAILED (real payment through the adapter)' (Wait-Until { (OrderStatus $token $a) -eq 'CANCELLED' }) "status=$(OrderStatus $token $a)"
+Check '1b. history: InventoryReserved, PaymentInitiated, PaymentFailed' (Wait-Until { ((Triggers $token $a) -join ',') -like '*InventoryReserved,PaymentInitiated,PaymentFailed*' }) ((Triggers $token $a) -join ',')
+Check '2. Inventory released: stock back to 10, reservation RELEASED' (Wait-Until { (Stock $sku) -eq 10 -and (Reservation $a) -eq 'RELEASED' }) "stock=$(Stock $sku) reservation=$(Reservation $a)"
+Show 'after A' $sku
+Check '2b. Orchestrator history ends with InventoryReleased (once)' (Wait-Until { (@(Triggers $token $a) | Where-Object { $_ -eq 'InventoryReleased' }).Count -eq 1 }) ((Triggers $token $a) -join ',')
 
-# Redeliver the SAME OrderCancelled bytes, then a new eventId.
-$raw = $null
-Push-Location $Root
-try {
-    $out = & docker compose -f docker-compose.yml -f docker-compose.dev.yml exec -T kafka /opt/kafka/bin/kafka-console-consumer.sh `
-        --bootstrap-server kafka:19092 --topic orderflow.orders.v1 --from-beginning `
-        --property print.key=true --property 'key.separator=|' --timeout-ms 8000 2>$null
-    $raw = $out | Where-Object { $_ -like "$a|*" -and $_ -like '*"type":"OrderCancelled"*' } | Select-Object -First 1
-} finally { Pop-Location }
-if ($raw) {
-    $file = Join-Path ([System.IO.Path]::GetTempPath()) ("orderflow-cancel-$a.json")
-    [System.IO.File]::WriteAllText($file, $raw.Substring($raw.IndexOf('|') + 1), (New-Object System.Text.UTF8Encoding($false)))
-    & $Publish -OrderId $a -RawFile $file | Out-Null
-    Remove-Item $file -ErrorAction SilentlyContinue
-}
+# Redeliver the SAME OrderCancelled bytes, then one with a new eventId.
+$rawCancel = Raw-Event $a 'OrderCancelled'
+if ($rawCancel) { Republish $a $rawCancel }
 & $Publish -Type OrderCancelled -OrderId $a -Reason CUSTOMER | Out-Null
 Start-Sleep -Seconds 4
-Check '3. OrderCancelled redelivered (same eventId + a new eventId) restores nothing more' ([bool]$raw -and (Stock $sku) -eq 10) "found=$([bool]$raw) stock=$(Stock $sku)"
+Check '3. OrderCancelled redelivered (same eventId + a new eventId) restores nothing more' ([bool]$rawCancel -and (Stock $sku) -eq 10) "found=$([bool]$rawCancel) stock=$(Stock $sku)"
 Check '3b. still exactly one InventoryReleased in the order history' ((@(Triggers $token $a) | Where-Object { $_ -eq 'InventoryReleased' }).Count -eq 1) ((Triggers $token $a) -join ',')
 Show 'after redeliveries' $sku
 
-# --- story B: reserve, confirm (commit), cancel after commit is a no-op -----------
-Write-Host '==> B. reserve 4, confirm (commit), cancel after commit' -ForegroundColor Cyan
-$b = New-Order $token $sku 4
-Check '4. order B -> STOCK_RESERVED' (Wait-Until { (OrderStatus $token $b) -eq 'STOCK_RESERVED' }) "status=$(OrderStatus $token $b)"
-Show 'after reserve B' $sku
-& $Publish -Type OrderConfirmed -OrderId $b | Out-Null
-Check '4b. OrderConfirmed (validated, simulated payment) -> reservation COMMITTED' (Wait-Until { (Reservation $b) -eq 'COMMITTED' }) "reservation=$(Reservation $b)"
+# --- story B: reserve, payment CONFIRMED (commit), cancel after commit ---------------
+Write-Host '==> B. reserve 4, payment CONFIRMED (total 4 x 1000 = 4000), commit, cancel after commit' -ForegroundColor Cyan
+$b = New-Order $token $sku 4 1000
+Check '4. order B -> CONFIRMED (real payment, real OrderConfirmed)' (Wait-Until { (OrderStatus $token $b) -eq 'CONFIRMED' }) "status=$(OrderStatus $token $b)"
+Check '4b. Inventory committed: reservation COMMITTED, stock 6' (Wait-Until { (Reservation $b) -eq 'COMMITTED' -and (Stock $sku) -eq 6 }) "reservation=$(Reservation $b) stock=$(Stock $sku)"
 Show 'after confirm B' $sku
 $cb = Invoke-Api 'POST' "$GatewayUrl/orders/$b/cancel" $token @{} ''
+Start-Sleep -Seconds 2
+Check '5. cancel after CONFIRMED: 409, stock stays 6, reservation stays COMMITTED' ($cb.Status -eq 409 -and (Stock $sku) -eq 6 -and (Reservation $b) -eq 'COMMITTED') "cancel=$($cb.Status) stock=$(Stock $sku) reservation=$(Reservation $b)"
+$rawConfirm = Raw-Event $b 'OrderConfirmed'
+if ($rawConfirm) { Republish $b $rawConfirm }
 Start-Sleep -Seconds 4
-Check '5. cancel after commit: stock stays 6, reservation stays COMMITTED' ((Stock $sku) -eq 6 -and (Reservation $b) -eq 'COMMITTED') "cancel=$($cb.Status) stock=$(Stock $sku) reservation=$(Reservation $b)"
-Show 'after cancel B' $sku
-
-# --- story C: reserve, cancel (release), confirm after release is a no-op ----------
-Write-Host '==> C. reserve 2, cancel (release), confirm after release' -ForegroundColor Cyan
-$cOrder = New-Order $token $sku 2
-Check '6. order C -> STOCK_RESERVED' (Wait-Until { (OrderStatus $token $cOrder) -eq 'STOCK_RESERVED' }) "status=$(OrderStatus $token $cOrder)"
-Show 'after reserve C' $sku
-Invoke-Api 'POST' "$GatewayUrl/orders/$cOrder/cancel" $token @{} '' | Out-Null
-Check '6b. released' (Wait-Until { (Reservation $cOrder) -eq 'RELEASED' -and (Stock $sku) -eq 6 }) "reservation=$(Reservation $cOrder) stock=$(Stock $sku)"
-Show 'after cancel C' $sku
-& $Publish -Type OrderConfirmed -OrderId $cOrder | Out-Null
-Start-Sleep -Seconds 4
-Check '7. confirm after release: reservation stays RELEASED, stock stays 6' ((Reservation $cOrder) -eq 'RELEASED' -and (Stock $sku) -eq 6) "reservation=$(Reservation $cOrder) stock=$(Stock $sku)"
+Check '6. the real OrderConfirmed redelivered (same bytes): nothing changes' ([bool]$rawConfirm -and (Stock $sku) -eq 6 -and (Reservation $b) -eq 'COMMITTED') "found=$([bool]$rawConfirm) stock=$(Stock $sku) reservation=$(Reservation $b)"
 Show 'final' $sku
 
 Write-Host ''

@@ -10,7 +10,7 @@
   .\scripts\dev.ps1 reset           # stop, DELETE volumes (asks first; -Force skips), start again
   .\scripts\dev.ps1 contracts       # validate contracts/samples against contracts/schemas
   .\scripts\dev.ps1 test            # orchestrator: gofmt check, go vet, go test
-  .\scripts\dev.ps1 run-orchestrator  # run the orchestrator on 127.0.0.1:8080 (then: .\scripts\demo-orders.ps1)
+  .\scripts\dev.ps1 run-orchestrator  # run the orchestrator on 127.0.0.1:8080 (payments go to run-payment-adapter on 8083)
   .\scripts\dev.ps1 test-gateway    # api-identity: eslint, tsc strict, jest (against the dev Postgres)
   .\scripts\dev.ps1 test-gateway -Interop   # also prove the running orchestrator accepts gateway tokens
   .\scripts\dev.ps1 run-gateway     # build, migrate + seed, run the gateway on 127.0.0.1:3000 (then: .\scripts\demo-gateway.ps1)
@@ -22,6 +22,7 @@
   .\scripts\dev.ps1 test-payment-adapter   # payment-adapter: eslint, node --test (against the dev Postgres)
   .\scripts\dev.ps1 run-payment-adapter    # run the payment adapter on 127.0.0.1:8083 (test API off)
   .\scripts\dev.ps1 run-payment-adapter -TestApi   # same, with PUT /admin/scenarios/{orderId} (demos, e2e)
+  .\scripts\dev.ps1 demo-payment           # payment happy and fail paths through the gateway (all four services running)
 
   If script execution is blocked:
   powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 up
@@ -29,7 +30,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory', 'demo-saga', 'demo-confirm-release', 'test-payment-adapter', 'run-payment-adapter')]
+    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory', 'demo-saga', 'demo-confirm-release', 'test-payment-adapter', 'run-payment-adapter', 'demo-payment')]
     [string]$Command,
 
     [Parameter(Position = 1)]
@@ -119,11 +120,18 @@ function Invoke-Test {
     }
     $orchestrator = Join-Path $Root 'services\order-orchestrator'
     Ensure-ValidatorDeps
+    # The payment worker tests run the REAL payment adapter (node) as a child process.
+    Ensure-PaymentDeps
 
     # Integration tests connect to the dev Postgres as orders_svc and to Kafka
     # on 127.0.0.1:9092. A missing DB or broker fails the run instead of
-    # skipping the tests.
-    $saved = Set-OrchestratorEnv @{ 'ORDERFLOW_INTEGRATION' = 'require' }
+    # skipping the tests. PAYMENTS_DB_* are for the adapter child process.
+    $dev = Read-DevEnv
+    $saved = Set-OrchestratorEnv @{
+        'ORDERFLOW_INTEGRATION' = 'require'
+        'PAYMENTS_DB_PASSWORD'  = $dev['PAYMENTS_DB_PASSWORD']
+        'PAYMENTS_DB_PORT'      = $dev['POSTGRES_HOST_PORT']
+    }
 
     Push-Location $orchestrator
     try {
@@ -160,6 +168,9 @@ function Invoke-RunOrchestrator {
     $saved = Set-OrchestratorEnv @{
         'ORCHESTRATOR_HTTP_ADDR' = '127.0.0.1:8080'
         'JWT_PUBLIC_KEY_PATH'    = (Join-Path $Root 'keys\public.pem')
+        # the adapter started by run-payment-adapter, and the callback route on this instance
+        'PAYMENT_ADAPTER_URL'    = 'http://127.0.0.1:8083'
+        'PAYMENT_CALLBACK_URL'   = 'http://127.0.0.1:8080/internal/payment-callbacks'
     }
     Push-Location (Join-Path $Root 'services\order-orchestrator')
     try {
@@ -449,10 +460,13 @@ function Read-DevEnv {
 # not leave the password in the caller's session.
 function Set-OrchestratorEnv([hashtable]$extra) {
     Ensure-Env
-    $dotenv = Read-DotEnv (Join-Path $Root '.env')
+    # .env, with .env.example as the fallback for keys an older .env lacks
+    # (PAYMENT_SERVICE_TOKEN arrived in Task 19).
+    $dotenv = Read-DevEnv
     $values = @{
-        'ORDERS_DB_PASSWORD' = $dotenv['ORDERS_DB_PASSWORD']
-        'ORDERS_DB_PORT'     = $dotenv['POSTGRES_HOST_PORT']
+        'ORDERS_DB_PASSWORD'    = $dotenv['ORDERS_DB_PASSWORD']
+        'ORDERS_DB_PORT'        = $dotenv['POSTGRES_HOST_PORT']
+        'PAYMENT_SERVICE_TOKEN' = $dotenv['PAYMENT_SERVICE_TOKEN']
     }
     foreach ($k in $extra.Keys) { $values[$k] = $extra[$k] }
     $saved = @{}
@@ -515,6 +529,10 @@ try {
         'run-inventory' { Invoke-RunInventory }
         'demo-saga' {
             & (Join-Path $PSScriptRoot 'demo-saga-inventory.ps1')
+            exit $LASTEXITCODE
+        }
+        'demo-payment' {
+            & (Join-Path $PSScriptRoot 'demo-payment.ps1')
             exit $LASTEXITCODE
         }
         'test-payment-adapter' { Invoke-TestPaymentAdapter }

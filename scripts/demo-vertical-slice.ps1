@@ -181,6 +181,8 @@ try {
         'ORCHESTRATOR_HTTP_ADDR' = '127.0.0.1:8080'
         'JWT_PUBLIC_KEY_PATH'    = (Join-Path $Root 'keys\public.pem')
         'RELAY_ENABLED'          = 'true'
+        # The Week 2 slice ends at OrderCreated; payments (Task 20) are not part of it.
+        'PAYMENT_INITIATOR_ENABLED' = 'false'
     }
     $err = Wait-Http "$OrchUrl/readyz" $orch 60
     if ($err) { Show-LogTail 'orchestrator'; Fail-Now '2. orchestrator ready' $err }
