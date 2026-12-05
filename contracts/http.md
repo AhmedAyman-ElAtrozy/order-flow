@@ -358,3 +358,20 @@ Verification order on the Orchestrator (rule 12):
 | `400` | Malformed. Do not retry |
 | `401` | Bad signature or skew. Do not retry |
 | `5xx` / timeout | Retry later with backoff, using the same `providerEventId` |
+
+Response bodies (Task 21). `200`:
+
+```json
+{ "providerEventId": "a4c6e8f0-2b4d-4f6a-8c0e-1a3c5e7f9b21", "result": "APPLIED" }
+```
+
+`result`: `APPLIED` (the payment outcome was stored and the order moved), `DUPLICATE` (this `providerEventId` was already received: nothing done), `IGNORED` (recorded, but the attempt already had a final outcome: the same one, a stale callback, or the opposite one, a contradiction that is flagged for a human and never flips the order). Errors use the error format above: `400 VALIDATION_FAILED` (malformed JSON after a valid signature, a body over 64 KiB, an unknown `attemptId`, or an `orderId` that does not match the attempt), `401 UNAUTHENTICATED` (timestamp or signature), `503 UPSTREAM_UNAVAILABLE` (database unavailable: retry).
+
+The timestamp must be decimal seconds (`^[0-9]{1,12}$`); the 5-minute window applies in both directions (past and future).
+
+#### Adapter test API for callbacks (adapter, test only)
+
+Only with `PAYMENT_ENABLE_TEST_API=true`, service token required:
+
+- `GET /admin/callbacks?attemptId={attemptId}` → `200 { "items": [ { "providerEventId", "status": "PENDING" | "DELIVERED" | "DEAD", "tries", "lastStatus" } ] }`
+- `POST /admin/callbacks/{providerEventId}/send` with `{ "mode": "duplicate" | "forged" | "stale", "staleSeconds": 360 }` sends the stored callback once more, outside the dispatcher: `duplicate` correctly signed, `forged` signed with a wrong secret, `stale` correctly signed with a timestamp `staleSeconds` in the past. → `200 { "status": <the receiver's HTTP status, 0 if unreachable> }`
