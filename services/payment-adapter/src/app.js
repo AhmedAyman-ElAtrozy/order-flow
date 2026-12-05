@@ -29,7 +29,7 @@ function createApp({ config, service, logger }) {
     return next(err);
   });
   app.use(paymentsRouter(service));
-  if (config.enableTestApi) app.use(adminRouter(service));
+  if (config.enableTestApi) app.use(adminRouter(service, config));
   app.use((req, res) => sendError(res, req, 404, 'NOT_FOUND', 'no such route'));
   // anything unexpected: 500 with the generic message; details only in the log
   app.use((err, req, res, _next) => {
