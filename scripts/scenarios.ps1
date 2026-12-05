@@ -1,12 +1,18 @@
 <#
 .SYNOPSIS
-  Task 18 restart/replay scenarios S1-S7 with real processes, each run followed
+  Task 18 restart/replay scenarios S1-S8 (plus S3b) with real processes, each run followed
   by the invariants I1-I5 (scripts\lib\invariants.ps1).
 
 .DESCRIPTION
     .\scripts\kill-restart.ps1 build          # once (jar, testhooks exe, gateway dist)
     .\scripts\scenarios.ps1                   # all scenarios, 3 runs each
     .\scripts\scenarios.ps1 -Scenario S3 -Runs 1
+    .\scripts\scenarios.ps1 -Scenario S1,S2 -Out scenario-results-chunkA.md
+    .\scripts\scenarios.ps1 -Scenario S4 -Runs 1 -StartRun 2 -Out scenario-results-S4-r2.md
+
+  A hook that does not halt its service within the wait fails the run ("hook did not fire
+  within N s"); the service is killed by its PID file first. Every process's log of a run
+  is kept in .run\logs\<scenario>-run<N>\.
 
   Each run seeds 5 fresh SKUs (prefix SKU-S<n>R<run>-<rand>-; two of them scarce, so
   some orders are rejected), creates a burst of 50 orders through the gateway
@@ -17,22 +23,31 @@
     S1 kill Inventory (PID) in the middle of the burst, restart it
     S2 kill the Orchestrator while orders and inventory results are in flight
     S3 Inventory relay halts between send and mark (hook), restart: duplicates on the topic
+    S3b Orchestrator relay halts between send and mark (testhooks build), restart: OrderCreated twice
     S4 each consumer halts between DB commit and offset commit (hooks), restart
     S5 docker compose restart kafka mid-flow
     S6 replay: reset both consumer groups to earliest when idle; nothing may change
     S7 a poisoned record in the middle of the burst on each topic -> DLQ
+    S8 docker compose restart postgres mid-burst; services reconnect without a restart
 
-  Results: .run\scenario-results.md (table) and per-run lines on the console.
+  Results: .run\scenario-results.md (or -Out), rewritten after every run, and per-run
+  lines on the console.
   Run it from PowerShell, or from another shell with output redirected to a
   file: the services it starts inherit its stdout.
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'all')]
-    [string]$Scenario = 'all',
+    [ValidateSet('S1', 'S2', 'S3', 'S3b', 'S4', 'S5', 'S6', 'S7', 'S8', 'all')]
+    [string[]]$Scenario = @('all'),
     [int]$Runs = 3,
+    # first run number (to run one run per invocation: -Runs 1 -StartRun 2)
+    [int]$StartRun = 1,
     [int]$Orders = 50,
-    [int]$IdleTimeout = 300
+    [int]$IdleTimeout = 300,
+    # file name under .run\; rewritten after every run so a crash keeps finished rows
+    [string]$Out = 'scenario-results.md',
+    # this machine has 16 GB and often little free: never start a run below this floor
+    [int]$MinFreeMB = 2500
 )
 
 $ErrorActionPreference = 'Stop'
@@ -48,6 +63,11 @@ function Ensure-Up {
     foreach ($n in @('inventory', 'orchestrator', 'gateway')) {
         if (-not (Get-SvcProcess $n)) { Start-Svc $n | Out-Null }
     }
+    # Every scenario injects its fault at a fixed order number and assumes both consumers
+    # are reading by then. After a kill -9 (between scenarios) the group waits out the
+    # dead member's session first, so wait for live owners of all partitions.
+    $waited = Measure-Command { Wait-ConsumersAssigned @('inventory-orders', 'orchestrator-inventory') | Out-Null }
+    if ($waited.TotalSeconds -ge 3) { Write-Host ("    consumer groups assigned after {0:N0} s" -f $waited.TotalSeconds) }
 }
 
 function Login([string]$user) {
@@ -59,7 +79,7 @@ function Login([string]$user) {
 
 # New-RunData seeds 5 fresh SKUs: three with plenty, two scarce.
 function New-RunData([string]$s, [int]$run) {
-    $prefix = "SKU-$s" + "R$run-" + ([guid]::NewGuid().ToString('N').Substring(0, 4).ToUpper()) + '-'
+    $prefix = "SKU-$($s.ToUpper())" + "R$run-" + ([guid]::NewGuid().ToString('N').Substring(0, 4).ToUpper()) + '-'
     $initial = @{ ($prefix + 'A') = 60; ($prefix + 'B') = 60; ($prefix + 'C') = 60; ($prefix + 'D') = 8; ($prefix + 'E') = 3 }
     foreach ($k in $initial.Keys) {
         $r = Invoke-Http 'PUT' "$INV/test/stock/$k" '' @{} ('{"available":' + $initial[$k] + '}')
@@ -147,12 +167,24 @@ function Count-LogLines([string]$name, [string]$pattern) {
     return @(Select-String -Path $f -Pattern $pattern -SimpleMatch).Count
 }
 
+# Wait-HookExit: a test hook must halt the service by itself. If it does not within
+# $seconds, the service is killed by its PID file (so a second copy is never started next
+# to it) and the run is aborted as FAIL "hook did not fire within N s": without the halt
+# the run proves nothing, so it may never pass.
+function Wait-HookExit([string]$name, [int]$seconds) {
+    if (Wait-SvcExit $name $seconds) { return $true }
+    Write-Host "    hook of $name did not fire within $seconds s: killing it by its PID file" -ForegroundColor Yellow
+    Kill-Svc $name
+    throw "HOOKTIMEOUT: hook did not fire within $seconds s ($name)"
+}
+
 function Record($s, $run, $data, $killed, $evidence, $idle) {
     $r = Test-Invariants $data.prefix $data.initial
     $ok = @($r.Values | Where-Object { -not $_.ok }).Count -eq 0
     $inv = ($r.Keys | ForEach-Object { ($_ -split ' ')[0] + '=' + $(if ($r[$_].ok) { 'PASS' } else { 'FAIL' }) }) -join ' '
     [void]$script:Table.Add([pscustomobject]@{ Scenario = $s; Run = $run; Result = $(if ($ok) { 'PASS' } else { 'FAIL' }); Killed = $killed
-            Evidence = $evidence; IdleS = $idle; Invariants = $inv; I1 = $r['I1 stock conserved'].numbers; I4 = $r['I4 state = history = reservation'].numbers
+            Evidence = $evidence; IdleS = $idle; Invariants = $inv; I1 = $r['I1 stock conserved'].numbers
+            I2 = $r['I2 one reservation, one answer per order'].numbers; I3 = $r['I3 outboxes drained, topic = outbox, valid envelopes'].numbers; I4 = $r['I4 state = history = reservation'].numbers
             I5 = $r['I5 inbox = distinct events handled'].numbers; Prefix = $data.prefix })
     $color = if ($ok) { 'Green' } else { 'Red' }
     Write-Host ("==> {0} run {1}: {2} (idle after {3} s) {4}" -f $s, $run, $(if ($ok) { 'PASS' } else { 'FAIL' }), $idle, $evidence) -ForegroundColor $color
@@ -188,7 +220,7 @@ function S3($run) {
     $data = New-RunData 'S3' $run
     $t = @{ alice = (Login 'alice'); bob = (Login 'bob') }
     $script:halted = $false
-    $burst = New-Burst $data $t @{ 30 = { $script:halted = Wait-SvcExit 'inventory' 60; Start-Svc 'inventory' | Out-Null } }
+    $burst = New-Burst $data $t @{ 30 = { $script:halted = Wait-HookExit 'inventory' 60; Start-Svc 'inventory' | Out-Null } }
     $c = Invoke-Cancels $burst $t 8
     $idle = Wait-Idle $data.prefix
     # Duplicates on orderflow.inventory.v1 for this run's events (allowed; the Orchestrator dedupes).
@@ -197,6 +229,33 @@ function S3($run) {
     $dups = 0
     foreach ($id in $ids) { if (@($topic | Where-Object { $_ -like "*$id*" }).Count -gt 1) { $dups++ } }
     Record 'S3' $run $data 'inventory relay (hook: halt between send and mark)' "halted=$($script:halted) eventsSentTwice=$dups created=$($burst.made.Count) cancels=[$c]" $idle
+    if (-not $script:halted) { $script:Table[$script:Table.Count - 1].Result = 'FAIL' }
+}
+
+# S3b (Gate #2): the ORCHESTRATOR relay halts between the broker ack and published_at
+# (testhooks build + ORCHESTRATOR_TEST_HALT_BETWEEN_SEND_AND_MARK=1; only rows written
+# after its start). After the restart the same OrderCreated is sent again: it must be on
+# orderflow.orders.v1 twice and Inventory's inbox must absorb the second copy.
+function S3b($run) {
+    Ensure-Up
+    $data = New-RunData 'S3b' $run
+    $t = @{ alice = (Login 'alice'); bob = (Login 'bob') }
+    $invDup0 = Count-LogLines 'inventory' 'duplicate OrderCreated skipped'
+    $script:halted = $false
+    $burst = New-Burst $data $t @{
+        20 = { Kill-Svc 'orchestrator'; Start-Svc 'orchestrator' @{ 'ORCHESTRATOR_TEST_HALT_BETWEEN_SEND_AND_MARK' = '1' } -NoWait | Out-Null }
+        30 = { $script:halted = Wait-HookExit 'orchestrator' 90; Start-Svc 'orchestrator' | Out-Null }
+    }
+    $c = Invoke-Cancels $burst $t 8
+    $idle = Wait-Idle $data.prefix
+    $ids = Invoke-AdminSql "SELECT event_id::text FROM orders.outbox WHERE event_type = 'OrderCreated' AND msg_key IN (SELECT DISTINCT order_id::text FROM orders.order_items WHERE sku LIKE '$($data.prefix)%');"
+    $topic = Read-Topic 'orderflow.orders.v1'
+    $twice = 0
+    foreach ($id in $ids) { if (@($topic | Where-Object { $_ -like "*$id*" }).Count -gt 1) { $twice++ } }
+    $invDup = (Count-LogLines 'inventory' 'duplicate OrderCreated skipped') - $invDup0
+    Record 'S3b' $run $data 'orchestrator relay (hook: halt between broker ack and published_at)' "halted=$($script:halted) orderCreatedOnTopicTwice=$twice inventoryDuplicateSkipped=$invDup created=$($burst.made.Count) refusedWhileDown=$($burst.failed) cancels=[$c]" $idle
+    # The scenario only proves something if the window was really hit and absorbed.
+    if (-not $script:halted -or $twice -lt 1 -or $invDup -lt 1) { $script:Table[$script:Table.Count - 1].Result = 'FAIL' }
 }
 
 function S4($run) {
@@ -208,15 +267,16 @@ function S4($run) {
     Start-Svc 'inventory' @{} @('inventory.test.fail-after-commit=true', 'inventory.test.fail-after-commit-mode=halt') | Out-Null
     $script:h1 = $false; $script:h2 = $false
     $burst = New-Burst $data $t @{
-        10 = { $script:h1 = Wait-SvcExit 'inventory' 60; Start-Svc 'inventory' | Out-Null }
+        10 = { $script:h1 = Wait-HookExit 'inventory' 60; Start-Svc 'inventory' | Out-Null }
         20 = { Kill-Svc 'orchestrator'; Start-Svc 'orchestrator' @{ 'ORCHESTRATOR_TEST_HALT_AFTER_DB_COMMIT' = '1' } -NoWait | Out-Null }
-        30 = { $script:h2 = Wait-SvcExit 'orchestrator' 90; Start-Svc 'orchestrator' | Out-Null }
+        30 = { $script:h2 = Wait-HookExit 'orchestrator' 90; Start-Svc 'orchestrator' | Out-Null }
     }
     $c = Invoke-Cancels $burst $t 8
     $idle = Wait-Idle $data.prefix
     $invDup = (Count-LogLines 'inventory' 'duplicate OrderCreated skipped')
     $orchDup = (Count-LogLines 'orchestrator' 'duplicate event skipped (inbox)')
     Record 'S4' $run $data 'inventory consumer + orchestrator consumer (hooks: halt after DB commit, before offset commit)' "haltedInventory=$($script:h1) haltedOrchestrator=$($script:h2) redeliveredDuplicates: inventory=$invDup orchestrator=$orchDup created=$($burst.made.Count) cancels=[$c]" $idle
+    if (-not $script:h1 -or -not $script:h2) { $script:Table[$script:Table.Count - 1].Result = 'FAIL' }
 }
 
 function S5($run) {
@@ -231,6 +291,65 @@ function S5($run) {
     $c = Invoke-Cancels $burst $t 8
     $idle = Wait-Idle $data.prefix
     Record 'S5' $run $data 'kafka container (docker compose restart, at order 25)' "created=$($burst.made.Count) cancels=[$c]" $idle
+}
+
+# S8 (Gate #2): Postgres restart in the middle of the burst. Nothing is restarted by the
+# script: all three services must reconnect on their own (same PIDs), both relays must lose
+# and regain leadership (the advisory lock dies with its session), and both consumers must
+# retry without committing offsets, then continue.
+#
+# The restart is done as `docker compose stop postgres` ... `docker compose start postgres`
+# (what `restart` does) so the outage is long enough to prove the consumer path: while the
+# database is down the script re-sends one REAL event of this run per topic, byte for byte
+# from the outbox (a legal at-least-once duplicate, no ghost). Each consumer receives it with
+# no database, must retry without committing its offset, and after the restart must skip it
+# as a duplicate (inbox). The burst keeps going while the database is down (refused orders).
+function S8($run) {
+    Ensure-Up
+    $data = New-RunData 'S8' $run
+    $t = @{ alice = (Login 'alice'); bob = (Login 'bob') }
+    $pids0 = "$((Get-SvcProcess 'inventory').Id)/$((Get-SvcProcess 'orchestrator').Id)/$((Get-SvcProcess 'gateway').Id)"
+    $pat = [ordered]@{
+        invStepDown = @('inventory', 'stepped down'); invLeader = @('inventory', ' is leader lockKey=')
+        orchStepDown = @('orchestrator', 'relay stepped down'); orchLeader = @('orchestrator', 'relay is leader')
+        invRetry = @('inventory', 'transient failure, will retry (offset NOT committed)')
+        orchRetry = @('orchestrator', 'transient failure, will retry (offset NOT committed)')
+        invDupSkip = @('inventory', 'duplicate OrderCreated skipped')
+        orchDupSkip = @('orchestrator', 'duplicate event skipped (inbox)')
+    }
+    $before = @{}; foreach ($k in $pat.Keys) { $before[$k] = Count-LogLines $pat[$k][0] $pat[$k][1] }
+    $scopeSql = "msg_key IN (SELECT DISTINCT order_id::text FROM orders.order_items WHERE sku LIKE '$($data.prefix)%')"
+    $script:pgDownAt = $null; $script:pgUpAt = $null
+    $burst = New-Burst $data $t @{
+        25 = {
+            # Two real, already-published events of this run (read while the database is up).
+            $script:dupO = (Invoke-AdminSql "SELECT msg_key || '|' || payload::text FROM orders.outbox WHERE event_type = 'OrderCreated' AND published_at IS NOT NULL AND $scopeSql ORDER BY seq LIMIT 1;")[0]
+            $script:dupI = (Invoke-AdminSql "SELECT msg_key || '|' || payload::text FROM inventory.outbox WHERE published_at IS NOT NULL AND $scopeSql ORDER BY seq LIMIT 1;")[0]
+            Invoke-Compose @('stop', 'postgres')
+            $script:pgDownAt = Get-Date
+            $k, $v = $script:dupO -split '\|', 2; Send-Raw 'orderflow.orders.v1' $k $v
+            $k, $v = $script:dupI -split '\|', 2; Send-Raw 'orderflow.inventory.v1' $k $v
+            Start-Sleep -Seconds 3   # let both consumers hit the dead database and retry
+        }
+        30 = { Invoke-Compose @('start', 'postgres'); $script:pgUpAt = Get-Date }
+    }
+    $down = [math]::Round(($script:pgUpAt - $script:pgDownAt).TotalSeconds)
+    $c = Invoke-Cancels $burst $t 8
+    $idle = Wait-Idle $data.prefix
+    $d = @{}; foreach ($k in $pat.Keys) { $d[$k] = (Count-LogLines $pat[$k][0] $pat[$k][1]) - $before[$k] }
+    $pids1 = "$((Get-SvcProcess 'inventory').Id)/$((Get-SvcProcess 'orchestrator').Id)/$((Get-SvcProcess 'gateway').Id)"
+    $ev = (($pat.Keys | ForEach-Object { "$_=$($d[$_])" }) -join ' ')
+    Record 'S8' $run $data 'postgres container (stop at order 25, start at order 30; services NOT restarted)' "samePids=$($pids0 -eq $pids1) dbDownS=$down $ev created=$($burst.made.Count) refusedWhileDown=$($burst.failed) cancels=[$c]" $idle
+    $need = @('invStepDown', 'invLeader', 'orchStepDown', 'orchLeader', 'invRetry', 'orchRetry', 'invDupSkip', 'orchDupSkip')
+    if ($pids0 -ne $pids1 -or @($need | Where-Object { $d[$_] -lt 1 }).Count -gt 0) {
+        $script:Table[$script:Table.Count - 1].Result = 'FAIL'
+    }
+}
+
+function Invoke-Compose([string[]]$composeArgs) {
+    $ErrorActionPreference = 'Continue'   # docker prints progress on stderr
+    Push-Location $script:Root
+    try { & docker compose @script:ComposeFiles @composeArgs 2>$null | Out-Null } finally { Pop-Location }
 }
 
 function Get-Snapshot {
@@ -306,28 +425,47 @@ function S7($run) {
 }
 
 # ---- main ---------------------------------------------------------------------------
-$list = if ($Scenario -eq 'all') { @('S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7') } else { @($Scenario) }
-try {
-    foreach ($s in $list) {
-        for ($run = 1; $run -le $Runs; $run++) {
-            Write-Host "==> $s run $run" -ForegroundColor Cyan
-            try { & $s $run } catch {
-                Write-Host "    ERROR: $_" -ForegroundColor Red
-                [void]$script:Table.Add([pscustomobject]@{ Scenario = $s; Run = $run; Result = 'ERROR'; Killed = ''; Evidence = "$_"; IdleS = ''; Invariants = ''; I1 = ''; I4 = ''; I5 = ''; Prefix = '' })
-                Ensure-Up
-            }
-        }
-    }
-} finally {
+function Write-Results {
     $md = @('| Scenario | Run | Result | Killed | Evidence | Idle (s) | Invariants |', '|---|---|---|---|---|---|---|')
     foreach ($r in $script:Table) { $md += "| $($r.Scenario) | $($r.Run) | $($r.Result) | $($r.Killed) | $($r.Evidence) | $($r.IdleS) | $($r.Invariants) |" }
     $md += ''
-    $md += '| Scenario | Run | I1 numbers | I4 numbers | I5 numbers |'
-    $md += '|---|---|---|---|---|'
-    foreach ($r in $script:Table) { $md += "| $($r.Scenario) | $($r.Run) | $($r.I1) | $($r.I4) | $($r.I5) |" }
-    $out = Join-Path $script:RunDir 'scenario-results.md'
-    [System.IO.File]::WriteAllText($out, ($md -join "`r`n"))
-    Write-Host "Results: $out"
+    $md += '| Scenario | Run | I1 numbers | I2 numbers | I3 numbers | I4 numbers | I5 numbers |'
+    $md += '|---|---|---|---|---|---|---|'
+    foreach ($r in $script:Table) { $md += "| $($r.Scenario) | $($r.Run) | $($r.I1) | $($r.I2) | $($r.I3) | $($r.I4) | $($r.I5) |" }
+    $file = Join-Path $script:RunDir $Out
+    [System.IO.File]::WriteAllText($file, ($md -join "`r`n"))
+    return $file
+}
+
+$list = if ($Scenario -contains 'all') { @('S1', 'S2', 'S3', 'S3b', 'S4', 'S5', 'S6', 'S7', 'S8') } else { @($Scenario) }
+try {
+    foreach ($s in $list) {
+        for ($run = $StartRun; $run -lt $StartRun + $Runs; $run++) {
+            $freeMB = [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)
+            if ($freeMB -lt $MinFreeMB) {
+                Write-Host "STOP: free memory $freeMB MB is under the $MinFreeMB MB floor; next run would be $s run $run" -ForegroundColor Red
+                [void](Write-Results)
+                exit 3
+            }
+            Write-Host "==> $s run $run (free memory $freeMB MB)" -ForegroundColor Cyan
+            # every process of this run keeps its log here (Start-Svc copies the old log before a restart)
+            $script:LogArchiveDir = Join-Path $script:RunDir "logs\$s-run$run"
+            try { & $s $run } catch {
+                $msg = "$_"
+                $result = 'ERROR'
+                if ($msg -like 'HOOKTIMEOUT: *') { $result = 'FAIL'; $msg = $msg.Substring(13) }
+                Write-Host "    $result`: $msg" -ForegroundColor Red
+                [void]$script:Table.Add([pscustomobject]@{ Scenario = $s; Run = $run; Result = $result; Killed = ''; Evidence = $msg; IdleS = ''; Invariants = ''; I1 = ''; I2 = ''; I3 = ''; I4 = ''; I5 = ''; Prefix = '' })
+                # A failed run may leave a hooked service behind: restart all three clean.
+                foreach ($n in @('gateway', 'orchestrator', 'inventory')) { Save-SvcLogs $n; Kill-Svc $n }
+                Ensure-Up
+            }
+            foreach ($n in @('inventory', 'orchestrator', 'gateway')) { Save-SvcLogs $n }
+            [void](Write-Results)
+        }
+    }
+} finally {
+    Write-Host "Results: $(Write-Results)"
 }
 $bad = @($script:Table | Where-Object { $_.Result -ne 'PASS' }).Count
 if ($bad -eq 0) { Write-Host 'SCENARIOS: PASS' -ForegroundColor Green; exit 0 }

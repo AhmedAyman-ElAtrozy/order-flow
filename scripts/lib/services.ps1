@@ -81,7 +81,15 @@ function Build-Services {
 # Start-Svc starts one service with its env (+ $extraEnv, + Java -D $props)
 # and waits until it answers. Env vars are set for the child only.
 function Start-Svc([string]$name, [hashtable]$extraEnv = @{}, [string[]]$props = @(), [int]$readySeconds = 120, [switch]$NoWait) {
-    if (Get-SvcProcess $name) { throw "$name is already running (pid $((Get-SvcProcess $name).Id))" }
+    # Refuse only after checking the PID file against a live process with the right name,
+    # and say which PID it was. A stale PID file is removed, never acted on.
+    $pf = Pid-File $name
+    if (Test-Path $pf) {
+        $live = Get-SvcProcess $name
+        if ($live) { throw "$name is already running: $pf holds pid $($live.Id), a live $($live.ProcessName) process; refusing to start a second copy" }
+        Write-Host "    $name PID file held pid $((Get-Content $pf -TotalCount 1)), not a live $($script:Services[$name].Process) process: stale, removed"
+        Remove-Item $pf -ErrorAction SilentlyContinue
+    }
     $dev = Get-DevEnv
     $envVars = @{}
     switch ($name) {
@@ -134,6 +142,9 @@ function Start-Svc([string]$name, [hashtable]$extraEnv = @{}, [string[]]$props =
             $seed = Start-Process -FilePath 'node' -ArgumentList 'dist/users/seed.cli.js' -WorkingDirectory $dir -NoNewWindow -PassThru -Wait
         }
         $log = Join-Path $script:RunDir "$name.log"
+        # Keep the previous process's logs: when $script:LogArchiveDir is set (scenarios set
+        # it to .run\logs\<scenario>-run<N>), copy them there before the restart overwrites them.
+        if ($script:LogArchiveDir) { Save-SvcLogs $name }
         $params = @{ FilePath = $file; WorkingDirectory = $dir; NoNewWindow = $true; PassThru = $true
                      RedirectStandardOutput = $log; RedirectStandardError = (Join-Path $script:RunDir "$name.err.log") }
         if ($args2.Count -gt 0) { $params['ArgumentList'] = $args2 }
@@ -154,6 +165,20 @@ function Start-Svc([string]$name, [hashtable]$extraEnv = @{}, [string[]]$props =
         Start-Sleep -Milliseconds 500
     }
     throw "$name not ready within $readySeconds s"
+}
+
+# Save-SvcLogs copies .run\<name>.log and .err.log into $script:LogArchiveDir with a
+# timestamp, so every process of a scenario run keeps its own log.
+function Save-SvcLogs([string]$name) {
+    if (-not $script:LogArchiveDir) { return }
+    New-Item -ItemType Directory -Force -Path $script:LogArchiveDir | Out-Null
+    $stamp = (Get-Date).ToString('HHmmss-fff')
+    foreach ($suffix in @('log', 'err.log')) {
+        $src = Join-Path $script:RunDir "$name.$suffix"
+        if ((Test-Path $src) -and (Get-Item $src).Length -gt 0) {
+            Copy-Item $src (Join-Path $script:LogArchiveDir "$name-$stamp.$suffix") -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 # Kill-Svc: TerminateProcess on exactly the recorded PID (the Windows kill -9).
@@ -225,6 +250,37 @@ function Get-GroupLag([string]$group) {
     }
     if ($rows -eq 0) { return -1 }
     return $lag
+}
+
+# Count-AssignedPartitions parses `kafka-consumer-groups --describe` output (pure, so it
+# is unit-tested): rows of $group whose CONSUMER-ID column is a live member, not "-".
+# Columns: GROUP TOPIC PARTITION CURRENT-OFFSET LOG-END-OFFSET LAG CONSUMER-ID HOST CLIENT-ID
+function Count-AssignedPartitions([string[]]$lines, [string]$group) {
+    $n = 0
+    foreach ($l in $lines) {
+        $f = @(($l -split '\s+') | Where-Object { $_ -ne '' })
+        if ($f.Count -ge 7 -and $f[0] -eq $group -and $f[2] -match '^\d+$' -and $f[6] -ne '-') { $n++ }
+    }
+    return $n
+}
+
+# Wait-ConsumersAssigned: a consumer killed with kill -9 stays a group member until its
+# session times out (up to 45 s), and the group does not hand its partitions to the new
+# process before that. A fault injected in that window reaches no consumer (Gate #2,
+# S8 run 1 on 2026-12-05). Wait until every partition of each group has a live owner.
+function Wait-ConsumersAssigned([string[]]$groups, [int]$partitions = 3, [int]$seconds = 120) {
+    $deadline = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $deadline) {
+        $missing = @()
+        foreach ($g in $groups) {
+            $out = Invoke-Kafka @('/opt/kafka/bin/kafka-consumer-groups.sh', '--bootstrap-server', 'kafka:19092', '--describe', '--group', $g)
+            $n = Count-AssignedPartitions $out $g
+            if ($n -lt $partitions) { $missing += "$g=$n/$partitions" }
+        }
+        if ($missing.Count -eq 0) { return $true }
+        Start-Sleep -Seconds 2
+    }
+    throw "consumer groups not assigned within $seconds s: $($missing -join ', ')"
 }
 
 function Invoke-Http([string]$Method, [string]$Url, [string]$Token, [hashtable]$Headers, [string]$Body) {

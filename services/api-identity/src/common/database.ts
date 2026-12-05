@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 import type { DbConfig } from './config';
+import { logger } from './logger';
 
 export const DB_POOL = Symbol('DB_POOL');
 
@@ -7,7 +8,7 @@ export const DB_POOL = Symbol('DB_POOL');
 // has no USAGE on any other schema (ADR-004), so this service cannot read
 // another service's tables even by mistake.
 export function createPool(db: DbConfig): Pool {
-  return new Pool({
+  const pool = new Pool({
     host: db.host,
     port: db.port,
     database: db.database,
@@ -20,6 +21,16 @@ export function createPool(db: DbConfig): Pool {
     idleTimeoutMillis: 30000,
     application_name: 'api-identity',
   });
+  // An IDLE pooled connection that the server closes (Postgres restart, admin
+  // termination, network drop) is reported as an 'error' event on the pool.
+  // Without a listener Node treats it as an unhandled 'error' and kills the
+  // whole gateway (Task 18 Gate #2, scenario S8). The pool has already
+  // discarded that client; the next query opens a fresh connection, and a
+  // query that fails meanwhile is mapped to 503 by isDbUnavailable.
+  pool.on('error', (err: Error) => {
+    logger.warn({ event: 'db_idle_client_error', err: err.message }, 'idle database connection lost; it will be replaced');
+  });
+  return pool;
 }
 
 // isDbUnavailable: connection-level failures (refused, reset, timeout, server
