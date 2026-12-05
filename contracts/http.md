@@ -205,7 +205,17 @@ Orders that need a human: status `PAYMENT_UNKNOWN`, or `cancelRequested = true`,
 }
 ```
 
-`kind`: `PAYMENT_UNKNOWN` | `CANCEL_DEFERRED` | `CANCEL_AFTER_CHARGE`. Errors: `400`, `401`, `403`, `429`, `500`, `503`.
+`kind`: `PAYMENT_UNKNOWN` | `CANCEL_DEFERRED` | `CANCEL_AFTER_CHARGE` | `ADAPTER_REJECTED` | `CALLBACK_CONTRADICTION`. Errors: `400`, `401`, `403`, `429`, `500`, `503`.
+
+| `kind` | Listed while | `since` |
+|---|---|---|
+| `PAYMENT_UNKNOWN` | status is `PAYMENT_UNKNOWN` | the last `PaymentTimedOut` history entry |
+| `CANCEL_DEFERRED` | `cancelRequested` and status `PAYMENT_PENDING` / `PAYMENT_UNKNOWN` | the first `CancelRequested` history entry |
+| `CANCEL_AFTER_CHARGE` | a deferred cancel ended `CONFIRMED` (refunds are out of scope) | the `PaymentConfirmed` history entry |
+| `ADAPTER_REJECTED` | the payment adapter answered `4xx` to the Orchestrator (a bug or a misconfiguration, never a decline) and the order still waits on the payment | when it was recorded |
+| `CALLBACK_CONTRADICTION` | a signed callback reported the opposite of a final payment outcome; nothing was changed | when it was recorded |
+
+An order with several reasons appears once per `kind`. Items are newest first (by `since`). `attemptId` is `null` when the order has no payment attempt.
 
 ### `POST /admin/orders/{id}/reconcile`
 
@@ -277,6 +287,8 @@ The adapter is a simulation. Each **new** `attemptId` runs exactly one scenario,
    | 95 | `ERROR_THEN_SUCCESS` |
    | 96 to 99 | the default below |
 
+   `TIMEOUT_FAILED` has no amount rule; it is reachable only through an override (Task 23).
+
 3. env `PAYMENT_DEFAULT_SCENARIO` (default `SUCCESS`).
 
 A repeated `POST` for an existing `attemptId` never runs a scenario again: it returns the stored state.
@@ -290,6 +302,7 @@ A repeated `POST` for an existing `attemptId` never runs a scenario again: it re
 | `TIMEOUT_CHARGED` | `200 { status: "CONFIRMED" }`, but only after `PAYMENT_TIMEOUT_DELAY_MS` (default 5 s, longer than the 3 s client timeout) | charged once **before** the slow answer: "money moved, response lost" |
 | `TIMEOUT_NOT_CHARGED` | first `POST` for the `attemptId`: no answer for `PAYMENT_TIMEOUT_DELAY_MS`, then `503`; **nothing is created** (`GET` → `404`). Later `POST`s with the same `attemptId` behave as `SUCCESS` | not charged on the first try |
 | `ERROR_THEN_SUCCESS` | first `POST` for the `attemptId`: `500`, **nothing is created** (`GET` → `404`). Later `POST`s behave as `SUCCESS` | not charged on the first try |
+| `TIMEOUT_FAILED` | the payment is created `FAILED`, but the answer (`200 { status: "FAILED" }`) is held for `PAYMENT_TIMEOUT_DELAY_MS`: the Orchestrator sees UNKNOWN and only `GET` reveals the decline | not charged |
 
 `DELAYED_*` outcomes are applied after `PAYMENT_DELAYED_OUTCOME_MS` (default 3 s) by a durable worker: the due time is stored on the payment row, so an adapter restart does not lose it.
 
@@ -299,7 +312,7 @@ Adapter error bodies have the same shape as the public ones: `{ "error", "messag
 
 Exists only when the adapter runs with `PAYMENT_ENABLE_TEST_API=true` (default `false`); otherwise it is `404` like any unknown path. `X-Service-Token` is required as on every adapter route.
 
-Request: `{ "scenario": "DELAYED_SUCCESS", "delayMs": 3000 }`. `scenario` is one of the seven names above; `delayMs` (optional, 0 to 600000) replaces `PAYMENT_DELAYED_OUTCOME_MS` or `PAYMENT_TIMEOUT_DELAY_MS` for this order. `200`: `{ "orderId": "...", "scenario": "DELAYED_SUCCESS", "delayMs": 3000 }` (`delayMs` is `null` when not given). `DELETE /admin/scenarios/{orderId}` removes it: `204`, or `404` if there is none. An override only affects payments created after it is set.
+Request: `{ "scenario": "DELAYED_SUCCESS", "delayMs": 3000 }`. `scenario` is one of the eight names above; `delayMs` (optional, 0 to 600000) replaces `PAYMENT_DELAYED_OUTCOME_MS` or `PAYMENT_TIMEOUT_DELAY_MS` for this order. `200`: `{ "orderId": "...", "scenario": "DELAYED_SUCCESS", "delayMs": 3000 }` (`delayMs` is `null` when not given). `DELETE /admin/scenarios/{orderId}` removes it: `204`, or `404` if there is none. An override only affects payments created after it is set.
 
 ### `GET /payments/{attemptId}`
 
