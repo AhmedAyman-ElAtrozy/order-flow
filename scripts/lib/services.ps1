@@ -44,6 +44,8 @@ $script:Services = @{
     'inventory'    = @{ Process = 'java'; Ready = 'http://127.0.0.1:8081/actuator/health' }
     'orchestrator' = @{ Process = 'orchestrator'; Ready = 'http://127.0.0.1:8080/readyz' }
     'gateway'      = @{ Process = 'node'; Ready = 'http://127.0.0.1:3000/orders/00000000-0000-4000-8000-000000000000' }
+    # Task 20: the payment adapter. Any HTTP answer (401 without a token) means it is up.
+    'payment'      = @{ Process = 'node'; Ready = 'http://127.0.0.1:8083/payments/00000000-0000-4000-8000-000000000000' }
 }
 
 function Pid-File([string]$name) { Join-Path $script:RunDir "$name.pid" }
@@ -72,6 +74,12 @@ function Build-Services {
     Push-Location (Join-Path $script:Root 'services\order-orchestrator')
     try { & go build -tags testhooks -o (Join-Path $script:RunDir 'orchestrator.exe') ./cmd/orchestrator } finally { Pop-Location }
     if ($LASTEXITCODE -ne 0) { throw 'orchestrator build failed' }
+    Write-Host '==> payment adapter dependencies (npm ci; plain JavaScript, no build step)' -ForegroundColor Cyan
+    Push-Location (Join-Path $script:Root 'services\payment-adapter')
+    try {
+        if (-not (Test-Path 'node_modules\.package-lock.json')) { & npm ci --no-audit --no-fund --loglevel=error }
+    } finally { Pop-Location }
+    if ($LASTEXITCODE -ne 0) { throw 'payment adapter npm ci failed' }
     Write-Host '==> build gateway' -ForegroundColor Cyan
     Push-Location (Join-Path $script:Root 'services\api-identity')
     try { & npm run --silent build } finally { Pop-Location }
@@ -111,6 +119,15 @@ function Start-Svc([string]$name, [hashtable]$extraEnv = @{}, [string[]]$props =
             $envVars = @{
                 'ORDERS_DB_PASSWORD' = $dev['ORDERS_DB_PASSWORD']; 'ORDERS_DB_PORT' = $dev['POSTGRES_HOST_PORT']
                 'ORCHESTRATOR_HTTP_ADDR' = '127.0.0.1:8080'; 'JWT_PUBLIC_KEY_PATH' = (Join-Path $script:Root 'keys\public.pem')
+                # The Week 3 restart/replay scenarios (S1-S8) run without the payment adapter and
+                # their invariants expect STOCK_RESERVED orders to stay put. Payments join the
+                # process harness in Task 24 (scripts/e2e.ps1).
+                # A caller that runs the adapter too (scripts/demo-*.ps1, Task 24) passes
+                # PAYMENT_INITIATOR_ENABLED=true; the adapter is then 'payment' below.
+                'PAYMENT_INITIATOR_ENABLED' = 'false'
+                'PAYMENT_SERVICE_TOKEN' = $dev['PAYMENT_SERVICE_TOKEN']
+                'PAYMENT_ADAPTER_URL' = 'http://127.0.0.1:8083'
+                'PAYMENT_CALLBACK_URL' = 'http://127.0.0.1:8080/internal/payment-callbacks'
             }
         }
         'gateway' {
@@ -126,6 +143,16 @@ function Start-Svc([string]$name, [hashtable]$extraEnv = @{}, [string[]]$props =
                 'RATE_LIMIT_LOGIN_CAPACITY' = '100000'; 'RATE_LIMIT_LOGIN_REFILL_PER_SEC' = '100000'
             }
             foreach ($n in @('ALICE', 'BOB', 'SAM', 'OLGA')) { $envVars["IDENTITY_SEED_PASSWORD_$n"] = $dev["IDENTITY_SEED_PASSWORD_$n"] }
+        }
+        'payment' {
+            $file = 'node'
+            $args2 = @('src/main.js')
+            $dir = Join-Path $script:Root 'services\payment-adapter'
+            $envVars = @{
+                'PAYMENTS_DB_PASSWORD' = $dev['PAYMENTS_DB_PASSWORD']; 'PAYMENTS_DB_PORT' = $dev['POSTGRES_HOST_PORT']
+                'PAYMENT_SERVICE_TOKEN' = $dev['PAYMENT_SERVICE_TOKEN']
+                'PAYMENT_HTTP_HOST' = '127.0.0.1'; 'PAYMENT_HTTP_PORT' = '8083'
+            }
         }
         default { throw "unknown service $name" }
     }
@@ -160,7 +187,7 @@ function Start-Svc([string]$name, [hashtable]$extraEnv = @{}, [string[]]$props =
     while ((Get-Date) -lt $deadline) {
         if ($p.HasExited) { throw "$name exited during startup (code $($p.ExitCode)); see .run\$name.log" }
         try { Invoke-WebRequest -Uri $script:Services[$name].Ready -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop | Out-Null; return $p }
-        catch [System.Net.WebException] { if ($_.Exception.Response -and $name -eq 'gateway') { return $p } }
+        catch [System.Net.WebException] { if ($_.Exception.Response -and ($name -eq 'gateway' -or $name -eq 'payment')) { return $p } }
         catch { }
         Start-Sleep -Milliseconds 500
     }
