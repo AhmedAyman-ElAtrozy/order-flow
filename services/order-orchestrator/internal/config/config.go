@@ -131,6 +131,10 @@ type Expiry struct {
 //	PAYMENT_PENDING_CHECK_AFTER    default 2m (a PENDING attempt is reconciled after this: callbacks can be lost)
 //	PAYMENT_UNKNOWN_CHECK_AFTER    default 5s (first reconciliation of an UNKNOWN attempt)
 //	PAYMENT_CALLBACK_SECRET        required, >= 32 chars (HMAC key of POST /internal/payment-callbacks)
+//	PAYMENT_RECONCILER_ENABLED     default true
+//	PAYMENT_RECONCILER_INTERVAL    default 1s (idle wait when nothing is due)
+//	PAYMENT_RECONCILE_MAX_BACKOFF  default 5m (per-attempt back-off cap)
+//	PAYMENT_RECONCILE_MAX_PER_HOUR default 30 (checks per attempt per hour; never given up)
 type Payment struct {
 	InitiatorEnabled  bool
 	AdapterURL        string
@@ -144,6 +148,10 @@ type Payment struct {
 	PendingCheckAfter time.Duration
 	UnknownCheckAfter time.Duration
 	CallbackSecret    string
+	ReconcilerEnabled bool
+	ReconcileInterval time.Duration
+	ReconcileBackoff  time.Duration
+	ReconcilePerHour  int
 }
 
 // Config is the whole Orchestrator configuration.
@@ -220,6 +228,10 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 			ResumeMaxTries:    r.integer("PAYMENT_RESUME_MAX_TRIES", 5, 1, 100),
 			PendingCheckAfter: r.duration("PAYMENT_PENDING_CHECK_AFTER", 2*time.Minute),
 			UnknownCheckAfter: r.duration("PAYMENT_UNKNOWN_CHECK_AFTER", 5*time.Second),
+			ReconcilerEnabled: r.boolean("PAYMENT_RECONCILER_ENABLED", true),
+			ReconcileInterval: r.duration("PAYMENT_RECONCILER_INTERVAL", time.Second),
+			ReconcileBackoff:  r.duration("PAYMENT_RECONCILE_MAX_BACKOFF", 5*time.Minute),
+			ReconcilePerHour:  r.integer("PAYMENT_RECONCILE_MAX_PER_HOUR", 30, 1, 3600),
 		},
 	}
 	cfg.Payment.ServiceToken = r.str("PAYMENT_SERVICE_TOKEN", "")

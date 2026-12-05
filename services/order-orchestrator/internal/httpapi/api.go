@@ -15,7 +15,13 @@ import (
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/intake"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/order"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store"
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/reconciler"
 )
+
+// Reconciler runs payment reconciliation for one order (POST /admin/orders/{id}/reconcile).
+type Reconciler interface {
+	ReconcileOrder(ctx context.Context, orderID string) (reconciler.Result, error)
+}
 
 // OrderCreator is the intake use case.
 type OrderCreator interface {
@@ -43,6 +49,8 @@ type Deps struct {
 	// adapter's HMAC-signed callback. It is not behind the JWT check: the HMAC is
 	// its authentication (rule 12). nil leaves the route unregistered (404).
 	Callbacks http.Handler
+	// Reconciler serves POST /admin/orders/{id}/reconcile (Task 22). nil: 404.
+	Reconciler Reconciler
 	// Ready reports whether dependencies (the database) are reachable.
 	Ready func(ctx context.Context) error
 	Log   *slog.Logger
@@ -66,6 +74,9 @@ func New(d Deps) http.Handler {
 	mux.Handle("GET /orders/{id}", a.authed(a.getOrder))
 	mux.Handle("GET /orders/{id}/history", a.authed(a.getHistory))
 	mux.Handle("POST /orders/{id}/cancel", a.authed(a.cancelOrder))
+	if d.Reconciler != nil {
+		mux.Handle("POST /admin/orders/{id}/reconcile", a.authed(a.reconcileOrder))
+	}
 	if d.Callbacks != nil {
 		mux.Handle("POST /internal/payment-callbacks", d.Callbacks)
 	}

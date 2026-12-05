@@ -94,6 +94,7 @@ func TestPaymentDefaults(t *testing.T) {
 		CallbackURL: "http://order-orchestrator:8080/internal/payment-callbacks", Timeout: 3 * time.Second,
 		Interval: 500 * time.Millisecond, Concurrency: 4, ResumeAfter: 20 * time.Second, ResumeMaxTries: 5,
 		PendingCheckAfter: 2 * time.Minute, UnknownCheckAfter: 5 * time.Second, CallbackSecret: testSecret,
+		ReconcilerEnabled: true, ReconcileInterval: time.Second, ReconcileBackoff: 5 * time.Minute, ReconcilePerHour: 30,
 	}
 	if cfg.Payment != want {
 		t.Errorf("payment defaults\n got %+v\nwant %+v", cfg.Payment, want)
