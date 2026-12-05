@@ -11,8 +11,12 @@ import (
 	"errors"
 	"log/slog"
 	"math/rand/v2"
+	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -39,6 +43,11 @@ type env struct {
 	recRecon  *adaptertest.Recorder
 	initiator *payment.Worker
 	recon     *reconciler.Reconciler
+	// gateOpen controls the callback route. Closed: every delivery gets 503, so a
+	// callback stays "lost" whichever adapter process sends it. (Every test adapter
+	// shares the payments schema, and `go test ./...` runs packages in parallel, so
+	// another package's adapter may dispatch this test's callbacks.)
+	gateOpen *atomic.Bool
 }
 
 var quiet = slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil))
@@ -51,8 +60,20 @@ func setup(t *testing.T, adapterEnv ...string) *env {
 	a := adaptertest.Start(t, adapterEnv...)
 	recInit := adaptertest.Record(t, a.URL)
 	recRecon := adaptertest.Record(t, a.URL)
-	cbSrv := httptest.NewServer(httpapi.New(httpapi.Deps{
+	api := httptest.NewServer(httpapi.New(httpapi.Deps{
 		Callbacks: callback.New(adaptertest.CallbackSecret, st, quiet, httpapi.CorrelationID, store.IsUnavailable), Log: quiet,
+	}))
+	t.Cleanup(api.Close)
+	target, _ := url.Parse(api.URL)
+	proxy := httputil.NewSingleHostReverseProxy(target)
+	gateOpen := &atomic.Bool{}
+	gateOpen.Store(true)
+	cbSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !gateOpen.Load() {
+			http.Error(w, "closed by the test", http.StatusServiceUnavailable)
+			return
+		}
+		proxy.ServeHTTP(w, r)
 	}))
 	t.Cleanup(cbSrv.Close)
 	timing := store.PaymentTiming{ResumeAfter: 200 * time.Millisecond, PendingCheckAfter: 500 * time.Millisecond, UnknownCheckAfter: 100 * time.Millisecond}
@@ -62,7 +83,7 @@ func setup(t *testing.T, adapterEnv ...string) *env {
 	recon := reconciler.New(st,
 		paymentclient.New(paymentclient.Config{BaseURL: recRecon.URL, ServiceToken: adaptertest.Token, Timeout: 3 * time.Second}),
 		reconciler.Config{FirstCheck: 100 * time.Millisecond, MaxBackoff: time.Second, MaxPerHour: 1000, Scope: customer}, quiet)
-	return &env{pool: p, st: st, customer: customer, adapter: a, recInit: recInit, recRecon: recRecon, initiator: initiator, recon: recon}
+	return &env{pool: p, st: st, customer: customer, adapter: a, recInit: recInit, recRecon: recRecon, initiator: initiator, recon: recon, gateOpen: gateOpen}
 }
 
 func (e *env) reservedOrder(t *testing.T, amount int64) string {
@@ -205,6 +226,7 @@ func TestTimeoutNotChargedIsPostedAgainWithTheSameAttempt(t *testing.T) {
 // PAYMENT_PENDING_CHECK_AFTER the reconciler finds CONFIRMED.
 func TestLostCallbackIsFoundByTheReconciler(t *testing.T) {
 	e := setup(t, "PAYMENT_CALLBACK_DISPATCH_ENABLED=false", "PAYMENT_DELAYED_OUTCOME_MS=300")
+	e.gateOpen.Store(false) // the callback is lost: no delivery is ever accepted
 	id := e.reservedOrder(t, 125091)
 	step(t, e.initiator)
 	if s := e.state(t, id); s.Order != "PAYMENT_PENDING" || s.Attempt2 != "PENDING" {
@@ -218,8 +240,13 @@ func TestLostCallbackIsFoundByTheReconciler(t *testing.T) {
 	if s.Confirmed != 1 || s.PaymentRows != 1 {
 		t.Fatalf("state %+v", s)
 	}
-	if cbs := e.adapter.Callbacks(t, s.Attempt); len(cbs) != 1 || cbs[0].Status != "PENDING" || cbs[0].Tries != 0 {
+	if cbs := e.adapter.Callbacks(t, s.Attempt); len(cbs) != 1 || cbs[0].Status != "PENDING" {
 		t.Fatalf("the callback should still be undelivered (lost): %+v", cbs)
+	}
+	var inbox int
+	_ = e.pool.QueryRow(context.Background(), `SELECT count(*) FROM callback_inbox WHERE attempt_id = $1`, s.Attempt).Scan(&inbox)
+	if inbox != 0 {
+		t.Fatalf("a callback was received (%d inbox rows): it was supposed to be lost", inbox)
 	}
 	onlyGets(t, e.recRecon)
 }
@@ -228,6 +255,7 @@ func TestLostCallbackIsFoundByTheReconciler(t *testing.T) {
 // racing, 50 times: exactly one transition and one event each time.
 func TestCallbackAndReconcilerRacing50Times(t *testing.T) {
 	e := setup(t, "PAYMENT_CALLBACK_DISPATCH_ENABLED=false", "PAYMENT_DELAYED_OUTCOME_MS=50")
+	e.gateOpen.Store(false) // nothing may settle the payments before the races
 	const n = 50
 	ids := make([]string, n)
 	for i := range ids {
@@ -251,6 +279,9 @@ func TestCallbackAndReconcilerRacing50Times(t *testing.T) {
 		items[i] = item{a: a, ev: cbs[0].ProviderEventID}
 	}
 	wins := map[string]int{}
+	// From here a dispatcher of ANY test adapter may also deliver the callback: that
+	// is just one more racer; the property (one transition, one event) must still hold.
+	e.gateOpen.Store(true)
 	for i, it := range items {
 		var wg sync.WaitGroup
 		var status int
