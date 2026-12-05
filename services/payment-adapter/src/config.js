@@ -1,0 +1,82 @@
+'use strict';
+
+// Configuration from environment variables only. Every variable has a documented
+// default except secrets. Nothing here connects to anything.
+//
+//   PAYMENT_HTTP_HOST            default 0.0.0.0 (compose network; dev.ps1 run-payment-adapter uses 127.0.0.1)
+//   PAYMENT_HTTP_PORT            default 8080 (contracts/http.md base URL; dev.ps1 uses 8083 on the host)
+//   PAYMENTS_DB_HOST             default 127.0.0.1 (in compose: postgres)
+//   PAYMENTS_DB_PORT             default 5433      (dev host port; in compose: 5432)
+//   PAYMENTS_DB_NAME             default orderflow
+//   PAYMENTS_DB_USER             default payments_svc
+//   PAYMENTS_DB_PASSWORD         required, no default (from .env, never in git)
+//   PAYMENTS_DB_MAX_CONNS        default 10
+//   PAYMENT_SERVICE_TOKEN        required, at least 16 characters (shared with the Orchestrator)
+//   PAYMENT_ENABLE_TEST_API      default false; true mounts PUT/DELETE /admin/scenarios/{orderId}
+//   PAYMENT_DEFAULT_SCENARIO     default SUCCESS (used when no override and no amount rule applies)
+//   PAYMENT_DELAYED_OUTCOME_MS   default 3000 (DELAYED_SUCCESS / DELAYED_FAIL: PENDING for this long)
+//   PAYMENT_TIMEOUT_DELAY_MS     default 5000 (TIMEOUT_*: how long the response is held, > the 3 s client timeout)
+//   PAYMENT_WORKER_INTERVAL_MS   default 500  (delayed-outcome worker poll interval)
+//   PAYMENT_WORKER_MAX_BACKOFF_MS default 30000 (worker back-off cap after database errors)
+//   LOG_LEVEL                    default info
+
+const { SCENARIOS } = require('./scenarios/scenarioEngine');
+
+function str(env, name, def) {
+  const v = env[name];
+  return v === undefined || v === '' ? def : v;
+}
+
+function int(env, name, def, min, max) {
+  const raw = str(env, name, undefined);
+  if (raw === undefined) return def;
+  if (!/^\d+$/.test(raw)) throw new Error(`${name} must be a whole number, got "${raw}"`);
+  const n = Number(raw);
+  if (n < min || n > max) throw new Error(`${name} must be between ${min} and ${max}`);
+  return n;
+}
+
+function bool(env, name, def) {
+  const raw = str(env, name, undefined);
+  if (raw === undefined) return def;
+  if (raw === 'true') return true;
+  if (raw === 'false') return false;
+  throw new Error(`${name} must be true or false`);
+}
+
+function loadConfig(env = process.env) {
+  const password = str(env, 'PAYMENTS_DB_PASSWORD', '');
+  if (!password) throw new Error('PAYMENTS_DB_PASSWORD is required (from .env)');
+  const token = str(env, 'PAYMENT_SERVICE_TOKEN', '');
+  if (token.length < 16) throw new Error('PAYMENT_SERVICE_TOKEN is required and must have at least 16 characters');
+  const defaultScenario = str(env, 'PAYMENT_DEFAULT_SCENARIO', 'SUCCESS');
+  if (!SCENARIOS.includes(defaultScenario)) {
+    throw new Error(`PAYMENT_DEFAULT_SCENARIO must be one of ${SCENARIOS.join(', ')}`);
+  }
+  return {
+    http: {
+      host: str(env, 'PAYMENT_HTTP_HOST', '0.0.0.0'),
+      port: int(env, 'PAYMENT_HTTP_PORT', 8080, 0, 65535),
+    },
+    db: {
+      host: str(env, 'PAYMENTS_DB_HOST', '127.0.0.1'),
+      port: int(env, 'PAYMENTS_DB_PORT', 5433, 1, 65535),
+      database: str(env, 'PAYMENTS_DB_NAME', 'orderflow'),
+      user: str(env, 'PAYMENTS_DB_USER', 'payments_svc'),
+      password,
+      maxConns: int(env, 'PAYMENTS_DB_MAX_CONNS', 10, 1, 100),
+      applicationName: str(env, 'PAYMENTS_DB_APPLICATION_NAME', 'payment-adapter'),
+    },
+    serviceToken: token,
+    enableTestApi: bool(env, 'PAYMENT_ENABLE_TEST_API', false),
+    defaultScenario,
+    delayedOutcomeMs: int(env, 'PAYMENT_DELAYED_OUTCOME_MS', 3000, 0, 3600000),
+    timeoutDelayMs: int(env, 'PAYMENT_TIMEOUT_DELAY_MS', 5000, 0, 600000),
+    worker: {
+      intervalMs: int(env, 'PAYMENT_WORKER_INTERVAL_MS', 500, 10, 60000),
+      maxBackoffMs: int(env, 'PAYMENT_WORKER_MAX_BACKOFF_MS', 30000, 100, 600000),
+    },
+  };
+}
+
+module.exports = { loadConfig };

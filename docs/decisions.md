@@ -606,3 +606,43 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - It replaces the old "duplicate `event_id` in an outbox" counter, which could never fail because `outbox.event_id` is UNIQUE.
 - **Constraint-guaranteed counters are labelled "sanity", not evidence:** I2 `multiReservation` (`reservations.order_id` UNIQUE) and I5 duplicate inbox ids (`processed_events.event_id` PRIMARY KEY). Every other check can actually fail.
 - **The self-test** (`check-invariants.ps1 -SelfTest`) now also renames one published outbox `event_id` and requires I3 to FAIL, then restores it.
+
+## ADR-036: Payment Adapter: plain JavaScript on Express, deterministic scenarios, charges ledger
+
+- **Date:** 2026-12-05 (Task 19)
+- **Stack:** plain JavaScript (CommonJS, `'use strict'`), not TypeScript. CLAUDE.md's layout names `src/paymentService.js`, and the adapter is a small simulator, so a build step adds nothing. The dependencies are the ones the gateway already pins and vetted in ADR-021 (released before the 2026-11-17 cutoff): `express` **5.2.1**, `pg` **8.23.1**, `pino` **10.4.0**; dev: `eslint` **10.15.0**, `@eslint/js` **10.0.1**. Tests use Node's built-in `node:test` and `fetch`, so there is no test framework dependency. The lockfile is committed, and `dev.ps1` runs `npm ci` when the lockfile is newer than `node_modules`.
+- **Express, not Fastify:** the gateway already runs Express 5.2.1, so it is the one HTTP stack the repository knows, and no new dependency is pinned. The adapter needs nothing Fastify adds; its validation is a dozen explicit checks.
+- **Layout:** `src/routes` (payments, admin), `src/middleware` (correlation, serviceAuth, errors), `src/paymentService.js`, `src/scenarios` (`scenarioEngine.js`, `delayedOutcomeWorker.js`). `src/webhooks` comes in Task 21.
+- **Port:** `PAYMENT_HTTP_PORT` defaults to **8080**, the contract's proposed base URL `http://payment-adapter:8080` on the compose network. On the host the Orchestrator already holds 8080, so `dev.ps1 run-payment-adapter` binds **127.0.0.1:8083**.
+- **Migrations:** the gateway's approach (ADR-023). An in-code list is applied at startup as `payments_svc` under a session advisory lock (`7351662140041`), one transaction per migration together with its `payments.schema_migrations` row.
+- **Schema:** `payments.payments` as specified, plus:
+  - CHECKs that mirror the contract (currency, positive amount up to 2^53-1, the seven scenario names);
+  - two constraints for the durable timer: `due_at` and `due_status` are both set or both null, and only while `PENDING`.
+
+  `payments.charges(attempt_id PK REFERENCES payments)` is the money ledger:
+  - at most one row per attempt **by construction**;
+  - inserted only in the transaction that sets the payment CONFIRMED (POST for SUCCESS and TIMEOUT_CHARGED, the worker for DELAYED_SUCCESS).
+
+  Two extra tables: `scenario_overrides(order_id PK)` for the test API, and `first_try_faults(attempt_id PK)` (see below).
+- **Idempotency:** `POST /payments` inserts with `INSERT ... ON CONFLICT (attempt_id) DO NOTHING RETURNING`.
+  - A concurrent request for the same attemptId waits on the primary key until the first transaction ends, then inserts nothing and reads the committed row.
+  - Only the transaction whose INSERT returned a row writes the charge.
+  - `request_hash` is SHA-256 of `{amountMinor, currency, orderId}` with a fixed key order. Those are exactly the fields whose change makes a repeat a `409 ATTEMPT_CONFLICT` (contracts/http.md). A different `callbackUrl` is not a conflict and is ignored.
+- **Scenarios** are now in contracts/http.md (the allowed contract edit): override first, then the amount's last two digits, then `PAYMENT_DEFAULT_SCENARIO`. Only a new attemptId runs a scenario. Overrides are read only when `PAYMENT_ENABLE_TEST_API=true`, so a row left by a test cannot steer a normal run.
+- **First-try faults** (`ERROR_THEN_SUCCESS`, `TIMEOUT_NOT_CHARGED`):
+  - The first POST for an attemptId inserts a `first_try_faults` marker and returns 500 (or hangs `PAYMENT_TIMEOUT_DELAY_MS`, then answers 503) **without creating a payment**. So `GET` is 404, and the Orchestrator may re-POST the same attemptId (contracts/http.md). Later POSTs succeed.
+  - The marker is durable, so the "first" try stays first across restarts and across instances.
+  - Trade-off: two **concurrent** first tries of such a scenario let one fail and the other succeed. That is valid provider behaviour.
+- **Durable delayed outcomes:** `DELAYED_*` rows carry `due_at` and `due_status`.
+  - The worker takes one due row at a time with `FOR UPDATE SKIP LOCKED`, applies it with `UPDATE ... WHERE status='PENDING'`, and writes the charge in the same transaction.
+  - Several instances are safe, and a restart loses nothing (tested by killing the process before the outcome is due).
+  - Database errors back off exponentially up to `PAYMENT_WORKER_MAX_BACKOFF_MS` (30 s); nothing is skipped.
+- **Service token:** `X-Service-Token` is required on every route, the test API and unknown paths included (401 comes before 404).
+  - Both sides are SHA-256 hashed and compared with `crypto.timingSafeEqual`, so the time depends neither on where the values differ nor on their length.
+  - `PAYMENT_SERVICE_TOKEN` is required, at least 16 characters; `.env.example` has a synthetic dev value.
+- **Test API:** `PUT/DELETE /admin/scenarios/{orderId}`, mounted only with `PAYMENT_ENABLE_TEST_API=true` (default false). `dev.ps1 run-payment-adapter -TestApi` turns it on for demos and the end-to-end suite.
+- **Week 3 carry-overs:**
+  - The pg Pool has an `'error'` listener. A regression test terminates the adapter's idle backends on the real Postgres; with the listener removed it fails with "the adapter must still run".
+  - Logs are pino JSON. Every payment line carries `correlationId` (the Orchestrator's `X-Correlation-Id`, or a new UUID) plus `orderId` and `attemptId`.
+  - Headers, bodies, tokens and the callback URL are never logged; a test greps the process output.
+- **Validation:** exactly the five request fields; UUID ids (lower-cased); `amountMinor` a positive safe integer; `currency` `EGP` only (the one currency of the system); `callbackUrl` http(s), at most 2048 characters; a JSON body of at most 64 KiB. Anything else is `400 VALIDATION_FAILED` and creates nothing.

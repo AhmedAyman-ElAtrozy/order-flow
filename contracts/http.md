@@ -257,7 +257,49 @@ Request:
 
 Idempotent by `attemptId`: repeating the same request returns the current state of the existing payment and **never charges twice**. The same `attemptId` with a different `orderId`, `amountMinor` or `currency` → `409`. Other errors: `400`, `401`, `5xx` (the Orchestrator treats 5xx and timeouts as UNKNOWN).
 
-How the adapter picks an outcome (scenarios) is defined in the payment task and is not part of this contract yet.
+How the adapter picks an outcome is defined in [Payment scenarios](#payment-scenarios-simulated-provider) below.
+
+### Payment scenarios (simulated provider)
+
+The adapter is a simulation. Each **new** `attemptId` runs exactly one scenario, chosen deterministically (same inputs, same scenario), in this order:
+
+1. an **override** registered for the `orderId` through the test API below (only when the adapter runs with `PAYMENT_ENABLE_TEST_API=true`);
+2. the **last two digits of `amountMinor`**:
+
+   | Last two digits | Scenario |
+   |---|---|
+   | 00 to 89 | `SUCCESS` |
+   | 90 | `FAIL` |
+   | 91 | `DELAYED_SUCCESS` |
+   | 92 | `DELAYED_FAIL` |
+   | 93 | `TIMEOUT_CHARGED` |
+   | 94 | `TIMEOUT_NOT_CHARGED` |
+   | 95 | `ERROR_THEN_SUCCESS` |
+   | 96 to 99 | the default below |
+
+3. env `PAYMENT_DEFAULT_SCENARIO` (default `SUCCESS`).
+
+A repeated `POST` for an existing `attemptId` never runs a scenario again: it returns the stored state.
+
+| Scenario | `POST /payments` answer | Money |
+|---|---|---|
+| `SUCCESS` | `200 { status: "CONFIRMED" }` | charged once, in the same transaction that sets CONFIRMED |
+| `FAIL` | `200 { status: "FAILED" }` | not charged |
+| `DELAYED_SUCCESS` | `200 { status: "PENDING" }`; later CONFIRMED (callback from Task 21, visible through `GET` before that) | charged once when it becomes CONFIRMED |
+| `DELAYED_FAIL` | `200 { status: "PENDING" }`; later FAILED | not charged |
+| `TIMEOUT_CHARGED` | `200 { status: "CONFIRMED" }`, but only after `PAYMENT_TIMEOUT_DELAY_MS` (default 5 s, longer than the 3 s client timeout) | charged once **before** the slow answer: "money moved, response lost" |
+| `TIMEOUT_NOT_CHARGED` | first `POST` for the `attemptId`: no answer for `PAYMENT_TIMEOUT_DELAY_MS`, then `503`; **nothing is created** (`GET` → `404`). Later `POST`s with the same `attemptId` behave as `SUCCESS` | not charged on the first try |
+| `ERROR_THEN_SUCCESS` | first `POST` for the `attemptId`: `500`, **nothing is created** (`GET` → `404`). Later `POST`s behave as `SUCCESS` | not charged on the first try |
+
+`DELAYED_*` outcomes are applied after `PAYMENT_DELAYED_OUTCOME_MS` (default 3 s) by a durable worker: the due time is stored on the payment row, so an adapter restart does not lose it.
+
+Adapter error bodies have the same shape as the public ones: `{ "error", "message", "correlationId" }`. Codes: `400 VALIDATION_FAILED`, `401 UNAUTHENTICATED`, `404 NOT_FOUND`, `409 ATTEMPT_CONFLICT`, `500 INTERNAL`, `503 UPSTREAM_UNAVAILABLE`. `POST /payments` accepts exactly the five request fields (unknown fields → `400`) and only `currency: "EGP"`.
+
+#### Test API: `PUT /admin/scenarios/{orderId}` (adapter, test only)
+
+Exists only when the adapter runs with `PAYMENT_ENABLE_TEST_API=true` (default `false`); otherwise it is `404` like any unknown path. `X-Service-Token` is required as on every adapter route.
+
+Request: `{ "scenario": "DELAYED_SUCCESS", "delayMs": 3000 }`. `scenario` is one of the seven names above; `delayMs` (optional, 0 to 600000) replaces `PAYMENT_DELAYED_OUTCOME_MS` or `PAYMENT_TIMEOUT_DELAY_MS` for this order. `200`: `{ "orderId": "...", "scenario": "DELAYED_SUCCESS", "delayMs": 3000 }` (`delayMs` is `null` when not given). `DELETE /admin/scenarios/{orderId}` removes it: `204`, or `404` if there is none. An override only affects payments created after it is set.
 
 ### `GET /payments/{attemptId}`
 
