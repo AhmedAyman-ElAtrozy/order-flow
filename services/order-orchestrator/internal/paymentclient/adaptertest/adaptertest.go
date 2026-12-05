@@ -187,6 +187,24 @@ func (a *Adapter) Callbacks(t testing.TB, attemptID string) []CallbackInfo {
 	return out.Items
 }
 
+// Ledger returns how many payment rows and charge rows the adapter holds for an
+// attempt (test API).
+func (a *Adapter) Ledger(t testing.TB, attemptID string) (payments, charges int) {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodGet, a.URL+"/admin/charges?attemptId="+attemptID, nil)
+	req.Header.Set("X-Service-Token", Token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("ledger: %v", err)
+	}
+	defer resp.Body.Close()
+	var out struct{ Payments, Charges int }
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		t.Fatalf("ledger: %v", err)
+	}
+	return out.Payments, out.Charges
+}
+
 // SendCallback makes the adapter send a stored callback once more (test API):
 // mode "duplicate" (correctly signed), "forged" (wrong secret) or "stale"
 // (timestamp 6 minutes old). Returns the receiver's HTTP status.

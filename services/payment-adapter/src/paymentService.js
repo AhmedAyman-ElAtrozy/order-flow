@@ -142,6 +142,16 @@ class PaymentService {
     );
   }
 
+  // Test API: how many payment rows and charge rows exist for an attempt.
+  async chargesOf(attemptId) {
+    const r = await this.pool.query(
+      `SELECT (SELECT count(*) FROM payments.payments WHERE attempt_id = $1)::int AS payments,
+              (SELECT count(*) FROM payments.charges WHERE attempt_id = $1)::int AS charges`,
+      [attemptId],
+    );
+    return r.rows[0];
+  }
+
   // Test API: the callbacks of an attempt (the Go tests cannot read this schema).
   async listCallbacks(attemptId) {
     const r = await this.pool.query(
