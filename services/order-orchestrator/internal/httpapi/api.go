@@ -18,6 +18,11 @@ import (
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/reconciler"
 )
 
+// ExceptionLister lists orders that need a human (GET /admin/exceptions).
+type ExceptionLister interface {
+	ListExceptions(ctx context.Context, limit int) ([]store.ExceptionItem, error)
+}
+
 // Reconciler runs payment reconciliation for one order (POST /admin/orders/{id}/reconcile).
 type Reconciler interface {
 	ReconcileOrder(ctx context.Context, orderID string) (reconciler.Result, error)
@@ -51,6 +56,8 @@ type Deps struct {
 	Callbacks http.Handler
 	// Reconciler serves POST /admin/orders/{id}/reconcile (Task 22). nil: 404.
 	Reconciler Reconciler
+	// Exceptions serves GET /admin/exceptions (Task 23). nil: 404.
+	Exceptions ExceptionLister
 	// Ready reports whether dependencies (the database) are reachable.
 	Ready func(ctx context.Context) error
 	Log   *slog.Logger
@@ -74,6 +81,9 @@ func New(d Deps) http.Handler {
 	mux.Handle("GET /orders/{id}", a.authed(a.getOrder))
 	mux.Handle("GET /orders/{id}/history", a.authed(a.getHistory))
 	mux.Handle("POST /orders/{id}/cancel", a.authed(a.cancelOrder))
+	if d.Exceptions != nil {
+		mux.Handle("GET /admin/exceptions", a.authed(a.listExceptions))
+	}
 	if d.Reconciler != nil {
 		mux.Handle("POST /admin/orders/{id}/reconcile", a.authed(a.reconcileOrder))
 	}
