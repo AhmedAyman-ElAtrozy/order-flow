@@ -126,6 +126,7 @@ function Start-Svc([string]$name, [hashtable]$extraEnv = @{}, [string[]]$props =
                 # PAYMENT_INITIATOR_ENABLED=true; the adapter is then 'payment' below.
                 'PAYMENT_INITIATOR_ENABLED' = 'false'
                 'PAYMENT_SERVICE_TOKEN' = $dev['PAYMENT_SERVICE_TOKEN']
+                'PAYMENT_CALLBACK_SECRET' = $dev['PAYMENT_CALLBACK_SECRET']
                 'PAYMENT_ADAPTER_URL' = 'http://127.0.0.1:8083'
                 'PAYMENT_CALLBACK_URL' = 'http://127.0.0.1:8080/internal/payment-callbacks'
             }
@@ -151,6 +152,7 @@ function Start-Svc([string]$name, [hashtable]$extraEnv = @{}, [string[]]$props =
             $envVars = @{
                 'PAYMENTS_DB_PASSWORD' = $dev['PAYMENTS_DB_PASSWORD']; 'PAYMENTS_DB_PORT' = $dev['POSTGRES_HOST_PORT']
                 'PAYMENT_SERVICE_TOKEN' = $dev['PAYMENT_SERVICE_TOKEN']
+                'PAYMENT_CALLBACK_SECRET' = $dev['PAYMENT_CALLBACK_SECRET']
                 'PAYMENT_HTTP_HOST' = '127.0.0.1'; 'PAYMENT_HTTP_PORT' = '8083'
             }
         }
