@@ -33,6 +33,9 @@ import (
 // Token is the service token the test adapter accepts.
 const Token = "go-test-service-token-0123456789"
 
+// CallbackSecret is the HMAC key the test adapter signs callbacks with.
+const CallbackSecret = "go-test-callback-secret-0123456789abcdef"
+
 // Adapter is a running adapter process.
 type Adapter struct {
 	URL string
@@ -93,6 +96,7 @@ func Start(t testing.TB, extraEnv ...string) *Adapter {
 		"PAYMENT_SERVICE_TOKEN="+Token, "PAYMENT_ENABLE_TEST_API=true",
 		"PAYMENTS_DB_PORT="+port, "LOG_LEVEL=info",
 		"PAYMENT_WORKER_INTERVAL_MS=100",
+		"PAYMENT_CALLBACK_SECRET="+CallbackSecret, "PAYMENT_CALLBACK_RETRY_BASE_MS=200", "PAYMENT_CALLBACK_INTERVAL_MS=50",
 	)
 	cmd.Env = append(cmd.Env, extraEnv...)
 	stdout, err := cmd.StdoutPipe()
@@ -154,6 +158,53 @@ func (a *Adapter) SetScenario(t testing.TB, orderID, scenario string, delayMs in
 		b, _ := io.ReadAll(resp.Body)
 		t.Fatalf("set scenario: %d %s", resp.StatusCode, b)
 	}
+}
+
+// CallbackInfo is one stored callback of the adapter (test API).
+type CallbackInfo struct {
+	ProviderEventID string `json:"providerEventId"`
+	Status          string `json:"status"`
+	Tries           int    `json:"tries"`
+	LastStatus      *int   `json:"lastStatus"`
+}
+
+// Callbacks lists the adapter's callbacks for an attempt (test API).
+func (a *Adapter) Callbacks(t testing.TB, attemptID string) []CallbackInfo {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodGet, a.URL+"/admin/callbacks?attemptId="+attemptID, nil)
+	req.Header.Set("X-Service-Token", Token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("list callbacks: %v", err)
+	}
+	defer resp.Body.Close()
+	var out struct {
+		Items []CallbackInfo `json:"items"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		t.Fatalf("list callbacks: %v", err)
+	}
+	return out.Items
+}
+
+// SendCallback makes the adapter send a stored callback once more (test API):
+// mode "duplicate" (correctly signed), "forged" (wrong secret) or "stale"
+// (timestamp 6 minutes old). Returns the receiver's HTTP status.
+func (a *Adapter) SendCallback(t testing.TB, providerEventID, mode string) int {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodPost, a.URL+"/admin/callbacks/"+providerEventID+"/send", strings.NewReader(`{"mode":"`+mode+`"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Service-Token", Token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("send callback: %v", err)
+	}
+	defer resp.Body.Close()
+	var out struct {
+		Status int `json:"status"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&out)
+	return out.Status
 }
 
 // Call is one request the proxy forwarded.
