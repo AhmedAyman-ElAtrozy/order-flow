@@ -86,6 +86,19 @@ const MIGRATIONS = [
       CREATE INDEX callbacks_due_idx ON payments.callbacks (next_try_at) WHERE status = 'PENDING';
     `,
   },
+  {
+    version: 3,
+    name: 'scenario_timeout_failed',
+    sql: `
+      -- Task 23: TIMEOUT_FAILED (override only) joins the scenario CHECKs.
+      ALTER TABLE payments.payments DROP CONSTRAINT payments_scenario_check;
+      ALTER TABLE payments.payments ADD CONSTRAINT payments_scenario_check CHECK (scenario IN ('SUCCESS', 'FAIL',
+        'DELAYED_SUCCESS', 'DELAYED_FAIL', 'TIMEOUT_CHARGED', 'TIMEOUT_NOT_CHARGED', 'ERROR_THEN_SUCCESS', 'TIMEOUT_FAILED'));
+      ALTER TABLE payments.scenario_overrides DROP CONSTRAINT scenario_overrides_scenario_check;
+      ALTER TABLE payments.scenario_overrides ADD CONSTRAINT scenario_overrides_scenario_check CHECK (scenario IN ('SUCCESS', 'FAIL',
+        'DELAYED_SUCCESS', 'DELAYED_FAIL', 'TIMEOUT_CHARGED', 'TIMEOUT_NOT_CHARGED', 'ERROR_THEN_SUCCESS', 'TIMEOUT_FAILED'));
+    `,
+  },
 ];
 
 // Arbitrary constant; only this service takes it.
