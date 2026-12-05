@@ -243,42 +243,104 @@ func (s *Store) ApplyPaymentAnswer(ctx context.Context, attemptID string, ans Pa
 	return applied, nil
 }
 
-// applyAnswerInTx updates the (locked) attempt and moves the order. The order's
-// events keep its ORIGINAL correlationId; causationId is the attemptId, because
-// the outcome was learned by calling the adapter for that attempt (ADR-037;
-// contracts/events.md uses the attemptId for outcomes found by reconciliation).
+// applyAnswerInTx stores the answer to a POST for a (locked) attempt. A final
+// answer (CONFIRMED / FAILED) goes through settleInTx, the ONE code path every
+// payment outcome uses (POST answer, callback, reconciliation). The order's events
+// keep its ORIGINAL correlationId; causationId is the attemptId, because the
+// outcome was learned by calling the adapter for that attempt (ADR-037).
 func applyAnswerInTx(ctx context.Context, tx pgx.Tx, a PaymentAttempt, ans PaymentAnswer, t PaymentTiming) error {
-	var status string
-	var ev order.Event
-	var next *time.Duration
+	cause := Cause{CorrelationID: a.CorrelationID, CausationID: a.AttemptID}
 	switch ans.Kind {
 	case AnswerConfirmed:
-		status, ev = AttemptConfirmed, order.PaymentConfirmed{}
+		_, err := settleInTx(ctx, tx, a, AttemptConfirmed, cause)
+		return err
 	case AnswerFailed:
-		status, ev = AttemptFailed, order.PaymentFailed{}
+		_, err := settleInTx(ctx, tx, a, AttemptFailed, cause)
+		return err
 	case AnswerPending:
-		status, next = AttemptPending, &t.PendingCheckAfter
+		return markOpen(ctx, tx, a.AttemptID, AttemptPending, ans, t.PendingCheckAfter)
 	case AnswerUnknown:
-		status, ev, next = AttemptUnknown, order.PaymentTimedOut{}, &t.UnknownCheckAfter
+		if err := markOpen(ctx, tx, a.AttemptID, AttemptUnknown, ans, t.UnknownCheckAfter); err != nil {
+			return err
+		}
+		return moveOrder(ctx, tx, a.OrderID, order.PaymentTimedOut{}, cause)
 	default:
 		return fmt.Errorf("unknown answer kind %d", ans.Kind)
 	}
-	var nextSecs any
-	if next != nil {
-		nextSecs = next.Seconds()
-	}
+}
+
+// markOpen records a non-final attempt status (PENDING / UNKNOWN) and when to look
+// at it again.
+func markOpen(ctx context.Context, tx pgx.Tx, attemptID, status string, ans PaymentAnswer, checkAfter time.Duration) error {
 	if _, err := tx.Exec(ctx, `
 		UPDATE payment_attempts
 		SET status = $2, last_error = $3, alert = COALESCE($4, alert), updated_at = now(),
-		    next_check_at = CASE WHEN $5::float8 IS NULL THEN NULL ELSE now() + make_interval(secs => $5::float8) END
+		    next_check_at = now() + make_interval(secs => $5)
 		WHERE attempt_id = $1`,
-		a.AttemptID, status, nullable(ans.LastError), nullable(ans.Alert), nextSecs); err != nil {
+		attemptID, status, nullable(ans.LastError), nullable(ans.Alert), checkAfter.Seconds()); err != nil {
 		return fmt.Errorf("update attempt: %w", err)
 	}
-	if ev == nil {
-		return nil
+	return nil
+}
+
+// SettleResult says what a final payment outcome did.
+type SettleResult string
+
+const (
+	// SettleApplied: the attempt took the outcome and the order moved (or, for an
+	// order that had already moved on, at least the attempt was settled).
+	SettleApplied SettleResult = "APPLIED"
+	// SettleStale: the attempt already had this same final outcome: nothing changed.
+	SettleStale SettleResult = "STALE"
+	// SettleContradiction: the attempt already had the OPPOSITE final outcome.
+	// Nothing is flipped; the attempt gets alert CALLBACK_CONTRADICTION.
+	SettleContradiction SettleResult = "CONTRADICTION"
+)
+
+// settleInTx applies a FINAL payment outcome (CONFIRMED or FAILED) to a LOCKED
+// attempt and its order, in the caller's transaction. It is the single code path
+// for every outcome source: the POST answer (Task 20), the signed callback
+// (Task 21) and reconciliation (Task 22). Because each source locks the attempt
+// row first (FOR UPDATE) and the attempt's status is re-read under that lock, two
+// sources racing produce exactly one transition and one event: the second sees a
+// final attempt and is STALE.
+//
+// A final outcome is never flipped: CONFIRMED stays CONFIRMED, FAILED stays FAILED.
+func settleInTx(ctx context.Context, tx pgx.Tx, a PaymentAttempt, outcome string, cause Cause) (SettleResult, error) {
+	if outcome != AttemptConfirmed && outcome != AttemptFailed {
+		return "", fmt.Errorf("settle: %q is not a final outcome", outcome)
 	}
-	o, err := lockOrder(ctx, tx, a.OrderID, "")
+	if a.Status == AttemptConfirmed || a.Status == AttemptFailed {
+		if a.Status == outcome {
+			return SettleStale, nil
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE payment_attempts SET alert = 'CALLBACK_CONTRADICTION', updated_at = now(),
+			       last_error = $2
+			WHERE attempt_id = $1`, a.AttemptID, fmt.Sprintf("outcome %s received after %s", outcome, a.Status)); err != nil {
+			return "", fmt.Errorf("flag contradiction: %w", err)
+		}
+		return SettleContradiction, nil
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE payment_attempts SET status = $2, next_check_at = NULL, updated_at = now()
+		WHERE attempt_id = $1`, a.AttemptID, outcome); err != nil {
+		return "", fmt.Errorf("settle attempt: %w", err)
+	}
+	var ev order.Event = order.PaymentConfirmed{}
+	if outcome == AttemptFailed {
+		ev = order.PaymentFailed{}
+	}
+	if err := moveOrder(ctx, tx, a.OrderID, ev, cause); err != nil {
+		return "", err
+	}
+	return SettleApplied, nil
+}
+
+// moveOrder locks the order and applies ev through the pure Transition and the
+// guarded compare-and-set. Applied=false (the order already moved on) writes nothing.
+func moveOrder(ctx context.Context, tx pgx.Tx, orderID string, ev order.Event, cause Cause) error {
+	o, err := lockOrder(ctx, tx, orderID, "")
 	if err != nil {
 		return err
 	}
@@ -287,9 +349,102 @@ func applyAnswerInTx(ctx context.Context, tx pgx.Tx, a PaymentAttempt, ans Payme
 		return err
 	}
 	if !out.Applied {
-		return nil // e.g. a PaymentTimedOut for an order a callback already settled
+		return nil
 	}
-	return applyInTx(ctx, tx, o, out, Cause{CorrelationID: a.CorrelationID, CausationID: a.AttemptID})
+	return applyInTx(ctx, tx, o, out, cause)
+}
+
+// Callback is a VERIFIED, validated payment callback (internal/callback checked
+// the timestamp and the HMAC over the raw body before parsing).
+type Callback struct {
+	ProviderEventID string
+	AttemptID       string
+	OrderID         string
+	Status          string // CONFIRMED | FAILED
+}
+
+// CallbackResult is what ApplyCallback did.
+type CallbackResult struct {
+	// Kind: DUPLICATE (providerEventId seen before: nothing done), UNKNOWN_ATTEMPT,
+	// ORDER_MISMATCH (both: nothing stored, the caller answers 400), or the
+	// SettleResult (APPLIED, STALE, CONTRADICTION).
+	Kind string
+	// Previous is the attempt status before this callback (for logs).
+	Previous string
+}
+
+// Callback result kinds besides the SettleResult values.
+const (
+	CallbackDuplicate      = "DUPLICATE"
+	CallbackUnknownAttempt = "UNKNOWN_ATTEMPT"
+	CallbackOrderMismatch  = "ORDER_MISMATCH"
+)
+
+var errRollbackCallback = errors.New("callback rejected")
+
+// ApplyCallback stores a verified callback in ONE transaction:
+//
+//  1. INSERT INTO callback_inbox ... ON CONFLICT (provider_event_id) DO NOTHING.
+//     Zero rows: a duplicate. Nothing else happens. A concurrent duplicate waits
+//     on the primary key until the first transaction ends, then sees the conflict.
+//  2. Lock the attempt (FOR UPDATE). Unknown attempt, or an orderId that does not
+//     match: roll back (the inbox row too) and report it; the caller answers 400.
+//  3. settleInTx: the shared outcome path (stale and contradicting outcomes
+//     change nothing but the alert).
+//  4. Record the result on the inbox row. COMMIT.
+func (s *Store) ApplyCallback(ctx context.Context, c Callback) (CallbackResult, error) {
+	var res CallbackResult
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `
+			INSERT INTO callback_inbox (provider_event_id, attempt_id, order_id, status, result)
+			VALUES ($1, $2, $3, $4, 'APPLIED')
+			ON CONFLICT (provider_event_id) DO NOTHING`,
+			c.ProviderEventID, c.AttemptID, c.OrderID, c.Status)
+		if err != nil {
+			return fmt.Errorf("insert callback inbox: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			res.Kind = CallbackDuplicate
+			return nil
+		}
+		var a PaymentAttempt
+		qerr := tx.QueryRow(ctx, `
+			SELECT attempt_id, order_id, status, amount_minor, currency, tries, created_at
+			FROM payment_attempts WHERE attempt_id = $1 FOR UPDATE`, c.AttemptID).
+			Scan(&a.AttemptID, &a.OrderID, &a.Status, &a.AmountMinor, &a.Currency, &a.Tries, &a.CreatedAt)
+		if errors.Is(qerr, pgx.ErrNoRows) {
+			res.Kind = CallbackUnknownAttempt
+			return errRollbackCallback
+		}
+		if qerr != nil {
+			return fmt.Errorf("lock attempt: %w", qerr)
+		}
+		res.Previous = a.Status
+		if a.OrderID != c.OrderID {
+			res.Kind = CallbackOrderMismatch
+			return errRollbackCallback
+		}
+		corr, cerr := originalCorrelation(ctx, tx, a.OrderID)
+		if cerr != nil {
+			return cerr
+		}
+		r, serr := settleInTx(ctx, tx, a, c.Status, Cause{CorrelationID: corr, CausationID: c.ProviderEventID})
+		if serr != nil {
+			return serr
+		}
+		res.Kind = string(r)
+		if _, err := tx.Exec(ctx, `UPDATE callback_inbox SET result = $2 WHERE provider_event_id = $1`, c.ProviderEventID, string(r)); err != nil {
+			return fmt.Errorf("record callback result: %w", err)
+		}
+		return s.beforeCommit(ctx, tx)
+	})
+	if errors.Is(err, errRollbackCallback) {
+		return res, nil
+	}
+	if err != nil {
+		return CallbackResult{}, fmt.Errorf("apply callback %s: %w", c.ProviderEventID, err)
+	}
+	return res, nil
 }
 
 // GetPaymentAttempt returns the attempt of an order (ErrNotFound if none).
