@@ -1,5 +1,6 @@
 'use strict';
 
+const { randomUUID } = require('node:crypto');
 const { inTx } = require('../db');
 
 // DelayedOutcomeWorker applies the outcome of DELAYED_SUCCESS / DELAYED_FAIL payments
@@ -8,14 +9,14 @@ const { inTx } = require('../db');
 // each row is taken with FOR UPDATE SKIP LOCKED, so two workers never apply the same
 // outcome, and the UPDATE is guarded by status = 'PENDING'.
 //
-// One transaction per payment: the status change and (for CONFIRMED) the charge row
-// commit together. Task 21 adds the callback row to this same transaction.
+// One transaction per payment: the status change, (for CONFIRMED) the charge row,
+// and the signed callback's durable row (Task 21) commit together.
 //
 // Failures (database down) are retried with a capped exponential back-off; a row is
 // never skipped, because it stays due until its transaction commits.
 
 const APPLY_ONE = `
-  SELECT attempt_id, order_id, amount_minor, currency, due_status, correlation_id
+  SELECT attempt_id, order_id, amount_minor, currency, due_status, correlation_id, callback_url
     FROM payments.payments
    WHERE due_at IS NOT NULL AND due_at <= now()
    ORDER BY due_at
@@ -84,17 +85,28 @@ class DelayedOutcomeWorker {
           `UPDATE payments.payments
               SET status = due_status, due_at = NULL, due_status = NULL, updated_at = now()
             WHERE attempt_id = $1 AND status = 'PENDING'
-            RETURNING status`,
+            RETURNING status, updated_at`,
           [p.attempt_id],
         );
-        if (upd.rowCount === 1 && upd.rows[0].status === 'CONFIRMED') {
+        if (upd.rowCount === 0) return { ...p, status: undefined };
+        const { status, updated_at: occurredAt } = upd.rows[0];
+        if (status === 'CONFIRMED') {
           await tx.query('INSERT INTO payments.charges (attempt_id, amount_minor, currency) VALUES ($1, $2, $3)', [
             p.attempt_id,
             p.amount_minor,
             p.currency,
           ]);
         }
-        return { ...p, status: upd.rows[0]?.status };
+        // The outcome became final after a PENDING answer: the Orchestrator learns it
+        // by a signed callback. The exact body string is stored once and sent as is.
+        const providerEventId = randomUUID();
+        const body = callbackBody({ providerEventId, attemptId: p.attempt_id, orderId: p.order_id, status, occurredAt });
+        await tx.query(
+          `INSERT INTO payments.callbacks (provider_event_id, attempt_id, callback_url, correlation_id, body)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [providerEventId, p.attempt_id, p.callback_url, p.correlation_id, body],
+        );
+        return { ...p, status, providerEventId };
       });
       if (!done) break;
       applied++;
@@ -105,12 +117,19 @@ class DelayedOutcomeWorker {
           orderId: done.order_id,
           correlationId: done.correlation_id,
           status: done.status,
+          providerEventId: done.providerEventId,
         },
-        'delayed payment outcome applied',
+        'delayed payment outcome applied; callback queued',
       );
     }
     return applied;
   }
 }
 
-module.exports = { DelayedOutcomeWorker };
+// callbackBody is the contract's callback JSON (contracts/http.md), fields in the
+// contract's order, occurredAt in ISO-8601 UTC with milliseconds and Z.
+function callbackBody({ providerEventId, attemptId, orderId, status, occurredAt }) {
+  return JSON.stringify({ providerEventId, attemptId, orderId, status, occurredAt: occurredAt.toISOString() });
+}
+
+module.exports = { DelayedOutcomeWorker, callbackBody };

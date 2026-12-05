@@ -397,6 +397,7 @@ function Set-PaymentEnv([hashtable]$extra) {
         'PAYMENTS_DB_PASSWORD'  = $dotenv['PAYMENTS_DB_PASSWORD']
         'PAYMENTS_DB_PORT'      = $dotenv['POSTGRES_HOST_PORT']
         'PAYMENT_SERVICE_TOKEN' = $dotenv['PAYMENT_SERVICE_TOKEN']
+        'PAYMENT_CALLBACK_SECRET' = $dotenv['PAYMENT_CALLBACK_SECRET']
     }
     if ($extra) { foreach ($k in $extra.Keys) { $values[$k] = $extra[$k] } }
     $saved = @{}
@@ -467,6 +468,7 @@ function Set-OrchestratorEnv([hashtable]$extra) {
         'ORDERS_DB_PASSWORD'    = $dotenv['ORDERS_DB_PASSWORD']
         'ORDERS_DB_PORT'        = $dotenv['POSTGRES_HOST_PORT']
         'PAYMENT_SERVICE_TOKEN' = $dotenv['PAYMENT_SERVICE_TOKEN']
+        'PAYMENT_CALLBACK_SECRET' = $dotenv['PAYMENT_CALLBACK_SECRET']
     }
     foreach ($k in $extra.Keys) { $values[$k] = $extra[$k] }
     $saved = @{}

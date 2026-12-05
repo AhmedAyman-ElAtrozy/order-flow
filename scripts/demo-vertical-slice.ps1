@@ -183,6 +183,7 @@ try {
         'RELAY_ENABLED'          = 'true'
         # The Week 2 slice ends at OrderCreated; payments (Task 20) are not part of it.
         'PAYMENT_INITIATOR_ENABLED' = 'false'
+        'PAYMENT_CALLBACK_SECRET'   = $DevEnv['PAYMENT_CALLBACK_SECRET']
     }
     $err = Wait-Http "$OrchUrl/readyz" $orch 60
     if ($err) { Show-LogTail 'orchestrator'; Fail-Now '2. orchestrator ready' $err }

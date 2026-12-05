@@ -39,6 +39,10 @@ type Deps struct {
 	Reader    OrderReader
 	Canceller OrderCanceller
 	Verifier  *Verifier
+	// Callbacks serves POST /internal/payment-callbacks (internal/callback): the
+	// adapter's HMAC-signed callback. It is not behind the JWT check: the HMAC is
+	// its authentication (rule 12). nil leaves the route unregistered (404).
+	Callbacks http.Handler
 	// Ready reports whether dependencies (the database) are reachable.
 	Ready func(ctx context.Context) error
 	Log   *slog.Logger
@@ -62,6 +66,9 @@ func New(d Deps) http.Handler {
 	mux.Handle("GET /orders/{id}", a.authed(a.getOrder))
 	mux.Handle("GET /orders/{id}/history", a.authed(a.getHistory))
 	mux.Handle("POST /orders/{id}/cancel", a.authed(a.cancelOrder))
+	if d.Callbacks != nil {
+		mux.Handle("POST /internal/payment-callbacks", d.Callbacks)
+	}
 
 	// Everything else, including a known path with the wrong method, is a
 	// contract-shaped 404 (405 is not in the contract's status list).

@@ -690,3 +690,39 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - `demo-confirm-release.ps1` now uses real payments: a total ending in 90 fails and releases; a SUCCESS total confirms and commits. Redeliveries re-publish the **real** bytes read from the topic.
   - Inventory's `ConfirmReleaseFlowTest` still builds its own input envelopes, because it tests the consumer in isolation on temporary topics. That is a fixture, not a stand-in for a missing producer, and its comment now says so.
 - **Rollout effect seen in dev:** the first run of the initiator paid the 1,877 STOCK_RESERVED orders left from the Week 3 scenario runs (all SUCCESS amounts, all CONFIRMED, Inventory committed them). That is the intended behaviour for orders that were waiting for payment, but those Week 3 runs' data changed, so their old invariant numbers no longer describe the current rows.
+
+## ADR-038: Signed payment callbacks: verify raw bytes first, inbox first, one outcome path
+
+- **Date:** 2026-12-05 (Task 21)
+- **Orchestrator** (`internal/callback`, mounted at `POST /internal/payment-callbacks` by `httpapi`, **without** the JWT check: the HMAC is its authentication). It checks in exactly the contract's order:
+  1. raw body bytes through `http.MaxBytesReader` (64 KiB; larger is `400`), not parsed;
+  2. `X-OF-Timestamp` must match `^[0-9]{1,12}$` and lie within 5 minutes of server time **in both directions**;
+  3. `hmac.Equal` (constant time) between HMAC-SHA256(secret, ts + "." + raw) and the hex-decoded signature; wrong length or bad hex is `401`;
+  4. then strict JSON: the five fields only, lowercase UUIDs, `CONFIRMED|FAILED`, `occurredAt` in UTC ending in `Z`, no trailing data;
+  5. `store.ApplyCallback` runs one transaction:
+     - `INSERT callback_inbox ... ON CONFLICT DO NOTHING` **first** (a duplicate stops here; 20 concurrent copies wait on the primary key);
+     - lock the attempt; an unknown attempt or a mismatched orderId rolls back, inbox row included, and the answer is `400` with an ERROR log;
+     - `settleInTx`;
+     - the result recorded on the inbox row.
+
+  Status codes and bodies are in contracts/http.md (`{providerEventId, result}`, result `APPLIED|DUPLICATE|IGNORED`). The callback is caused by the provider: OrderConfirmed / OrderCancelled get `causationId = providerEventId` and the order's original correlationId.
+- **One outcome path:** `store.settleInTx` applies every final outcome: the POST answer (Task 20 now goes through it), the callback, and reconciliation (Task 22). It runs on a **locked** attempt row:
+  - an attempt that is already final with the **same** outcome is `STALE` (200, recorded, WARN);
+  - the **opposite** outcome is a `CONTRADICTION`: nothing is flipped, `payment_attempts.alert = 'CALLBACK_CONTRADICTION'` (migration `00007` widens the CHECK), and an ERROR log carries both outcomes;
+  - otherwise the attempt takes the outcome and the order moves through `Transition` and the guarded compare-and-set. An order that already left the payment states is not changed (Transition `Applied=false`).
+- **Never logged:** the signature, the secret, or the body of any request. A rejection logs only the reason and the correlationId; tests grep the logs for a forged signature, the valid signature, the secret, and a marker from a rejected body.
+- **Config:** `PAYMENT_CALLBACK_SECRET` is **required** (at least 32 characters) for the Orchestrator and the adapter. `.env.example` has a synthetic dev value, and dev.ps1, the PID-file harness and the vertical-slice demo pass it.
+- **Adapter** (`src/webhooks`):
+  - migration 2 creates `payments.callbacks(provider_event_id PK, attempt_id UNIQUE, callback_url, correlation_id, body, status PENDING|DELIVERED|DEAD, tries, next_try_at, last_status, last_error, ...)`;
+  - the delayed-outcome worker inserts the row in the **same transaction** that makes a PENDING payment final, with the exact body string in the contract's field order;
+  - immediate answers (SUCCESS, FAIL, TIMEOUT_*) need no callback: the POST answer, or reconciliation, carries them.
+- **Dispatcher:**
+  - It **claims** one due row (`UPDATE ... WHERE provider_event_id = (SELECT ... FOR UPDATE SKIP LOCKED)`, bumping tries and pushing `next_try_at` out by a 30 s lease). It commits, then POSTs the stored bytes with a **fresh** `X-OF-Timestamp`, the signature over exactly those bytes, and `X-Correlation-Id`.
+  - `200` → DELIVERED.
+  - `400`/`401` → DEAD, logged at ERROR, never retried.
+  - Anything else → back-off `PAYMENT_CALLBACK_RETRY_BASE_MS`·2^(tries-1), capped at 60 s, **forever**. At try 10 an ERROR line with a counter field (`undeliveredAlerts`) is logged once, and the row stays visible.
+  - A sender that dies mid-send leaves the row to be retried after the lease; the receiver deduplicates by providerEventId.
+- **Test API:**
+  - `GET /admin/callbacks?attemptId=` and `POST /admin/callbacks/{id}/send` (`duplicate` / `forged` / `stale`), so the Go tests and the end-to-end suite can show forged and stale callbacks being refused by the real route;
+  - `PAYMENT_CALLBACK_DISPATCH_ENABLED=false` stores callbacks without sending them (lost-callback tests, Task 22).
+- **Gateway:** it has no such route; `test/internal-routes.e2e.spec.ts` proves `POST`/`GET /internal/payment-callbacks` are a plain 404 with or without a token or signature headers.

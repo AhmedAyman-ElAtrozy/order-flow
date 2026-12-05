@@ -142,6 +142,23 @@ class PaymentService {
     );
   }
 
+  // Test API: the callbacks of an attempt (the Go tests cannot read this schema).
+  async listCallbacks(attemptId) {
+    const r = await this.pool.query(
+      `SELECT provider_event_id, status, tries, last_status FROM payments.callbacks WHERE attempt_id = $1`,
+      [attemptId],
+    );
+    return r.rows.map((x) => ({ providerEventId: x.provider_event_id, status: x.status, tries: x.tries, lastStatus: x.last_status }));
+  }
+
+  async getCallback(providerEventId) {
+    const r = await this.pool.query(
+      'SELECT provider_event_id, callback_url, correlation_id, body FROM payments.callbacks WHERE provider_event_id = $1',
+      [providerEventId],
+    );
+    return r.rowCount === 1 ? r.rows[0] : null;
+  }
+
   async deleteOverride(orderId) {
     const r = await this.pool.query('DELETE FROM payments.scenario_overrides WHERE order_id = $1', [orderId]);
     return r.rowCount === 1;

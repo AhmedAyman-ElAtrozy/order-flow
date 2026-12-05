@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/callback"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/cancel"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/config"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/consumer"
@@ -69,6 +70,8 @@ func run(ctx context.Context, log *slog.Logger) error {
 		Reader:    st,
 		Canceller: cancel.New(st),
 		Verifier:  httpapi.NewVerifier(key, cfg.JWT.Issuer, cfg.JWT.Audience, cfg.JWT.Leeway),
+		// Signed payment callbacks (Task 21): HMAC over the raw body, inbox dedupe.
+		Callbacks: callback.New(cfg.Payment.CallbackSecret, st, log, httpapi.CorrelationID, store.IsUnavailable),
 		Ready:     pool.Ping,
 		Log:       log,
 	})

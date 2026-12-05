@@ -4,6 +4,7 @@ const express = require('express');
 const { sendError } = require('../middleware/errors');
 const { UUID_RE } = require('../middleware/correlation');
 const { SCENARIOS } = require('../scenarios/scenarioEngine');
+const { signedHeaders } = require('../webhooks/signer');
 
 // Test API, mounted ONLY when PAYMENT_ENABLE_TEST_API=true (off by default). Without
 // the flag these routes do not exist and answer 404 like any unknown path. The service
@@ -11,7 +12,13 @@ const { SCENARIOS } = require('../scenarios/scenarioEngine');
 //
 //   PUT    /admin/scenarios/{orderId}  { "scenario": "DELAYED_SUCCESS", "delayMs": 3000 }  -> 200 same + orderId
 //   DELETE /admin/scenarios/{orderId}                                                      -> 204 (404 if none)
-function adminRouter(service) {
+//   GET    /admin/callbacks?attemptId=...    -> { items: [{ providerEventId, status, tries, lastStatus }] }
+//   POST   /admin/callbacks/{providerEventId}/send  { "mode": "duplicate" | "forged" | "stale", "staleSeconds": 360 }
+//          sends the STORED callback once more, outside the dispatcher: "duplicate" signed
+//          correctly (same providerEventId), "forged" signed with a wrong secret, "stale"
+//          signed correctly with a timestamp staleSeconds in the past (default 360).
+//          -> 200 { "status": <receiver's HTTP status, 0 if unreachable> }
+function adminRouter(service, config) {
   const r = express.Router();
 
   r.put('/admin/scenarios/:orderId', async (req, res) => {
@@ -42,6 +49,45 @@ function adminRouter(service) {
     const removed = await service.deleteOverride(req.orderId);
     if (!removed) return sendError(res, req, 404, 'NOT_FOUND', 'no such override');
     return res.status(204).end();
+  });
+
+  r.get('/admin/callbacks', async (req, res) => {
+    const attemptId = String(req.query.attemptId || '');
+    if (!UUID_RE.test(attemptId)) return sendError(res, req, 400, 'VALIDATION_FAILED', 'attemptId must be a UUID');
+    return res.status(200).json({ items: await service.listCallbacks(attemptId.toLowerCase()) });
+  });
+
+  r.post('/admin/callbacks/:providerEventId/send', async (req, res) => {
+    const id = req.params.providerEventId;
+    if (!UUID_RE.test(id)) return sendError(res, req, 404, 'NOT_FOUND', 'no such callback');
+    const b = req.body || {};
+    if (!['duplicate', 'forged', 'stale'].includes(b.mode)) {
+      return sendError(res, req, 400, 'VALIDATION_FAILED', 'mode must be duplicate, forged or stale');
+    }
+    const staleSeconds = b.staleSeconds === undefined ? 360 : b.staleSeconds;
+    if (!Number.isSafeInteger(staleSeconds) || staleSeconds < 0 || staleSeconds > 86400) {
+      return sendError(res, req, 400, 'VALIDATION_FAILED', 'staleSeconds must be an integer between 0 and 86400');
+    }
+    const cb = await service.getCallback(id.toLowerCase());
+    if (!cb) return sendError(res, req, 404, 'NOT_FOUND', 'no such callback');
+    const bytes = Buffer.from(cb.body, 'utf8');
+    const secret = b.mode === 'forged' ? 'forged-secret-not-the-real-one-0123456789' : config.callbacks.secret;
+    const offset = b.mode === 'stale' ? -staleSeconds : 0;
+    let status;
+    try {
+      const out = await fetch(cb.callback_url, {
+        method: 'POST',
+        headers: signedHeaders(secret, bytes, cb.correlation_id, offset),
+        body: bytes,
+        signal: AbortSignal.timeout(config.callbacks.timeoutMs),
+      });
+      status = out.status;
+      await out.arrayBuffer().catch(() => {});
+    } catch {
+      status = 0; // receiver unreachable
+    }
+    req.log.info({ event: 'test_callback_sent', providerEventId: cb.provider_event_id, mode: b.mode, status }, 'test API: callback sent');
+    return res.status(200).json({ status });
   });
 
   return r;

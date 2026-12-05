@@ -58,6 +58,32 @@ const MIGRATIONS = [
       );
     `,
   },
+  {
+    version: 2,
+    name: 'create_callbacks',
+    sql: `
+      -- Task 21: durable signed callbacks. A row is written in the SAME transaction
+      -- that makes a PENDING payment final, so an outcome can never be applied
+      -- without its callback (or the reverse). body is the exact JSON string sent on
+      -- every try; provider_event_id is generated once and reused on every retry.
+      CREATE TABLE payments.callbacks (
+        provider_event_id uuid        PRIMARY KEY,
+        attempt_id        uuid        NOT NULL UNIQUE REFERENCES payments.payments (attempt_id),
+        callback_url      text        NOT NULL,
+        correlation_id    uuid,
+        body              text        NOT NULL,
+        status            text        NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'DELIVERED', 'DEAD')),
+        tries             integer     NOT NULL DEFAULT 0 CHECK (tries >= 0),
+        next_try_at       timestamptz NOT NULL DEFAULT now(),
+        last_status       integer,
+        last_error        text,
+        created_at        timestamptz NOT NULL DEFAULT now(),
+        updated_at        timestamptz NOT NULL DEFAULT now(),
+        delivered_at      timestamptz
+      );
+      CREATE INDEX callbacks_due_idx ON payments.callbacks (next_try_at) WHERE status = 'PENDING';
+    `,
+  },
 ];
 
 // Arbitrary constant; only this service takes it.
