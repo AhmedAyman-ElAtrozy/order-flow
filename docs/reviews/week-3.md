@@ -86,6 +86,16 @@ Container memory measured before the heaviest scenarios:
 - Before S6 (`docker stats --no-stream`): orderflow-postgres-1: 31.46MiB / 7.682GiB (0.40%); orderflow-kafka-1: 1.097GiB / 7.682GiB (14.29%)
 - Before S8 (`docker stats --no-stream`): orderflow-postgres-1: 31.66MiB / 7.682GiB (0.40%); orderflow-kafka-1: 1.13GiB / 7.682GiB (14.71%)
 
+Invariant self-test after S8 (on run prefix `SKU-S8R2-3032-`): **SELF-TEST UNKNOWN**. Each step tampers with the run's data and requires the named check to fail, then restores it:
+
+```
+    [PASS] +1 phantom unit on SKU-S8R2-3032-A is caught by I1 (failing: I1)
+    [PASS] a silently cancelled order still holding stock is caught by I4 (failing: I4)
+    [PASS] an outbox event_id that is not on the topic (and its ghost on the topic) is caught by I3 (failing: I3,I5)
+    [PASS] data restored, all invariants pass again
+SELF-TEST: PASS
+```
+
 ## Invariants (checked after every run, per run)
 
 | Id | Rule | How |
