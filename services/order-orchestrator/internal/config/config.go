@@ -130,6 +130,7 @@ type Expiry struct {
 //	PAYMENT_RESUME_MAX_TRIES       default 5 (calls before a stuck INITIATING attempt becomes UNKNOWN)
 //	PAYMENT_PENDING_CHECK_AFTER    default 2m (a PENDING attempt is reconciled after this: callbacks can be lost)
 //	PAYMENT_UNKNOWN_CHECK_AFTER    default 5s (first reconciliation of an UNKNOWN attempt)
+//	PAYMENT_CALLBACK_SECRET        required, >= 32 chars (HMAC key of POST /internal/payment-callbacks)
 type Payment struct {
 	InitiatorEnabled  bool
 	AdapterURL        string
@@ -142,6 +143,7 @@ type Payment struct {
 	ResumeMaxTries    int
 	PendingCheckAfter time.Duration
 	UnknownCheckAfter time.Duration
+	CallbackSecret    string
 }
 
 // Config is the whole Orchestrator configuration.
@@ -221,6 +223,10 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 		},
 	}
 	cfg.Payment.ServiceToken = r.str("PAYMENT_SERVICE_TOKEN", "")
+	cfg.Payment.CallbackSecret = r.str("PAYMENT_CALLBACK_SECRET", "")
+	if len(cfg.Payment.CallbackSecret) < 32 {
+		r.errs = append(r.errs, fmt.Errorf("%w: PAYMENT_CALLBACK_SECRET (at least 32 characters)", ErrMissing))
+	}
 	if cfg.Payment.InitiatorEnabled && len(cfg.Payment.ServiceToken) < 16 {
 		r.errs = append(r.errs, fmt.Errorf("%w: PAYMENT_SERVICE_TOKEN (at least 16 characters; or PAYMENT_INITIATOR_ENABLED=false)", ErrMissing))
 	}
