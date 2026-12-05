@@ -1,0 +1,24 @@
+{
+  "name": "payment-adapter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OrderFlow simulated payment provider: idempotent payments by attemptId, deterministic scenarios, durable delayed outcomes.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "start": "node src/main.js"
+  },
+  "dependencies": {
+    "express": "5.2.1",
+    "pg": "8.23.1",
+    "pino": "10.4.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.15.0"
+  }
+}
