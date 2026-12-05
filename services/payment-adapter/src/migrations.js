@@ -1,5 +1,7 @@
 'use strict';
 
+const { withClient } = require('./db');
+
 // Migrations for schema "payments", applied at startup by the adapter itself,
 // connected as payments_svc (the schema owner). Plain SQL kept in code (the same
 // approach as the gateway's identity schema, ADR-023). Append only: never edit an
@@ -93,9 +95,12 @@ const MIGRATION_LOCK_KEY = 7351662140041;
 // schema_migrations row. A session advisory lock serialises instances that start at
 // the same time, so two of them never race on DDL.
 async function migrate(pool) {
-  const client = await pool.connect();
+  return withClient(pool, (client) => migrateOn(client));
+}
+
+async function migrateOn(client) {
   const applied = [];
-  try {
+  {
     await client.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK_KEY]);
     try {
       await client.query(`
@@ -122,8 +127,6 @@ async function migrate(pool) {
     } finally {
       await client.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK_KEY]);
     }
-  } finally {
-    client.release();
   }
   return applied;
 }
