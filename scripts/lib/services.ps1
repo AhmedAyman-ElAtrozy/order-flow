@@ -252,6 +252,37 @@ function Get-GroupLag([string]$group) {
     return $lag
 }
 
+# Count-AssignedPartitions parses `kafka-consumer-groups --describe` output (pure, so it
+# is unit-tested): rows of $group whose CONSUMER-ID column is a live member, not "-".
+# Columns: GROUP TOPIC PARTITION CURRENT-OFFSET LOG-END-OFFSET LAG CONSUMER-ID HOST CLIENT-ID
+function Count-AssignedPartitions([string[]]$lines, [string]$group) {
+    $n = 0
+    foreach ($l in $lines) {
+        $f = @(($l -split '\s+') | Where-Object { $_ -ne '' })
+        if ($f.Count -ge 7 -and $f[0] -eq $group -and $f[2] -match '^\d+$' -and $f[6] -ne '-') { $n++ }
+    }
+    return $n
+}
+
+# Wait-ConsumersAssigned: a consumer killed with kill -9 stays a group member until its
+# session times out (up to 45 s), and the group does not hand its partitions to the new
+# process before that. A fault injected in that window reaches no consumer (Gate #2,
+# S8 run 1 on 2026-12-05). Wait until every partition of each group has a live owner.
+function Wait-ConsumersAssigned([string[]]$groups, [int]$partitions = 3, [int]$seconds = 120) {
+    $deadline = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $deadline) {
+        $missing = @()
+        foreach ($g in $groups) {
+            $out = Invoke-Kafka @('/opt/kafka/bin/kafka-consumer-groups.sh', '--bootstrap-server', 'kafka:19092', '--describe', '--group', $g)
+            $n = Count-AssignedPartitions $out $g
+            if ($n -lt $partitions) { $missing += "$g=$n/$partitions" }
+        }
+        if ($missing.Count -eq 0) { return $true }
+        Start-Sleep -Seconds 2
+    }
+    throw "consumer groups not assigned within $seconds s: $($missing -join ', ')"
+}
+
 function Invoke-Http([string]$Method, [string]$Url, [string]$Token, [hashtable]$Headers, [string]$Body) {
     $h = @{}
     if ($Token) { $h['Authorization'] = "Bearer $Token" }

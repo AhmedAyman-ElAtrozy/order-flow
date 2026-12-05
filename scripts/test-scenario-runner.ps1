@@ -10,6 +10,8 @@
      and the service starts.
   3. Wait-HookExit on a service whose hook never fires: the service is killed by its PID
      file and the run aborts with "HOOKTIMEOUT: hook did not fire within N s".
+  4. Count-AssignedPartitions (what Ensure-Up waits on before any fault) on real
+     kafka-consumer-groups --describe output shapes.
   The gateway is stopped by its PID file at the end. Needs the compose stack (Postgres,
   Redis) and a built gateway (kill-restart.ps1 build).
 #>
@@ -28,6 +30,27 @@ function Check([string]$what, [bool]$ok, [string]$detail) {
     Write-Host ("{0} {1}: {2}" -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $what, $detail) -ForegroundColor $c
     if (-not $ok) { $script:fail++ }
 }
+
+# 4. Count-AssignedPartitions (Ensure-Up waits on it): the S8 run-1 failure of 2026-12-05
+#    was a fault injected while the inventory group still waited for a killed member's
+#    session to expire (CONSUMER-ID "-"). Real --describe output shapes:
+$noMembers = @(
+    "Consumer group 'inventory-orders' has no active members.",
+    '',
+    'GROUP            TOPIC               PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID     HOST            CLIENT-ID',
+    'inventory-orders orderflow.orders.v1 0          6265            6265            0               -               -               -',
+    'inventory-orders orderflow.orders.v1 1          6110            6110            0               -               -               -',
+    'inventory-orders orderflow.orders.v1 2          6332            6340            8               -               -               -')
+$partial = @(
+    'GROUP            TOPIC               PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID                                          HOST            CLIENT-ID',
+    'inventory-orders orderflow.orders.v1 0          6265            6265            0               consumer-inventory-orders-1-4f0e8f1c-0e0b-4a1e-9f13 /172.18.0.1     consumer-inventory-orders-1',
+    'inventory-orders orderflow.orders.v1 1          6110            6110            0               consumer-inventory-orders-2-a1b2c3d4-0e0b-4a1e-9f13 /172.18.0.1     consumer-inventory-orders-2',
+    'inventory-orders orderflow.orders.v1 2          6332            6340            8               -                                                    -               -')
+$all = $partial[0..2] + @('inventory-orders orderflow.orders.v1 2          6332            6340            8               consumer-inventory-orders-3-99ee  /172.18.0.1     consumer-inventory-orders-3')
+Check 'no active members counts 0 assigned' ((Count-AssignedPartitions $noMembers 'inventory-orders') -eq 0) "got $(Count-AssignedPartitions $noMembers 'inventory-orders')"
+Check 'a partition without a member is not assigned' ((Count-AssignedPartitions $partial 'inventory-orders') -eq 2) "got $(Count-AssignedPartitions $partial 'inventory-orders')"
+Check 'all partitions with members count 3' ((Count-AssignedPartitions $all 'inventory-orders') -eq 3) "got $(Count-AssignedPartitions $all 'inventory-orders')"
+Check 'another group''s rows are ignored' ((Count-AssignedPartitions $all 'orchestrator-inventory') -eq 0) "got $(Count-AssignedPartitions $all 'orchestrator-inventory')"
 
 if (Get-SvcProcess 'gateway') { throw 'gateway already running; stop it first (kill-restart.ps1 kill gateway)' }
 try {

@@ -63,6 +63,11 @@ function Ensure-Up {
     foreach ($n in @('inventory', 'orchestrator', 'gateway')) {
         if (-not (Get-SvcProcess $n)) { Start-Svc $n | Out-Null }
     }
+    # Every scenario injects its fault at a fixed order number and assumes both consumers
+    # are reading by then. After a kill -9 (between scenarios) the group waits out the
+    # dead member's session first, so wait for live owners of all partitions.
+    $waited = Measure-Command { Wait-ConsumersAssigned @('inventory-orders', 'orchestrator-inventory') | Out-Null }
+    if ($waited.TotalSeconds -ge 3) { Write-Host ("    consumer groups assigned after {0:N0} s" -f $waited.TotalSeconds) }
 }
 
 function Login([string]$user) {
