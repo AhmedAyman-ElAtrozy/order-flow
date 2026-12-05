@@ -15,7 +15,7 @@ Covers Tasks 13 to 18. Status as of 2026-12-03 (updated after Gate #2). Decision
 
 ## Scenarios
 
-**16 of 16 runs PASS.** True run counts per scenario (every row below is from the final code): S1 3, S2 3, S3 3, S3b 3, S4 3, S5 1.
+**17 of 17 runs PASS.** True run counts per scenario (every row below is from the final code): S1 3, S2 3, S3 3, S3b 3, S4 3, S5 1, S6 1.
 
 Which code each run used: the service code is the same for every row (last service change `06fedde`, the gateway pool fix; the orchestrator is the `-tags testhooks` build of that code). Only the scenario runner differs: S1, S2, S3 and S3b ran 3 times each in one invocation at runner `088c9d9`; S4 (3 runs) and S5 run 1 ran one run per invocation at runner `babdfb4` (a hook that does not fire fails the run; per-run logs); S5 was not repeated because the machine ran short of memory, and S6, S7 and S8 ran once each, followed by the invariant self-test, at runner `9f2f350` (2.5 GB free-memory floor), as agreed: one run per scenario unless it fails. Services were stopped by PID file and dangling images pruned between scenarios. All five invariants run after every run; I3 includes the topic-vs-outbox check. A hook that does not halt its service within the wait fails the run ("hook did not fire within N s"); every process's log of a run is kept under .run/logs/<scenario>-run<N>/. Earlier evidence NOT counted in this table: S3b 3/3 and one S8 trial before the final matrix, and the 3-run matrix on the pre-Gate-#2 code (PR #19).
 
@@ -51,6 +51,7 @@ What each scenario does:
 | S4 | 2 | PASS | inventory consumer + orchestrator consumer (hooks: halt after DB commit, before offset commit) | haltedInventory=True haltedOrchestrator=True redeliveredDuplicates: inventory=3 orchestrator=1 created=46 cancels=[200 x8] | 59 | I1=PASS I2=PASS I3=PASS I4=PASS I5=PASS |
 | S4 | 3 | PASS | inventory consumer + orchestrator consumer (hooks: halt after DB commit, before offset commit) | haltedInventory=True haltedOrchestrator=True redeliveredDuplicates: inventory=3 orchestrator=1 created=46 cancels=[200 x8] | 60 | I1=PASS I2=PASS I3=PASS I4=PASS I5=PASS |
 | S5 | 1 | PASS | kafka container (docker compose restart, at order 25) | created=50 cancels=[200 x8] | 43 | I1=PASS I2=PASS I3=PASS I4=PASS I5=PASS |
+| S6 | 1 | PASS | both consumer groups reset to earliest (services stopped, then restarted) | recordsReplayed=8898 snapshotUnchanged=True earlierRunsStillPass=True(1) | 26 | I1=PASS I2=PASS I3=PASS I4=PASS I5=PASS |
 
 Invariant numbers per run:
 
@@ -72,6 +73,11 @@ Invariant numbers per run:
 | S4 | 2 | skus=5 violations=0 [initial/available+held: A=60/47+13 B=60/48+12 C=60/45+15 D=8/0+8 E=3/0+3] | orders=46 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=46 | unpublished orders=0 inventory=0 topic: outboxIds=107 records=107 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=0 envelopes=107 invalid=0 | orders=46 [reserved=26 rejected=12 cancelled=8] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0 | Order* events=54 in inventory inbox=54; Inventory* events=53 in orchestrator inbox=53; dup inbox ids (PK,sanity) inventory=0 orchestrator=0 |
 | S4 | 3 | skus=5 violations=0 [initial/available+held: A=60/47+13 B=60/50+10 C=60/48+12 D=8/0+8 E=3/0+3] | orders=46 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=46 | unpublished orders=0 inventory=0 topic: outboxIds=105 records=105 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=0 envelopes=105 invalid=0 | orders=46 [reserved=25 rejected=13 cancelled=8] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0 | Order* events=54 in inventory inbox=54; Inventory* events=51 in orchestrator inbox=51; dup inbox ids (PK,sanity) inventory=0 orchestrator=0 |
 | S5 | 1 | skus=5 violations=0 [initial/available+held: A=60/45+15 B=60/47+13 C=60/37+23 D=8/0+8 E=3/0+3] | orders=50 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=50 | unpublished orders=0 inventory=0 topic: outboxIds=114 records=114 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=0 envelopes=114 invalid=0 | orders=50 [reserved=33 rejected=9 cancelled=8] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0 | Order* events=58 in inventory inbox=58; Inventory* events=56 in orchestrator inbox=56; dup inbox ids (PK,sanity) inventory=0 orchestrator=0 |
+| S6 | 1 | skus=5 violations=0 [initial/available+held: A=60/42+18 B=60/43+17 C=60/32+28 D=8/5+3 E=3/0+3] | orders=50 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=50 | unpublished orders=0 inventory=0 topic: outboxIds=116 records=116 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=0 envelopes=116 invalid=0 | orders=50 [reserved=37 rejected=5 cancelled=8] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0 | Order* events=58 in inventory inbox=58; Inventory* events=58 in orchestrator inbox=58; dup inbox ids (PK,sanity) inventory=0 orchestrator=0 |
+
+Container memory measured before the heaviest scenarios:
+
+- Before S6 (`docker stats --no-stream`): orderflow-postgres-1: 31.46MiB / 7.682GiB (0.40%); orderflow-kafka-1: 1.097GiB / 7.682GiB (14.29%)
 
 ## Invariants (checked after every run, per run)
 
