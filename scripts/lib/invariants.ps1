@@ -17,16 +17,27 @@
       RESERVED (or COMMITTED) reservation; RELEASED <-> one InventoryReleased row
   I5  inboxes: every Order* event of the run is in inventory.processed_events once,
       every Inventory* event of the run is in orders.processed_events once
+  I6  (Task 24) every CONFIRMED order: exactly one CONFIRMED payment attempt, exactly
+      one payments.charges row, and Inventory's reservation COMMITTED
+  I7  (Task 24) no CANCELLED order has a charge; no charge for an order that is not
+      CONFIRMED, except orders still PAYMENT_PENDING / PAYMENT_UNKNOWN (listed, not failed)
+  I8  (Task 24) the attempt of a final order is final; no attempt INITIATING when
+      idle; every DELIVERED adapter callback of the run is in orders.callback_inbox;
+      duplicate provider_event_id in callback_inbox (sanity: PRIMARY KEY)
 
   Which checks can actually fail (Gate #2): some counters are guaranteed by a
   database constraint and are kept only as sanity output, never as evidence:
     - I2 multiReservation      reservations.order_id is UNIQUE
     - I5 dup inbox ids         processed_events.event_id is the PRIMARY KEY (both)
     - outbox duplicate ids     outbox.event_id is UNIQUE (both); removed from I3
+    - I8 dupInboxIds           callback_inbox.provider_event_id is the PRIMARY KEY
+  (I6's "at most one charge" is also guaranteed by charges.attempt_id PRIMARY KEY and
+  one attempt per order, but I6 counts "exactly one", so a MISSING charge fails it.)
   Everything else is a real check of behaviour: I1 (arithmetic over stock and
   reservations), I2 multiAnswer (no UNIQUE on answers), I3 unpublished rows,
-  topic-vs-outbox (a)/(b) and envelope validity, all of I4, and I5 coverage
-  (every event of one service is in the other's inbox).
+  topic-vs-outbox (a)/(b) and envelope validity, all of I4, I5 coverage
+  (every event of one service is in the other's inbox), I6, I7, and I8's open
+  attempts, INITIATING and delivered-not-received counters.
 #>
 
 # Topic vs outbox for the run's orders (part of I3). Reads both topics from the
@@ -190,6 +201,61 @@ SELECT (SELECT count(*) FROM orders.outbox ob JOIN so ON ob.msg_key = so.order_i
 "@)[0] -split '\|'
     $ok5 = ($r5[0] -eq $r5[1] -and $r5[2] -eq $r5[3] -and [int]$r5[4] -eq 0 -and [int]$r5[5] -eq 0)
     Report 'I5 inbox = distinct events handled' $ok5 "Order* events=$($r5[0]) in inventory inbox=$($r5[1]); Inventory* events=$($r5[2]) in orchestrator inbox=$($r5[3]); dup inbox ids (PK,sanity) inventory=$($r5[4]) orchestrator=$($r5[5])"
+
+    # ---- Week 4: payments (Task 24). Same run scope (the run's SKUs). ----------------
+
+    # I6 every CONFIRMED order: exactly one CONFIRMED payment attempt, exactly one
+    # charge row at the adapter (the money ledger), and Inventory's reservation COMMITTED.
+    $r6 = (Invoke-AdminSql @"
+$scope,
+c AS (SELECT o.id FROM orders.orders o JOIN so ON so.order_id = o.id WHERE o.status = 'CONFIRMED')
+SELECT count(*),
+  count(*) FILTER (WHERE (SELECT count(*) FROM orders.payment_attempts p WHERE p.order_id = c.id AND p.status = 'CONFIRMED') <> 1),
+  count(*) FILTER (WHERE (SELECT count(*) FROM payments.charges ch JOIN payments.payments pp ON pp.attempt_id = ch.attempt_id
+                          WHERE pp.order_id = c.id) <> 1),
+  count(*) FILTER (WHERE (SELECT r.status FROM inventory.reservations r WHERE r.order_id = c.id) IS DISTINCT FROM 'COMMITTED')
+FROM c;
+"@)[0] -split '\|'
+    Report 'I6 confirmed = one confirmed attempt + one charge + committed' ([int]$r6[1] + [int]$r6[2] + [int]$r6[3] -eq 0) `
+        "confirmed=$($r6[0]) violations: attemptNotOneConfirmed=$($r6[1]) chargesNotOne=$($r6[2]) reservationNotCommitted=$($r6[3])"
+
+    # I7 no money for an order that did not get it: no CANCELLED order has a charge,
+    # and no charge exists for an order that is not CONFIRMED, except orders still
+    # waiting on the payment (PAYMENT_PENDING / PAYMENT_UNKNOWN), which are LISTED.
+    $r7 = (Invoke-AdminSql @"
+$scope,
+oo AS (SELECT o.id, o.status FROM orders.orders o JOIN so ON so.order_id = o.id),
+ch AS (SELECT pp.order_id, count(*) AS n FROM payments.charges c JOIN payments.payments pp ON pp.attempt_id = c.attempt_id
+        GROUP BY pp.order_id)
+SELECT count(*) FILTER (WHERE oo.status = 'CANCELLED' AND COALESCE(ch.n, 0) > 0),
+       count(*) FILTER (WHERE oo.status NOT IN ('CONFIRMED', 'PAYMENT_PENDING', 'PAYMENT_UNKNOWN') AND COALESCE(ch.n, 0) > 0),
+       count(*) FILTER (WHERE oo.status IN ('PAYMENT_PENDING', 'PAYMENT_UNKNOWN') AND COALESCE(ch.n, 0) > 0)
+FROM oo LEFT JOIN ch ON ch.order_id = oo.id;
+"@)[0] -split '\|'
+    Report 'I7 no charge without a confirmed order' ([int]$r7[0] + [int]$r7[1] -eq 0) `
+        "violations: cancelledWithCharge=$($r7[0]) chargeNotConfirmed=$($r7[1]); listed (charged, outcome still open)=$($r7[2])"
+
+    # I8 payment bookkeeping: an attempt of a final order is final; no attempt is
+    # INITIATING when the system is idle; every DELIVERED adapter callback reached the
+    # Orchestrator's callback_inbox. Duplicate provider_event_id in callback_inbox can
+    # never happen (PRIMARY KEY): that counter is a sanity check, not evidence.
+    $r8 = (Invoke-AdminSql @"
+$scope
+SELECT
+  (SELECT count(*) FROM orders.payment_attempts p JOIN orders.orders o ON o.id = p.order_id JOIN so ON so.order_id = o.id
+    WHERE o.status IN ('CONFIRMED', 'CANCELLED', 'REJECTED_OUT_OF_STOCK') AND p.status NOT IN ('CONFIRMED', 'FAILED')),
+  (SELECT count(*) FROM orders.payment_attempts p JOIN so ON so.order_id = p.order_id WHERE p.status = 'INITIATING'),
+  (SELECT count(*) FROM payments.callbacks cb JOIN payments.payments pp ON pp.attempt_id = cb.attempt_id
+     JOIN so ON so.order_id = pp.order_id
+    WHERE cb.status = 'DELIVERED'
+      AND NOT EXISTS (SELECT 1 FROM orders.callback_inbox ci WHERE ci.provider_event_id = cb.provider_event_id)),
+  (SELECT count(*) - count(DISTINCT provider_event_id) FROM orders.callback_inbox),
+  (SELECT count(*) FROM orders.payment_attempts p JOIN so ON so.order_id = p.order_id),
+  (SELECT count(*) FROM payments.callbacks cb JOIN payments.payments pp ON pp.attempt_id = cb.attempt_id
+     JOIN so ON so.order_id = pp.order_id WHERE cb.status = 'DELIVERED');
+"@)[0] -split '\|'
+    Report 'I8 attempts final, none INITIATING, delivered callbacks received' ([int]$r8[0] + [int]$r8[1] + [int]$r8[2] + [int]$r8[3] -eq 0) `
+        "attempts=$($r8[4]) delivered callbacks=$($r8[5]) violations: openAttemptOnFinalOrder=$($r8[0]) initiating=$($r8[1]) deliveredNotInInbox=$($r8[2]) dupInboxIds(PK,sanity)=$($r8[3])"
 
     return $results
 }
