@@ -52,6 +52,9 @@ func TestRunServesAndShutsDownGracefully(t *testing.T) {
 	t.Setenv("CONSUMER_ENABLED", "false")
 	// And the expiry worker: it must not expire other tests' (or demo) orders.
 	t.Setenv("EXPIRY_ENABLED", "false")
+	// And the payment initiator: it must not pay other tests' (or demo) orders.
+	// internal/workers/payment tests cover it.
+	t.Setenv("PAYMENT_INITIATOR_ENABLED", "false")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)

@@ -12,7 +12,7 @@ func lookupFrom(m map[string]string) func(string) (string, bool) {
 }
 
 func TestDefaults(t *testing.T) {
-	cfg, err := LoadFrom(lookupFrom(map[string]string{"ORDERS_DB_PASSWORD": "x"}))
+	cfg, err := LoadFrom(lookupFrom(map[string]string{"ORDERS_DB_PASSWORD": "x", "PAYMENT_SERVICE_TOKEN": testToken}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestDefaults(t *testing.T) {
 
 func TestRelaySettings(t *testing.T) {
 	cfg, err := LoadFrom(lookupFrom(map[string]string{
-		"ORDERS_DB_PASSWORD": "x", "KAFKA_BROKERS": "kafka:19092, other:9092", "RELAY_ENABLED": "false",
+		"ORDERS_DB_PASSWORD": "x", "PAYMENT_SERVICE_TOKEN": testToken, "KAFKA_BROKERS": "kafka:19092, other:9092", "RELAY_ENABLED": "false",
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -44,13 +44,13 @@ func TestRelaySettings(t *testing.T) {
 	if len(cfg.Relay.Brokers) != 2 || cfg.Relay.Brokers[1] != "other:9092" || cfg.Relay.Enabled {
 		t.Errorf("relay %+v", cfg.Relay)
 	}
-	if _, err := LoadFrom(lookupFrom(map[string]string{"ORDERS_DB_PASSWORD": "x", "RELAY_ENABLED": "maybe"})); err == nil {
+	if _, err := LoadFrom(lookupFrom(map[string]string{"ORDERS_DB_PASSWORD": "x", "PAYMENT_SERVICE_TOKEN": testToken, "RELAY_ENABLED": "maybe"})); err == nil {
 		t.Error("RELAY_ENABLED=maybe must fail")
 	}
 }
 
 func TestInvalidDuration(t *testing.T) {
-	_, err := LoadFrom(lookupFrom(map[string]string{"ORDERS_DB_PASSWORD": "x", "JWT_LEEWAY": "soon"}))
+	_, err := LoadFrom(lookupFrom(map[string]string{"ORDERS_DB_PASSWORD": "x", "PAYMENT_SERVICE_TOKEN": testToken, "JWT_LEEWAY": "soon"}))
 	if err == nil || !strings.Contains(err.Error(), "JWT_LEEWAY") {
 		t.Fatalf("err = %v", err)
 	}
@@ -64,7 +64,7 @@ func TestPasswordRequired(t *testing.T) {
 }
 
 func TestInvalidInteger(t *testing.T) {
-	_, err := LoadFrom(lookupFrom(map[string]string{"ORDERS_DB_PASSWORD": "x", "ORDERS_DB_PORT": "99999"}))
+	_, err := LoadFrom(lookupFrom(map[string]string{"ORDERS_DB_PASSWORD": "x", "PAYMENT_SERVICE_TOKEN": testToken, "ORDERS_DB_PORT": "99999"}))
 	if err == nil || !strings.Contains(err.Error(), "ORDERS_DB_PORT") {
 		t.Fatalf("err = %v", err)
 	}
@@ -76,5 +76,35 @@ func TestConnStringEscapesPassword(t *testing.T) {
 	want := "postgres://orders_svc:p%40ss%2Fw%3Ard@postgres:5432/orderflow?sslmode=disable"
 	if got != want {
 		t.Fatalf("got %s, want %s", got, want)
+	}
+}
+
+const testToken = "test-service-token-0123456789"
+
+func TestPaymentDefaults(t *testing.T) {
+	cfg, err := LoadFrom(lookupFrom(map[string]string{"ORDERS_DB_PASSWORD": "x", "PAYMENT_SERVICE_TOKEN": testToken}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Payment{
+		InitiatorEnabled: true, AdapterURL: "http://payment-adapter:8080", ServiceToken: testToken,
+		CallbackURL: "http://order-orchestrator:8080/internal/payment-callbacks", Timeout: 3 * time.Second,
+		Interval: 500 * time.Millisecond, Concurrency: 4, ResumeAfter: 20 * time.Second, ResumeMaxTries: 5,
+		PendingCheckAfter: 2 * time.Minute, UnknownCheckAfter: 5 * time.Second,
+	}
+	if cfg.Payment != want {
+		t.Errorf("payment defaults\n got %+v\nwant %+v", cfg.Payment, want)
+	}
+}
+
+func TestServiceTokenRequiredOnlyWhenInitiatorEnabled(t *testing.T) {
+	for _, tok := range []string{"", "short-token"} {
+		_, err := LoadFrom(lookupFrom(map[string]string{"ORDERS_DB_PASSWORD": "x", "PAYMENT_SERVICE_TOKEN": tok}))
+		if !errors.Is(err, ErrMissing) || !strings.Contains(err.Error(), "PAYMENT_SERVICE_TOKEN") {
+			t.Errorf("token %q: err = %v, want ErrMissing naming PAYMENT_SERVICE_TOKEN", tok, err)
+		}
+	}
+	if _, err := LoadFrom(lookupFrom(map[string]string{"ORDERS_DB_PASSWORD": "x", "PAYMENT_INITIATOR_ENABLED": "false"})); err != nil {
+		t.Errorf("initiator disabled needs no token: %v", err)
 	}
 }

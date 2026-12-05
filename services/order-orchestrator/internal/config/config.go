@@ -117,6 +117,33 @@ type Expiry struct {
 	Batch    int
 }
 
+// Payment is the payment initiation worker and the adapter client (Task 20).
+//
+//	PAYMENT_INITIATOR_ENABLED      default true
+//	PAYMENT_ADAPTER_URL            default http://payment-adapter:8080 (dev.ps1: http://127.0.0.1:8083)
+//	PAYMENT_SERVICE_TOKEN          required when the initiator is enabled, >= 16 chars (from .env)
+//	PAYMENT_CALLBACK_URL           default http://order-orchestrator:8080/internal/payment-callbacks
+//	PAYMENT_TIMEOUT                default 3s (rule 11: a timeout is UNKNOWN, never FAILED)
+//	PAYMENT_INITIATOR_INTERVAL     default 500ms (idle wait when there is nothing to initiate)
+//	PAYMENT_INITIATOR_CONCURRENCY  default 4 (goroutines per instance; instances are safe too)
+//	PAYMENT_RESUME_AFTER           default 20s (an INITIATING attempt older than this is resumed, same attemptId)
+//	PAYMENT_RESUME_MAX_TRIES       default 5 (calls before a stuck INITIATING attempt becomes UNKNOWN)
+//	PAYMENT_PENDING_CHECK_AFTER    default 2m (a PENDING attempt is reconciled after this: callbacks can be lost)
+//	PAYMENT_UNKNOWN_CHECK_AFTER    default 5s (first reconciliation of an UNKNOWN attempt)
+type Payment struct {
+	InitiatorEnabled  bool
+	AdapterURL        string
+	ServiceToken      string
+	CallbackURL       string
+	Timeout           time.Duration
+	Interval          time.Duration
+	Concurrency       int
+	ResumeAfter       time.Duration
+	ResumeMaxTries    int
+	PendingCheckAfter time.Duration
+	UnknownCheckAfter time.Duration
+}
+
 // Config is the whole Orchestrator configuration.
 type Config struct {
 	DB       DB
@@ -125,6 +152,7 @@ type Config struct {
 	Relay    Relay
 	Consumer Consumer
 	Expiry   Expiry
+	Payment  Payment
 }
 
 // ErrMissing is returned when a required variable is unset or empty.
@@ -179,6 +207,22 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 			Interval: r.duration("ORDER_EXPIRY_INTERVAL", 30*time.Second),
 			Batch:    r.integer("ORDER_EXPIRY_BATCH", 100, 1, 10000),
 		},
+		Payment: Payment{
+			InitiatorEnabled:  r.boolean("PAYMENT_INITIATOR_ENABLED", true),
+			AdapterURL:        r.str("PAYMENT_ADAPTER_URL", "http://payment-adapter:8080"),
+			CallbackURL:       r.str("PAYMENT_CALLBACK_URL", "http://order-orchestrator:8080/internal/payment-callbacks"),
+			Timeout:           r.duration("PAYMENT_TIMEOUT", 3*time.Second),
+			Interval:          r.duration("PAYMENT_INITIATOR_INTERVAL", 500*time.Millisecond),
+			Concurrency:       r.integer("PAYMENT_INITIATOR_CONCURRENCY", 4, 1, 64),
+			ResumeAfter:       r.duration("PAYMENT_RESUME_AFTER", 20*time.Second),
+			ResumeMaxTries:    r.integer("PAYMENT_RESUME_MAX_TRIES", 5, 1, 100),
+			PendingCheckAfter: r.duration("PAYMENT_PENDING_CHECK_AFTER", 2*time.Minute),
+			UnknownCheckAfter: r.duration("PAYMENT_UNKNOWN_CHECK_AFTER", 5*time.Second),
+		},
+	}
+	cfg.Payment.ServiceToken = r.str("PAYMENT_SERVICE_TOKEN", "")
+	if cfg.Payment.InitiatorEnabled && len(cfg.Payment.ServiceToken) < 16 {
+		r.errs = append(r.errs, fmt.Errorf("%w: PAYMENT_SERVICE_TOKEN (at least 16 characters; or PAYMENT_INITIATOR_ENABLED=false)", ErrMissing))
 	}
 	if len(r.errs) > 0 {
 		return Config{}, errors.Join(r.errs...)
