@@ -8,6 +8,11 @@
     .\scripts\scenarios.ps1                   # all scenarios, 3 runs each
     .\scripts\scenarios.ps1 -Scenario S3 -Runs 1
     .\scripts\scenarios.ps1 -Scenario S1,S2 -Out scenario-results-chunkA.md
+    .\scripts\scenarios.ps1 -Scenario S4 -Runs 1 -StartRun 2 -Out scenario-results-S4-r2.md
+
+  A hook that does not halt its service within the wait fails the run ("hook did not fire
+  within N s"); the service is killed by its PID file first. Every process's log of a run
+  is kept in .run\logs\<scenario>-run<N>\.
 
   Each run seeds 5 fresh SKUs (prefix SKU-S<n>R<run>-<rand>-; two of them scarce, so
   some orders are rejected), creates a burst of 50 orders through the gateway
@@ -35,6 +40,8 @@ param(
     [ValidateSet('S1', 'S2', 'S3', 'S3b', 'S4', 'S5', 'S6', 'S7', 'S8', 'all')]
     [string[]]$Scenario = @('all'),
     [int]$Runs = 3,
+    # first run number (to run one run per invocation: -Runs 1 -StartRun 2)
+    [int]$StartRun = 1,
     [int]$Orders = 50,
     [int]$IdleTimeout = 300,
     # file name under .run\; rewritten after every run so a crash keeps finished rows
@@ -153,6 +160,17 @@ function Count-LogLines([string]$name, [string]$pattern) {
     return @(Select-String -Path $f -Pattern $pattern -SimpleMatch).Count
 }
 
+# Wait-HookExit: a test hook must halt the service by itself. If it does not within
+# $seconds, the service is killed by its PID file (so a second copy is never started next
+# to it) and the run is aborted as FAIL "hook did not fire within N s": without the halt
+# the run proves nothing, so it may never pass.
+function Wait-HookExit([string]$name, [int]$seconds) {
+    if (Wait-SvcExit $name $seconds) { return $true }
+    Write-Host "    hook of $name did not fire within $seconds s: killing it by its PID file" -ForegroundColor Yellow
+    Kill-Svc $name
+    throw "HOOKTIMEOUT: hook did not fire within $seconds s ($name)"
+}
+
 function Record($s, $run, $data, $killed, $evidence, $idle) {
     $r = Test-Invariants $data.prefix $data.initial
     $ok = @($r.Values | Where-Object { -not $_.ok }).Count -eq 0
@@ -195,7 +213,7 @@ function S3($run) {
     $data = New-RunData 'S3' $run
     $t = @{ alice = (Login 'alice'); bob = (Login 'bob') }
     $script:halted = $false
-    $burst = New-Burst $data $t @{ 30 = { $script:halted = Wait-SvcExit 'inventory' 60; Start-Svc 'inventory' | Out-Null } }
+    $burst = New-Burst $data $t @{ 30 = { $script:halted = Wait-HookExit 'inventory' 60; Start-Svc 'inventory' | Out-Null } }
     $c = Invoke-Cancels $burst $t 8
     $idle = Wait-Idle $data.prefix
     # Duplicates on orderflow.inventory.v1 for this run's events (allowed; the Orchestrator dedupes).
@@ -204,6 +222,7 @@ function S3($run) {
     $dups = 0
     foreach ($id in $ids) { if (@($topic | Where-Object { $_ -like "*$id*" }).Count -gt 1) { $dups++ } }
     Record 'S3' $run $data 'inventory relay (hook: halt between send and mark)' "halted=$($script:halted) eventsSentTwice=$dups created=$($burst.made.Count) cancels=[$c]" $idle
+    if (-not $script:halted) { $script:Table[$script:Table.Count - 1].Result = 'FAIL' }
 }
 
 # S3b (Gate #2): the ORCHESTRATOR relay halts between the broker ack and published_at
@@ -218,7 +237,7 @@ function S3b($run) {
     $script:halted = $false
     $burst = New-Burst $data $t @{
         20 = { Kill-Svc 'orchestrator'; Start-Svc 'orchestrator' @{ 'ORCHESTRATOR_TEST_HALT_BETWEEN_SEND_AND_MARK' = '1' } -NoWait | Out-Null }
-        30 = { $script:halted = Wait-SvcExit 'orchestrator' 90; Start-Svc 'orchestrator' | Out-Null }
+        30 = { $script:halted = Wait-HookExit 'orchestrator' 90; Start-Svc 'orchestrator' | Out-Null }
     }
     $c = Invoke-Cancels $burst $t 8
     $idle = Wait-Idle $data.prefix
@@ -241,15 +260,16 @@ function S4($run) {
     Start-Svc 'inventory' @{} @('inventory.test.fail-after-commit=true', 'inventory.test.fail-after-commit-mode=halt') | Out-Null
     $script:h1 = $false; $script:h2 = $false
     $burst = New-Burst $data $t @{
-        10 = { $script:h1 = Wait-SvcExit 'inventory' 60; Start-Svc 'inventory' | Out-Null }
+        10 = { $script:h1 = Wait-HookExit 'inventory' 60; Start-Svc 'inventory' | Out-Null }
         20 = { Kill-Svc 'orchestrator'; Start-Svc 'orchestrator' @{ 'ORCHESTRATOR_TEST_HALT_AFTER_DB_COMMIT' = '1' } -NoWait | Out-Null }
-        30 = { $script:h2 = Wait-SvcExit 'orchestrator' 90; Start-Svc 'orchestrator' | Out-Null }
+        30 = { $script:h2 = Wait-HookExit 'orchestrator' 90; Start-Svc 'orchestrator' | Out-Null }
     }
     $c = Invoke-Cancels $burst $t 8
     $idle = Wait-Idle $data.prefix
     $invDup = (Count-LogLines 'inventory' 'duplicate OrderCreated skipped')
     $orchDup = (Count-LogLines 'orchestrator' 'duplicate event skipped (inbox)')
     Record 'S4' $run $data 'inventory consumer + orchestrator consumer (hooks: halt after DB commit, before offset commit)' "haltedInventory=$($script:h1) haltedOrchestrator=$($script:h2) redeliveredDuplicates: inventory=$invDup orchestrator=$orchDup created=$($burst.made.Count) cancels=[$c]" $idle
+    if (-not $script:h1 -or -not $script:h2) { $script:Table[$script:Table.Count - 1].Result = 'FAIL' }
 }
 
 function S5($run) {
@@ -413,13 +433,21 @@ function Write-Results {
 $list = if ($Scenario -contains 'all') { @('S1', 'S2', 'S3', 'S3b', 'S4', 'S5', 'S6', 'S7', 'S8') } else { @($Scenario) }
 try {
     foreach ($s in $list) {
-        for ($run = 1; $run -le $Runs; $run++) {
+        for ($run = $StartRun; $run -lt $StartRun + $Runs; $run++) {
             Write-Host "==> $s run $run" -ForegroundColor Cyan
+            # every process of this run keeps its log here (Start-Svc copies the old log before a restart)
+            $script:LogArchiveDir = Join-Path $script:RunDir "logs\$s-run$run"
             try { & $s $run } catch {
-                Write-Host "    ERROR: $_" -ForegroundColor Red
-                [void]$script:Table.Add([pscustomobject]@{ Scenario = $s; Run = $run; Result = 'ERROR'; Killed = ''; Evidence = "$_"; IdleS = ''; Invariants = ''; I1 = ''; I2 = ''; I3 = ''; I4 = ''; I5 = ''; Prefix = '' })
+                $msg = "$_"
+                $result = 'ERROR'
+                if ($msg -like 'HOOKTIMEOUT: *') { $result = 'FAIL'; $msg = $msg.Substring(13) }
+                Write-Host "    $result`: $msg" -ForegroundColor Red
+                [void]$script:Table.Add([pscustomobject]@{ Scenario = $s; Run = $run; Result = $result; Killed = ''; Evidence = $msg; IdleS = ''; Invariants = ''; I1 = ''; I2 = ''; I3 = ''; I4 = ''; I5 = ''; Prefix = '' })
+                # A failed run may leave a hooked service behind: restart all three clean.
+                foreach ($n in @('gateway', 'orchestrator', 'inventory')) { Save-SvcLogs $n; Kill-Svc $n }
                 Ensure-Up
             }
+            foreach ($n in @('inventory', 'orchestrator', 'gateway')) { Save-SvcLogs $n }
             [void](Write-Results)
         }
     }

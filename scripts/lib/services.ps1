@@ -81,7 +81,15 @@ function Build-Services {
 # Start-Svc starts one service with its env (+ $extraEnv, + Java -D $props)
 # and waits until it answers. Env vars are set for the child only.
 function Start-Svc([string]$name, [hashtable]$extraEnv = @{}, [string[]]$props = @(), [int]$readySeconds = 120, [switch]$NoWait) {
-    if (Get-SvcProcess $name) { throw "$name is already running (pid $((Get-SvcProcess $name).Id))" }
+    # Refuse only after checking the PID file against a live process with the right name,
+    # and say which PID it was. A stale PID file is removed, never acted on.
+    $pf = Pid-File $name
+    if (Test-Path $pf) {
+        $live = Get-SvcProcess $name
+        if ($live) { throw "$name is already running: $pf holds pid $($live.Id), a live $($live.ProcessName) process; refusing to start a second copy" }
+        Write-Host "    $name PID file held pid $((Get-Content $pf -TotalCount 1)), not a live $($script:Services[$name].Process) process: stale, removed"
+        Remove-Item $pf -ErrorAction SilentlyContinue
+    }
     $dev = Get-DevEnv
     $envVars = @{}
     switch ($name) {
@@ -134,6 +142,9 @@ function Start-Svc([string]$name, [hashtable]$extraEnv = @{}, [string[]]$props =
             $seed = Start-Process -FilePath 'node' -ArgumentList 'dist/users/seed.cli.js' -WorkingDirectory $dir -NoNewWindow -PassThru -Wait
         }
         $log = Join-Path $script:RunDir "$name.log"
+        # Keep the previous process's logs: when $script:LogArchiveDir is set (scenarios set
+        # it to .run\logs\<scenario>-run<N>), copy them there before the restart overwrites them.
+        if ($script:LogArchiveDir) { Save-SvcLogs $name }
         $params = @{ FilePath = $file; WorkingDirectory = $dir; NoNewWindow = $true; PassThru = $true
                      RedirectStandardOutput = $log; RedirectStandardError = (Join-Path $script:RunDir "$name.err.log") }
         if ($args2.Count -gt 0) { $params['ArgumentList'] = $args2 }
@@ -154,6 +165,20 @@ function Start-Svc([string]$name, [hashtable]$extraEnv = @{}, [string[]]$props =
         Start-Sleep -Milliseconds 500
     }
     throw "$name not ready within $readySeconds s"
+}
+
+# Save-SvcLogs copies .run\<name>.log and .err.log into $script:LogArchiveDir with a
+# timestamp, so every process of a scenario run keeps its own log.
+function Save-SvcLogs([string]$name) {
+    if (-not $script:LogArchiveDir) { return }
+    New-Item -ItemType Directory -Force -Path $script:LogArchiveDir | Out-Null
+    $stamp = (Get-Date).ToString('HHmmss-fff')
+    foreach ($suffix in @('log', 'err.log')) {
+        $src = Join-Path $script:RunDir "$name.$suffix"
+        if ((Test-Path $src) -and (Get-Item $src).Length -gt 0) {
+            Copy-Item $src (Join-Path $script:LogArchiveDir "$name-$stamp.$suffix") -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 # Kill-Svc: TerminateProcess on exactly the recorded PID (the Windows kill -9).
