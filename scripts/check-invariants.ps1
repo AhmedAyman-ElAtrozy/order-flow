@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Check the Task 18 invariants I1-I5 for one scenario run.
+  Check the invariants I1-I8 for one scenario run (I1-I5 Task 18, I6-I8 Task 24).
 
 .DESCRIPTION
     .\scripts\check-invariants.ps1 -Prefix SKU-S1R1-AB12-
@@ -15,7 +15,10 @@
   nowhere and requires I1 to FAIL, (2) moves one STOCK_RESERVED order to
   CANCELLED behind the system's back and requires I4 to FAIL, restoring the
   data after each step, (3) renames one published outbox event_id so it no longer
-  matches the topic and requires I3 to FAIL, then requires everything to PASS again.
+  matches the topic and requires I3 to FAIL; for a run with payments (Task 24) it
+  (4) deletes the charge of a CONFIRMED order (I6 must FAIL), (5) adds a charge to a
+  payment-failed CANCELLED order (I7 must FAIL), (6) puts the attempt of a CONFIRMED
+  order back to INITIATING (I8 must FAIL); then requires everything to PASS again.
   See scripts\lib\invariants.ps1 for the exact rules.
 #>
 [CmdletBinding()]
@@ -58,15 +61,19 @@ finally { Invoke-AdminSql "UPDATE inventory.stock SET available = available - 1 
 if ($f1 -contains 'I1') { Write-Host "    [PASS] +1 phantom unit on $sku is caught by I1 (failing: $($f1 -join ','))" -ForegroundColor Green }
 else { Write-Host "    [FAIL] +1 phantom unit on $sku was NOT caught" -ForegroundColor Red; $bad++ }
 
-$oid = (Invoke-AdminSql "SELECT o.id FROM orders.orders o WHERE o.status = 'STOCK_RESERVED' AND o.id IN (SELECT order_id FROM orders.order_items WHERE sku LIKE '$Prefix%') LIMIT 1;")[0]
+# 2) an order still holding stock (STOCK_RESERVED, or CONFIRMED since payments) is
+#    silently moved to CANCELLED: I4 must FAIL.
+$row2 = (Invoke-AdminSql "SELECT o.id || '|' || o.status FROM orders.orders o WHERE o.status IN ('STOCK_RESERVED', 'CONFIRMED') AND o.id IN (SELECT order_id FROM orders.order_items WHERE sku LIKE '$Prefix%') ORDER BY o.status DESC LIMIT 1;")[0]
+$oid = $null
+if ($row2) { $oid, $oldStatus = $row2 -split '\|' }
 if ($oid) {
     Invoke-AdminSql "UPDATE orders.orders SET status = 'CANCELLED' WHERE id = '$oid';" | Out-Null
     try { $f2 = Failed (Test-Invariants $Prefix $initial -Quiet) }
-    finally { Invoke-AdminSql "UPDATE orders.orders SET status = 'STOCK_RESERVED' WHERE id = '$oid';" | Out-Null }
+    finally { Invoke-AdminSql "UPDATE orders.orders SET status = '$oldStatus' WHERE id = '$oid';" | Out-Null }
     if ($f2 -contains 'I4') { Write-Host "    [PASS] a silently cancelled order still holding stock is caught by I4 (failing: $($f2 -join ','))" -ForegroundColor Green }
     else { Write-Host "    [FAIL] the tampered order $oid was NOT caught" -ForegroundColor Red; $bad++ }
 } else {
-    Write-Host '    [FAIL] no STOCK_RESERVED order in the run to tamper with' -ForegroundColor Red; $bad++
+    Write-Host '    [FAIL] no STOCK_RESERVED or CONFIRMED order in the run to tamper with' -ForegroundColor Red; $bad++
 }
 
 # 3) topic vs outbox: rename one published OrderCreated outbox row's event_id. The
@@ -83,6 +90,45 @@ if ($ev.Count -gt 0) {
     else { Write-Host "    [FAIL] the renamed outbox event_id (seq $seq) was NOT caught by I3" -ForegroundColor Red; $bad++ }
 } else {
     Write-Host '    [FAIL] no published OrderCreated row in the run to tamper with' -ForegroundColor Red; $bad++
+}
+
+# 4-6) payments (Task 24). A run without payments (the Week 3 scenarios) SKIPs them.
+$paid = [int](Invoke-AdminSql "SELECT count(*) FROM orders.payment_attempts p WHERE p.order_id IN (SELECT order_id FROM orders.order_items WHERE sku LIKE '$Prefix%');")[0]
+if ($paid -eq 0) {
+    Write-Host '    [SKIP] I6-I8 tampers: no payment attempts in this run' -ForegroundColor Yellow
+} else {
+    # 4) I6: the charge of a CONFIRMED order disappears.
+    $c = (Invoke-AdminSql "SELECT c.attempt_id || '|' || c.amount_minor || '|' || c.currency || '|' || c.charged_at FROM payments.charges c JOIN payments.payments pp ON pp.attempt_id = c.attempt_id JOIN orders.orders o ON o.id = pp.order_id WHERE o.status = 'CONFIRMED' AND o.id IN (SELECT order_id FROM orders.order_items WHERE sku LIKE '$Prefix%') LIMIT 1;")[0]
+    if ($c) {
+        $att, $amt, $cur, $at = $c -split '\|'
+        Invoke-AdminSql "DELETE FROM payments.charges WHERE attempt_id = '$att';" | Out-Null
+        try { $f4 = Failed (Test-Invariants $Prefix $initial -Quiet) }
+        finally { Invoke-AdminSql "INSERT INTO payments.charges (attempt_id, amount_minor, currency, charged_at) VALUES ('$att', $amt, '$cur', '$at');" | Out-Null }
+        if ($f4 -contains 'I6') { Write-Host "    [PASS] a CONFIRMED order without its charge is caught by I6 (failing: $($f4 -join ','))" -ForegroundColor Green }
+        else { Write-Host "    [FAIL] the removed charge of attempt $att was NOT caught" -ForegroundColor Red; $bad++ }
+    } else { Write-Host '    [FAIL] no charged CONFIRMED order in the run to tamper with' -ForegroundColor Red; $bad++ }
+
+    # 5) I7: a charge appears for an order that is not CONFIRMED (a payment-failed CANCELLED order).
+    $fa = (Invoke-AdminSql "SELECT pp.attempt_id || '|' || pp.amount_minor || '|' || pp.currency FROM payments.payments pp JOIN orders.orders o ON o.id = pp.order_id WHERE o.status = 'CANCELLED' AND pp.status = 'FAILED' AND o.id IN (SELECT order_id FROM orders.order_items WHERE sku LIKE '$Prefix%') LIMIT 1;")[0]
+    if ($fa) {
+        $att, $amt, $cur = $fa -split '\|'
+        Invoke-AdminSql "INSERT INTO payments.charges (attempt_id, amount_minor, currency) VALUES ('$att', $amt, '$cur');" | Out-Null
+        try { $f5 = Failed (Test-Invariants $Prefix $initial -Quiet) }
+        finally { Invoke-AdminSql "DELETE FROM payments.charges WHERE attempt_id = '$att';" | Out-Null }
+        if ($f5 -contains 'I7') { Write-Host "    [PASS] money taken for a CANCELLED order is caught by I7 (failing: $($f5 -join ','))" -ForegroundColor Green }
+        else { Write-Host "    [FAIL] the fake charge for attempt $att was NOT caught" -ForegroundColor Red; $bad++ }
+    } else { Write-Host '    [FAIL] no payment-failed CANCELLED order in the run to tamper with' -ForegroundColor Red; $bad++ }
+
+    # 6) I8: the attempt of a final order is put back to INITIATING.
+    $fin = (Invoke-AdminSql "SELECT p.attempt_id || '|' || p.status FROM orders.payment_attempts p JOIN orders.orders o ON o.id = p.order_id WHERE o.status = 'CONFIRMED' AND o.id IN (SELECT order_id FROM orders.order_items WHERE sku LIKE '$Prefix%') LIMIT 1;")[0]
+    if ($fin) {
+        $att, $st = $fin -split '\|'
+        Invoke-AdminSql "UPDATE orders.payment_attempts SET status = 'INITIATING' WHERE attempt_id = '$att';" | Out-Null
+        try { $f6 = Failed (Test-Invariants $Prefix $initial -Quiet) }
+        finally { Invoke-AdminSql "UPDATE orders.payment_attempts SET status = '$st' WHERE attempt_id = '$att';" | Out-Null }
+        if ($f6 -contains 'I8') { Write-Host "    [PASS] a final order whose attempt is INITIATING again is caught by I8 (failing: $($f6 -join ','))" -ForegroundColor Green }
+        else { Write-Host "    [FAIL] the reopened attempt $att was NOT caught" -ForegroundColor Red; $bad++ }
+    } else { Write-Host '    [FAIL] no CONFIRMED order with an attempt to tamper with' -ForegroundColor Red; $bad++ }
 }
 
 $after = Failed (Test-Invariants $Prefix $initial -Quiet)
