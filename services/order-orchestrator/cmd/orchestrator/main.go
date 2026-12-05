@@ -24,6 +24,7 @@ import (
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/expiry"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/payment"
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/reconciler"
 )
 
 func main() {
@@ -65,6 +66,14 @@ func run(ctx context.Context, log *slog.Logger) error {
 		return err
 	}
 	st := store.New(pool)
+	// One adapter client for the initiator (POST) and the reconciler (GET only).
+	payClient := paymentclient.New(paymentclient.Config{
+		BaseURL: cfg.Payment.AdapterURL, ServiceToken: cfg.Payment.ServiceToken, Timeout: cfg.Payment.Timeout,
+	})
+	recon := reconciler.New(st, payClient, reconciler.Config{
+		Interval: cfg.Payment.ReconcileInterval, FirstCheck: cfg.Payment.UnknownCheckAfter,
+		MaxBackoff: cfg.Payment.ReconcileBackoff, MaxPerHour: cfg.Payment.ReconcilePerHour,
+	}, log)
 	handler := httpapi.New(httpapi.Deps{
 		Creator:   intake.New(st),
 		Reader:    st,
@@ -72,8 +81,10 @@ func run(ctx context.Context, log *slog.Logger) error {
 		Verifier:  httpapi.NewVerifier(key, cfg.JWT.Issuer, cfg.JWT.Audience, cfg.JWT.Leeway),
 		// Signed payment callbacks (Task 21): HMAC over the raw body, inbox dedupe.
 		Callbacks: callback.New(cfg.Payment.CallbackSecret, st, log, httpapi.CorrelationID, store.IsUnavailable),
-		Ready:     pool.Ping,
-		Log:       log,
+		// POST /admin/orders/{id}/reconcile (Task 22): GET-only reconciliation, now.
+		Reconciler: recon,
+		Ready:      pool.Ping,
+		Log:        log,
 	})
 
 	// Expiry worker (Task 16): PENDING too long -> CANCELLED(EXPIRED). Safe to
@@ -96,10 +107,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	defer stopPayment()
 	paymentDone := make(chan error, 1)
 	if cfg.Payment.InitiatorEnabled {
-		client := paymentclient.New(paymentclient.Config{
-			BaseURL: cfg.Payment.AdapterURL, ServiceToken: cfg.Payment.ServiceToken, Timeout: cfg.Payment.Timeout,
-		})
-		w := payment.New(st, client, payment.Config{
+		w := payment.New(st, payClient, payment.Config{
 			CallbackURL:    cfg.Payment.CallbackURL,
 			Interval:       cfg.Payment.Interval,
 			Concurrency:    cfg.Payment.Concurrency,
@@ -116,6 +124,17 @@ func run(ctx context.Context, log *slog.Logger) error {
 	} else {
 		paymentDone <- nil
 		log.Warn("payment initiator disabled (PAYMENT_INITIATOR_ENABLED=false): STOCK_RESERVED orders wait")
+	}
+
+	// Payment reconciler (Task 22): UNKNOWN and overdue PENDING attempts, GET only.
+	reconCtx, stopRecon := context.WithCancel(context.Background())
+	defer stopRecon()
+	reconDone := make(chan error, 1)
+	if cfg.Payment.ReconcilerEnabled {
+		go func() { reconDone <- recon.Run(reconCtx) }()
+	} else {
+		reconDone <- nil
+		log.Warn("payment reconciler disabled (PAYMENT_RECONCILER_ENABLED=false)")
 	}
 
 	// Outbox relay. Every instance runs one; the advisory lock makes exactly
@@ -215,6 +234,10 @@ func run(ctx context.Context, log *slog.Logger) error {
 	// with the same attemptId on the next start.
 	stopPayment()
 	if err := <-paymentDone; err != nil {
+		return err
+	}
+	stopRecon()
+	if err := <-reconDone; err != nil {
 		return err
 	}
 	stopExpiry() // between transactions; an interrupted one simply rolls back

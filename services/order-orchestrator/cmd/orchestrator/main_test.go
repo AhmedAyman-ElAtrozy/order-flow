@@ -55,6 +55,7 @@ func TestRunServesAndShutsDownGracefully(t *testing.T) {
 	// And the payment initiator: it must not pay other tests' (or demo) orders.
 	// internal/workers/payment tests cover it.
 	t.Setenv("PAYMENT_INITIATOR_ENABLED", "false")
+	t.Setenv("PAYMENT_RECONCILER_ENABLED", "false")
 	t.Setenv("PAYMENT_CALLBACK_SECRET", "main-test-callback-secret-0123456789")
 
 	ctx, cancel := context.WithCancel(context.Background())

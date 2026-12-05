@@ -726,3 +726,24 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - `GET /admin/callbacks?attemptId=` and `POST /admin/callbacks/{id}/send` (`duplicate` / `forged` / `stale`), so the Go tests and the end-to-end suite can show forged and stale callbacks being refused by the real route;
   - `PAYMENT_CALLBACK_DISPATCH_ENABLED=false` stores callbacks without sending them (lost-callback tests, Task 22).
 - **Gateway:** it has no such route; `test/internal-routes.e2e.spec.ts` proves `POST`/`GET /internal/payment-callbacks` are a plain 404 with or without a token or signature headers.
+
+## ADR-039: Unknown-payment reconciliation: GET only, shared outcome path, bounded back-off
+
+- **Date:** 2026-12-05 (Task 22)
+- **What is checked:** attempts `UNKNOWN`, and attempts `PENDING` whose `next_check_at` is due. A PENDING answer schedules the first check at `PAYMENT_PENDING_CHECK_AFTER` (2 min) because a callback can be lost; an UNKNOWN one at `PAYMENT_UNKNOWN_CHECK_AFTER` (5 s). INITIATING attempts belong to the initiator's resume (ADR-037), not to the reconciler.
+- **GET only, by construction:** `workers/reconciler.Adapter` has a single method, `Get`. The package cannot POST without changing that interface. The tests also put a recording proxy in front of the reconciler's client and fail on any request that is not a body-less GET.
+- **Claim before the call:** `store.ClaimCheck` takes one due attempt `FOR UPDATE OF p SKIP LOCKED`, bumps `checks` and `next_check_at = now() + FirstCheck·2^(checks-1)` (capped at `PAYMENT_RECONCILE_MAX_BACKOFF`, 5 min), and commits before the GET.
+- **Hourly bound, never given up:** at most `PAYMENT_RECONCILE_MAX_PER_HOUR` (30) checks per attempt per hour (`checks_window_start` / `checks_in_window`, migration `00008`). An over-budget attempt is moved to the end of its window, not dropped.
+  - **Bug found by its test and fixed:** the first version returned "no work" from inside the transaction after deferring an over-budget attempt, which rolled the deferral back. The attempt would have been picked on every tick and never checked.
+- **Mapping:**
+  - `CONFIRMED`/`FAILED` → `store.ApplyReconcile` → `settleInTx`, the **same** code path as the POST answer and the callback. `causationId = attemptId` and the original correlationId.
+  - `PENDING` → nothing (the next check is already scheduled).
+  - `404` → `store.RequeueAttempt`: the attempt goes back to `INITIATING` with the **same** attemptId, due now, with its POST counter reset, while the order stays PAYMENT_UNKNOWN. The initiator's resume POSTs it again, which is safe because nothing exists at the adapter (contracts/http.md).
+  - 5xx, timeout or 4xx → keep the attempt, rely on the back-off. A 4xx logs at ERROR.
+  - A payment whose orderId, amount or currency does not match the attempt is never applied (ERROR).
+- **Race with a callback:** both paths lock the attempt row first and re-read its status, so the second one is `STALE`. Over 50 real races (the adapter sending a correctly signed callback to the real route while the reconciler GETs), every order had exactly one PaymentConfirmed and one OrderConfirmed. The first writer was the callback 4 times and the reconciler 46 times.
+- **`POST /admin/orders/{id}/reconcile`** (`httpapi/admin.go`): ops_admin only (customer and support get 403). It returns `404` for an unknown order, `409 INVALID_STATE` unless the order is PAYMENT_PENDING or PAYMENT_UNKNOWN, `503 UPSTREAM_UNAVAILABLE` when the adapter gives no usable answer, and otherwise `200 { orderId, status, paymentStatus }` with `paymentStatus` `PENDING|CONFIRMED|FAILED|NOT_FOUND` (contracts/http.md, unchanged). It runs the same `Reconciler.Check` as the worker.
+- **One adapter client** in `main` serves the initiator (POST) and the reconciler (GET). The reconciler only sees it through its GET-only interface.
+- **Rule 14:** `TestPaymentOrdersNeverExpireWithTheWorkerRunning` runs the expiry worker for about 15 ticks next to 6-hour-old PAYMENT_UNKNOWN and PAYMENT_PENDING orders that have payment attempts; neither is touched.
+- **Config:** `PAYMENT_RECONCILER_ENABLED` (true), `PAYMENT_RECONCILER_INTERVAL` (1s), `PAYMENT_RECONCILE_MAX_BACKOFF` (5m), `PAYMENT_RECONCILE_MAX_PER_HOUR` (30).
+- **Adapter test API:** `GET /admin/charges?attemptId=` returns `{payments, charges}`, so Go tests and the end-to-end suite can assert "exactly one charge" without reading the payments schema.

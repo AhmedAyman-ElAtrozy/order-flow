@@ -12,6 +12,7 @@ const { signedHeaders } = require('../webhooks/signer');
 //
 //   PUT    /admin/scenarios/{orderId}  { "scenario": "DELAYED_SUCCESS", "delayMs": 3000 }  -> 200 same + orderId
 //   DELETE /admin/scenarios/{orderId}                                                      -> 204 (404 if none)
+//   GET    /admin/charges?attemptId=...      -> { payments: 0|1, charges: 0|1 }
 //   GET    /admin/callbacks?attemptId=...    -> { items: [{ providerEventId, status, tries, lastStatus }] }
 //   POST   /admin/callbacks/{providerEventId}/send  { "mode": "duplicate" | "forged" | "stale", "staleSeconds": 360 }
 //          sends the STORED callback once more, outside the dispatcher: "duplicate" signed
@@ -49,6 +50,13 @@ function adminRouter(service, config) {
     const removed = await service.deleteOverride(req.orderId);
     if (!removed) return sendError(res, req, 404, 'NOT_FOUND', 'no such override');
     return res.status(204).end();
+  });
+
+  // The money ledger of an attempt, for end-to-end tests that cannot read this schema.
+  r.get('/admin/charges', async (req, res) => {
+    const attemptId = String(req.query.attemptId || '');
+    if (!UUID_RE.test(attemptId)) return sendError(res, req, 400, 'VALIDATION_FAILED', 'attemptId must be a UUID');
+    return res.status(200).json(await service.chargesOf(attemptId.toLowerCase()));
   });
 
   r.get('/admin/callbacks', async (req, res) => {
