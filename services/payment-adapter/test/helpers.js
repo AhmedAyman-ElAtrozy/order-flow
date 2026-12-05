@@ -13,6 +13,7 @@ const { start } = require('../src/main');
 
 const TOKEN = 'test-service-token-0123456789';
 const CALLBACK = 'http://127.0.0.1:9/internal/payment-callbacks';
+const CALLBACK_SECRET = 'adapter-test-callback-secret-0123456789';
 
 function requireTestEnv() {
   if (!process.env.PAYMENTS_DB_PASSWORD) {
@@ -27,6 +28,9 @@ function testEnv(extra = {}) {
     PAYMENT_HTTP_HOST: '127.0.0.1',
     PAYMENT_HTTP_PORT: '0',
     PAYMENT_SERVICE_TOKEN: TOKEN,
+    PAYMENT_CALLBACK_SECRET: CALLBACK_SECRET,
+    PAYMENT_CALLBACK_RETRY_BASE_MS: '100',
+    PAYMENT_CALLBACK_INTERVAL_MS: '50',
     PAYMENT_ENABLE_TEST_API: 'true',
     PAYMENT_DELAYED_OUTCOME_MS: '400',
     PAYMENT_TIMEOUT_DELAY_MS: '3500',
@@ -153,6 +157,7 @@ function spawnAdapter(extra = {}) {
 module.exports = {
   TOKEN,
   CALLBACK,
+  CALLBACK_SECRET,
   startAdapter,
   spawnAdapter,
   newPool,
