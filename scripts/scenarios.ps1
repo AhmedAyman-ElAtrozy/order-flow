@@ -45,7 +45,9 @@ param(
     [int]$Orders = 50,
     [int]$IdleTimeout = 300,
     # file name under .run\; rewritten after every run so a crash keeps finished rows
-    [string]$Out = 'scenario-results.md'
+    [string]$Out = 'scenario-results.md',
+    # this machine has 16 GB and often little free: never start a run below this floor
+    [int]$MinFreeMB = 2500
 )
 
 $ErrorActionPreference = 'Stop'
@@ -434,7 +436,13 @@ $list = if ($Scenario -contains 'all') { @('S1', 'S2', 'S3', 'S3b', 'S4', 'S5', 
 try {
     foreach ($s in $list) {
         for ($run = $StartRun; $run -lt $StartRun + $Runs; $run++) {
-            Write-Host "==> $s run $run" -ForegroundColor Cyan
+            $freeMB = [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)
+            if ($freeMB -lt $MinFreeMB) {
+                Write-Host "STOP: free memory $freeMB MB is under the $MinFreeMB MB floor; next run would be $s run $run" -ForegroundColor Red
+                [void](Write-Results)
+                exit 3
+            }
+            Write-Host "==> $s run $run (free memory $freeMB MB)" -ForegroundColor Cyan
             # every process of this run keeps its log here (Start-Svc copies the old log before a restart)
             $script:LogArchiveDir = Join-Path $script:RunDir "logs\$s-run$run"
             try { & $s $run } catch {
