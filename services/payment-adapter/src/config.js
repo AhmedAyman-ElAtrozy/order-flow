@@ -18,6 +18,13 @@
 //   PAYMENT_TIMEOUT_DELAY_MS     default 5000 (TIMEOUT_*: how long the response is held, > the 3 s client timeout)
 //   PAYMENT_WORKER_INTERVAL_MS   default 500  (delayed-outcome worker poll interval)
 //   PAYMENT_WORKER_MAX_BACKOFF_MS default 30000 (worker back-off cap after database errors)
+//   PAYMENT_CALLBACK_SECRET      required, at least 32 characters (HMAC key shared with the Orchestrator)
+//   PAYMENT_CALLBACK_DISPATCH_ENABLED default true (false: callbacks are stored but not sent; tests of lost callbacks)
+//   PAYMENT_CALLBACK_TIMEOUT_MS  default 3000 (one try)
+//   PAYMENT_CALLBACK_INTERVAL_MS default 250  (dispatcher poll when nothing is due)
+//   PAYMENT_CALLBACK_RETRY_BASE_MS default 1000 (first back-off; doubles per try)
+//   PAYMENT_CALLBACK_MAX_BACKOFF_MS default 60000 (back-off cap; retries never stop)
+//   PAYMENT_CALLBACK_LEASE_MS    default 30000 (a claimed row is retried after this if its sender died)
 //   LOG_LEVEL                    default info
 
 const { SCENARIOS } = require('./scenarios/scenarioEngine');
@@ -49,6 +56,8 @@ function loadConfig(env = process.env) {
   if (!password) throw new Error('PAYMENTS_DB_PASSWORD is required (from .env)');
   const token = str(env, 'PAYMENT_SERVICE_TOKEN', '');
   if (token.length < 16) throw new Error('PAYMENT_SERVICE_TOKEN is required and must have at least 16 characters');
+  const callbackSecret = str(env, 'PAYMENT_CALLBACK_SECRET', '');
+  if (callbackSecret.length < 32) throw new Error('PAYMENT_CALLBACK_SECRET is required and must have at least 32 characters');
   const defaultScenario = str(env, 'PAYMENT_DEFAULT_SCENARIO', 'SUCCESS');
   if (!SCENARIOS.includes(defaultScenario)) {
     throw new Error(`PAYMENT_DEFAULT_SCENARIO must be one of ${SCENARIOS.join(', ')}`);
@@ -72,6 +81,15 @@ function loadConfig(env = process.env) {
     defaultScenario,
     delayedOutcomeMs: int(env, 'PAYMENT_DELAYED_OUTCOME_MS', 3000, 0, 3600000),
     timeoutDelayMs: int(env, 'PAYMENT_TIMEOUT_DELAY_MS', 5000, 0, 600000),
+    callbacks: {
+      secret: callbackSecret,
+      dispatchEnabled: bool(env, 'PAYMENT_CALLBACK_DISPATCH_ENABLED', true),
+      timeoutMs: int(env, 'PAYMENT_CALLBACK_TIMEOUT_MS', 3000, 100, 60000),
+      intervalMs: int(env, 'PAYMENT_CALLBACK_INTERVAL_MS', 250, 10, 60000),
+      retryBaseMs: int(env, 'PAYMENT_CALLBACK_RETRY_BASE_MS', 1000, 10, 600000),
+      maxBackoffMs: int(env, 'PAYMENT_CALLBACK_MAX_BACKOFF_MS', 60000, 100, 3600000),
+      leaseMs: int(env, 'PAYMENT_CALLBACK_LEASE_MS', 30000, 1000, 600000),
+    },
     worker: {
       intervalMs: int(env, 'PAYMENT_WORKER_INTERVAL_MS', 500, 10, 60000),
       maxBackoffMs: int(env, 'PAYMENT_WORKER_MAX_BACKOFF_MS', 30000, 100, 600000),

@@ -6,6 +6,7 @@ const { createPool } = require('./db');
 const { migrate } = require('./migrations');
 const { PaymentService } = require('./paymentService');
 const { DelayedOutcomeWorker } = require('./scenarios/delayedOutcomeWorker');
+const { CallbackDispatcher } = require('./webhooks/dispatcher');
 const { createApp } = require('./app');
 
 // start: config, pool, migrations (as payments_svc), the durable worker, then HTTP.
@@ -22,6 +23,7 @@ async function start(env = process.env) {
     intervalMs: config.worker.intervalMs,
     maxBackoffMs: config.worker.maxBackoffMs,
   });
+  const dispatcher = new CallbackDispatcher({ pool, logger, ...config.callbacks });
   const app = createApp({ config, service, logger });
   const server = await new Promise((resolve, reject) => {
     const s = app.listen(config.http.port, config.http.host, () => resolve(s));
@@ -29,6 +31,8 @@ async function start(env = process.env) {
   });
   server.keepAliveTimeout = 5000;
   worker.start();
+  if (config.callbacks.dispatchEnabled) dispatcher.start();
+  else logger.warn({ event: 'callback_dispatch_disabled' }, 'callbacks are stored but NOT sent (PAYMENT_CALLBACK_DISPATCH_ENABLED=false)');
   const addr = server.address();
   logger.info(
     { event: 'listening', host: addr.address, port: addr.port, testApi: config.enableTestApi, defaultScenario: config.defaultScenario },
@@ -38,9 +42,10 @@ async function start(env = process.env) {
   async function stop() {
     await new Promise((resolve) => server.close(() => resolve()));
     await worker.stop();
+    await dispatcher.stop();
     await pool.end();
   }
-  return { server, pool, worker, service, config, port: addr.port, stop };
+  return { server, pool, worker, dispatcher, service, config, port: addr.port, stop };
 }
 
 if (require.main === module) {
