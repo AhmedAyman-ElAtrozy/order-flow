@@ -154,3 +154,35 @@ func TestTwoWorkersAtOnceExpireEachOrderExactlyOnce(t *testing.T) {
 		}
 	}
 }
+
+// Rule 14 (Task 22): PAYMENT_UNKNOWN and PAYMENT_PENDING orders never expire, however
+// old, with the expiry worker actually RUNNING (several ticks) next to them. Both
+// carry a real payment attempt, as the initiator leaves them.
+func TestPaymentOrdersNeverExpireWithTheWorkerRunning(t *testing.T) {
+	p := storetest.Pool(t)
+	st := store.New(p)
+	customer := storetest.NewCustomer(t, p)
+	ctx := context.Background()
+	ids := map[string]order.Status{}
+	for _, s := range []order.Status{order.StatusPaymentUnknown, order.StatusPaymentPending} {
+		id, _ := newOrder(t, p, st, customer)
+		setStatus(t, p, id, s)
+		age(t, p, id, 6*time.Hour)
+		if _, err := p.Exec(ctx, `INSERT INTO payment_attempts (attempt_id, order_id, status, amount_minor, currency)
+			VALUES ($1, $2, $3, 100, 'EGP')`, uuid.NewString(), id, map[order.Status]string{
+			order.StatusPaymentUnknown: "UNKNOWN", order.StatusPaymentPending: "PENDING"}[s]); err != nil {
+			t.Fatal(err)
+		}
+		ids[id] = s
+	}
+	w := expiry.New(st, expiry.Config{After: time.Minute, Interval: 100 * time.Millisecond, Batch: 1000},
+		slog.New(slog.NewTextHandler(io.Discard, nil)))
+	runCtx, stop := context.WithTimeout(ctx, 1500*time.Millisecond) // about 15 ticks
+	defer stop()
+	_ = w.Run(runCtx)
+	for id, want := range ids {
+		if s, _, n, h := state(t, p, id); s != string(want) || n != 0 || h != 0 {
+			t.Errorf("%s order 6 h old was touched by the expiry worker: now %s, OrderCancelled=%d, ExpiryElapsed=%d", want, s, n, h)
+		}
+	}
+}
