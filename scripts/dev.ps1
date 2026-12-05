@@ -19,6 +19,9 @@
   .\scripts\dev.ps1 run-inventory -Profile test   # same, plus the test-only /test/stock seed endpoint (demos)
   .\scripts\dev.ps1 demo-saga       # end-to-end saga demo against the running services (see the script header)
   .\scripts\dev.ps1 demo-confirm-release   # cancel/release and confirm/commit stories, stock printed per step
+  .\scripts\dev.ps1 test-payment-adapter   # payment-adapter: eslint, node --test (against the dev Postgres)
+  .\scripts\dev.ps1 run-payment-adapter    # run the payment adapter on 127.0.0.1:8083 (test API off)
+  .\scripts\dev.ps1 run-payment-adapter -TestApi   # same, with PUT /admin/scenarios/{orderId} (demos, e2e)
 
   If script execution is blocked:
   powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 up
@@ -26,7 +29,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory', 'demo-saga', 'demo-confirm-release')]
+    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory', 'demo-saga', 'demo-confirm-release', 'test-payment-adapter', 'run-payment-adapter')]
     [string]$Command,
 
     [Parameter(Position = 1)]
@@ -35,6 +38,9 @@ param(
     [switch]$Force,
 
     [switch]$Interop,
+
+    # run-payment-adapter only: enable the test API (scenario overrides per order).
+    [switch]$TestApi,
 
     # run-inventory only: Spring profile(s), e.g. "test" for the /test/stock seed endpoint.
     [Alias('Profile')]
@@ -356,6 +362,77 @@ function Invoke-RunInventory {
     }
 }
 
+# --- payment-adapter (Node.js) ---------------------------------------------
+
+$PaymentDir = Join-Path $Root 'services\payment-adapter'
+
+function Ensure-PaymentDeps {
+    Assert-Node20
+    $marker = Join-Path $PaymentDir 'node_modules\.package-lock.json'
+    $lock = Join-Path $PaymentDir 'package-lock.json'
+    if ((-not (Test-Path $marker)) -or ((Get-Item $lock).LastWriteTime -gt (Get-Item $marker).LastWriteTime)) {
+        Step 'Installing pinned payment-adapter dependencies (npm ci in services/payment-adapter)'
+        Push-Location $PaymentDir
+        try { & npm ci --no-audit --no-fund --loglevel=error } finally { Pop-Location }
+        if ($LASTEXITCODE -ne 0) { Write-Host 'npm ci failed' -ForegroundColor Red; exit 1 }
+    }
+}
+
+# Set-PaymentEnv: the payments_svc password, the Postgres host port and the service
+# token from .env (falling back to .env.example), for this process only.
+function Set-PaymentEnv([hashtable]$extra) {
+    $dotenv = Read-DevEnv
+    $values = @{
+        'PAYMENTS_DB_PASSWORD'  = $dotenv['PAYMENTS_DB_PASSWORD']
+        'PAYMENTS_DB_PORT'      = $dotenv['POSTGRES_HOST_PORT']
+        'PAYMENT_SERVICE_TOKEN' = $dotenv['PAYMENT_SERVICE_TOKEN']
+    }
+    if ($extra) { foreach ($k in $extra.Keys) { $values[$k] = $extra[$k] } }
+    $saved = @{}
+    foreach ($k in $values.Keys) {
+        $saved[$k] = [Environment]::GetEnvironmentVariable($k, 'Process')
+        if ($values[$k]) { [Environment]::SetEnvironmentVariable($k, $values[$k], 'Process') }
+    }
+    return $saved
+}
+
+function Invoke-TestPaymentAdapter {
+    Ensure-PaymentDeps
+    $saved = Set-PaymentEnv @{}
+    Push-Location $PaymentDir
+    try {
+        Step 'eslint (services/payment-adapter)'
+        & npm run --silent lint
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        Write-Host '    OK'
+        Step 'node --test (integration tests against the dev Postgres as payments_svc, real HTTP)'
+        & node --test --test-concurrency=1 'test/*.test.js'
+        exit $LASTEXITCODE
+    }
+    finally {
+        Pop-Location
+        Restore-Env $saved
+    }
+}
+
+function Invoke-RunPaymentAdapter {
+    Ensure-PaymentDeps
+    # Loopback only; 8083 because the Orchestrator holds 8080 on the host.
+    $vars = @{ 'PAYMENT_HTTP_HOST' = '127.0.0.1'; 'PAYMENT_HTTP_PORT' = '8083' }
+    if ($TestApi) { $vars['PAYMENT_ENABLE_TEST_API'] = 'true' }
+    $saved = Set-PaymentEnv $vars
+    Push-Location $PaymentDir
+    try {
+        Step "Running payment-adapter on http://127.0.0.1:8083 (test API: $(if ($TestApi) { 'on' } else { 'off' }); Ctrl+C stops it)"
+        & node src/main.js
+        exit $LASTEXITCODE
+    }
+    finally {
+        Pop-Location
+        Restore-Env $saved
+    }
+}
+
 # Read-DevEnv returns .env.example values overridden by .env values, so a
 # key added to .env.example after .env was created still has its dev default.
 function Read-DevEnv {
@@ -440,6 +517,8 @@ try {
             & (Join-Path $PSScriptRoot 'demo-saga-inventory.ps1')
             exit $LASTEXITCODE
         }
+        'test-payment-adapter' { Invoke-TestPaymentAdapter }
+        'run-payment-adapter' { Invoke-RunPaymentAdapter }
         'demo-confirm-release' {
             & (Join-Path $PSScriptRoot 'demo-confirm-release.ps1')
             exit $LASTEXITCODE
