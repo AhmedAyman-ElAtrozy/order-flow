@@ -41,25 +41,48 @@ function isDbUnavailable(err) {
   return /timeout|Connection terminated/i.test(err.message);
 }
 
-// inTx runs fn(client) in one transaction on one pooled connection.
-async function inTx(pool, fn) {
+// withClient checks a client out of the pool and guards it: while it is checked out,
+// the pool's 'error' listener does NOT cover it, so a connection the server
+// terminates between two statements (Postgres restart, pg_terminate_backend) would
+// emit an unhandled 'error' event and kill the process (Task 23 finding, the same
+// class of bug as the Week 3 gateway crash). The listener records the error; the
+// next statement on that client fails normally and the client is discarded.
+async function withClient(pool, fn) {
   const client = await pool.connect();
-  let broken = null;
+  let lost = null;
+  const onError = (err) => {
+    lost = err;
+    logger.warn({ event: 'db_active_client_error', err: err.message }, 'database connection lost while checked out; it will be discarded');
+  };
+  client.on('error', onError);
+  try {
+    return await fn(client, () => lost, (err) => {
+      lost = lost || err;
+    });
+  } finally {
+    client.removeListener('error', onError);
+    client.release(lost || undefined);
+  }
+}
+
+// inTx runs fn(client) in one transaction on one pooled, guarded connection.
+async function inTx(pool, fn) {
+  return withClient(pool, (client, lost, markLost) => runTx(client, fn, lost, markLost));
+}
+
+async function runTx(client, fn, lost, markLost) {
   try {
     await client.query('BEGIN');
     const result = await fn(client);
     await client.query('COMMIT');
     return result;
   } catch (err) {
-    try {
-      await client.query('ROLLBACK');
-    } catch (rollbackErr) {
-      broken = rollbackErr; // the connection itself is gone: do not return it to the pool
+    if (!lost()) {
+      // A failing ROLLBACK means the connection itself is gone: discard it.
+      await client.query('ROLLBACK').catch(markLost);
     }
     throw err;
-  } finally {
-    client.release(broken || undefined);
   }
 }
 
-module.exports = { createPool, isDbUnavailable, inTx };
+module.exports = { createPool, isDbUnavailable, inTx, withClient };

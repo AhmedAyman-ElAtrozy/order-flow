@@ -120,6 +120,17 @@ for (const how of ['amount', 'override']) {
   });
 }
 
+describe('TIMEOUT_FAILED (override only)', () => {
+  it('the payment is FAILED with no charge, but the answer is held past the 3 s client timeout', async () => {
+    const req = await prepare('TIMEOUT_FAILED', 'override');
+    const r = await postWithClientTimeout(req);
+    assert.equal(r.timedOut, true);
+    assert.deepEqual(await counts(pool, req.attemptId), { payments: 1, charges: 0, status: 'FAILED' });
+    const g = await call(adapter.url, 'GET', `/payments/${req.attemptId}`);
+    assert.equal(g.body.status, 'FAILED');
+  });
+});
+
 describe('scenario precedence', () => {
   it('amounts ending 00-89 are SUCCESS; 96-99 use PAYMENT_DEFAULT_SCENARIO', async () => {
     const other = await startAdapter({ PAYMENT_DEFAULT_SCENARIO: 'FAIL' });

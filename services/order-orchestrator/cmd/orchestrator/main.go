@@ -83,6 +83,8 @@ func run(ctx context.Context, log *slog.Logger) error {
 		Callbacks: callback.New(cfg.Payment.CallbackSecret, st, log, httpapi.CorrelationID, store.IsUnavailable),
 		// POST /admin/orders/{id}/reconcile (Task 22): GET-only reconciliation, now.
 		Reconciler: recon,
+		// GET /admin/exceptions (Task 23): orders that need a human.
+		Exceptions: st,
 		Ready:      pool.Ping,
 		Log:        log,
 	})

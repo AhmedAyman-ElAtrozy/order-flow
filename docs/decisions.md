@@ -747,3 +747,32 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
 - **Rule 14:** `TestPaymentOrdersNeverExpireWithTheWorkerRunning` runs the expiry worker for about 15 ticks next to 6-hour-old PAYMENT_UNKNOWN and PAYMENT_PENDING orders that have payment attempts; neither is touched.
 - **Config:** `PAYMENT_RECONCILER_ENABLED` (true), `PAYMENT_RECONCILER_INTERVAL` (1s), `PAYMENT_RECONCILE_MAX_BACKOFF` (5m), `PAYMENT_RECONCILE_MAX_PER_HOUR` (30).
 - **Adapter test API:** `GET /admin/charges?attemptId=` returns `{payments, charges}`, so Go tests and the end-to-end suite can assert "exactly one charge" without reading the payments schema.
+
+## ADR-040: Deferred cancel resolution, the exceptions list, and the no-release-after-charge proof
+
+- **Date:** 2026-12-05 (Task 23)
+- **No domain change was needed.** `order.Transition` already resolves a deferred cancel:
+  - `PaymentFailed` → CANCELLED with reason `PAYMENT_FAILED` and OrderCancelled (Inventory releases);
+  - `PaymentConfirmed` → CONFIRMED with `exception = CANCEL_AFTER_CHARGE`, OrderConfirmed, and **no** OrderCancelled.
+
+  Every outcome source goes through `settleInTx`, so the callback, the reconciler and the POST answer resolve deferred cancels identically.
+- **Exhaustive model test** (`internal/order/model_test.go`): all 299,592 sequences of 1–6 events from {InventoryReserved, PaymentInitiated, CancelRequested(CUSTOMER), PaymentTimedOut, PaymentConfirmed, PaymentFailed, ExpiryElapsed, InventoryRejected} starting from PENDING, played through `Transition` as the system would. It checks after every step:
+  - OrderCancelled only if no payment was initiated, or the causing event is PaymentFailed;
+  - a CANCELLED order after a payment always has reason PAYMENT_FAILED;
+  - a CONFIRMED order is never later CANCELLED;
+  - end states never change;
+  - at most one OrderCancelled and one OrderConfirmed, never both;
+  - a confirm after a deferred cancel carries CANCEL_AFTER_CHARGE.
+
+  **No sequence breaks a property.** Three mutated domains are caught by the same explorer, which shows it can fail: a cancel executed in PAYMENT_PENDING, a CANCELLED order confirmed by a late payment, and a confirm that drops CANCEL_AFTER_CHARGE.
+- **`GET /admin/exceptions`** (support and ops_admin; `limit` 1–100, default 50, anything else `400`): one item per (order, kind), **newest first**.
+  - Kinds: `PAYMENT_UNKNOWN`, `CANCEL_DEFERRED`, `CANCEL_AFTER_CHARGE`, plus two new, clearly named kinds added to contracts/http.md (the allowed edit): `ADAPTER_REJECTED` (an adapter 4xx, listed while the payment is still open) and `CALLBACK_CONTRADICTION` (always listed).
+  - `since` is the history entry that started the condition (or the alert's time).
+  - Newest first because an admin list is read top-down, and so a fresh problem is never pushed past the limit by old ones.
+  - Migration `00009` adds a partial index for attempts with an alert.
+- **New adapter scenario `TIMEOUT_FAILED`** (override only, no amount rule; adapter migration 3 widens the scenario CHECKs): the payment is created FAILED, but the answer is held past the 3 s timeout. This is the only way to reach "cancel while PAYMENT_UNKNOWN, then reconciliation finds FAILED", which the task and E6 need. contracts/http.md lists it (the scenario section is an allowed edit). With `PAYMENT_DEFAULT_SCENARIO=TIMEOUT_FAILED`, totals ending 96–99 select it without the race of setting an override after the order exists.
+- **Bug found and fixed (adapter, Task 19 code):** a pooled `pg` client **checked out** by `inTx` had no `'error'` listener. The pool's listener covers only idle clients.
+  - A connection terminated between two statements of a transaction therefore raised an unhandled `'error'` and killed the process.
+  - `db.withClient` now attaches a listener for as long as the client is held and discards a lost client on release. `migrate()` uses it too.
+  - The existing resilience test caught the crash only sometimes. The new `test/db.test.js` terminates the backend while a transaction holds the client idle between statements: it fails without the listener (`Connection terminated unexpectedly`, an uncaught exception) and passes with it.
+- **Test isolation finding:** all test adapters share the `payments` schema, and `go test ./...` runs packages in parallel, so any adapter's delayed worker and dispatcher may process another test's rows. Tests that need a callback to stay **lost** now put the callback route behind a gate they close (every delivery gets 503), instead of relying on their own adapter's `PAYMENT_CALLBACK_DISPATCH_ENABLED=false`.

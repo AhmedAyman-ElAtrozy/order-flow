@@ -20,6 +20,10 @@ const SCENARIOS = Object.freeze([
   'TIMEOUT_CHARGED',
   'TIMEOUT_NOT_CHARGED',
   'ERROR_THEN_SUCCESS',
+  // Task 23, override only (no amount rule): the decline is decided, but the answer
+  // is held past the client's 3 s timeout, so the Orchestrator sees UNKNOWN and only
+  // reconciliation learns the payment FAILED.
+  'TIMEOUT_FAILED',
 ]);
 
 // Last two digits of amountMinor. 00-89 is SUCCESS; amounts ending in 90-95 pick a
@@ -60,6 +64,7 @@ const PLAN = Object.freeze({
   TIMEOUT_CHARGED: { status: 'CONFIRMED', charge: true, holdResponse: true },
   TIMEOUT_NOT_CHARGED: { firstTryFault: 'HANG' },
   ERROR_THEN_SUCCESS: { firstTryFault: 'ERROR_500' },
+  TIMEOUT_FAILED: { status: 'FAILED', charge: false, holdResponse: true },
 });
 
 module.exports = { SCENARIOS, AMOUNT_RULE, PLAN, byAmount, choose };

@@ -114,3 +114,86 @@ func TestAdminReconcileFollowsTheContract(t *testing.T) {
 		t.Errorf("adapter down: %d %s", r.status, r.body)
 	}
 }
+
+// GET /admin/exceptions: roles, limit validation and the item shape.
+func TestAdminExceptionsFollowsTheContract(t *testing.T) {
+	pool := storetest.Pool(t)
+	st := store.New(pool)
+	customer := storetest.NewCustomer(t, pool)
+	k, _ := keys(t)
+	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	e := &env{t: t, store: st, h: New(Deps{Reader: st, Exceptions: st, Log: log,
+		Verifier: NewVerifier(&k.PublicKey, "orderflow-api-identity", "orderflow", 30*time.Second)})}
+
+	// One fresh PAYMENT_UNKNOWN order with a deferred cancel: two kinds.
+	var hash [32]byte
+	copy(hash[:], uuid.NewString())
+	corr := uuid.NewString()
+	res, err := st.CreateOrder(context.Background(), store.NewOrder{ID: uuid.NewString(), CustomerID: customer,
+		IdempotencyKey: "k-" + uuid.NewString()[:12], RequestHash: hash, CorrelationID: corr,
+		Items: []store.Item{{SKU: "SKU-EXC-1", Quantity: 1, UnitPriceMinor: 100}}, TotalMinor: 100, Currency: "EGP"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := res.Order.ID
+	if _, err := pool.Exec(context.Background(), `UPDATE orders SET status = 'PAYMENT_UNKNOWN', cancel_requested = true WHERE id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	attempt := uuid.NewString()
+	if _, err := pool.Exec(context.Background(), `INSERT INTO payment_attempts (attempt_id, order_id, status, amount_minor, currency) VALUES ($1, $2, 'UNKNOWN', 100, 'EGP')`, attempt, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(context.Background(), `INSERT INTO order_history (order_id, from_status, to_status, "trigger", correlation_id)
+		VALUES ($1, 'PAYMENT_PENDING', 'PAYMENT_UNKNOWN', 'PaymentTimedOut', $2), ($1, 'PAYMENT_UNKNOWN', 'PAYMENT_UNKNOWN', 'CancelRequested', $2)`, id, corr); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, c := range []struct {
+		name, token string
+		status      int
+	}{
+		{"no token", "", 401},
+		{"customer", tokenFor(t, customer, RoleCustomer), 403},
+	} {
+		if r := e.do(http.MethodGet, "/admin/exceptions", c.token, nil, ""); r.status != c.status {
+			t.Errorf("%s: %d, want %d", c.name, r.status, c.status)
+		}
+	}
+	for _, bad := range []string{"0", "101", "-1", "abc", "1.5", "50&limit=60"} {
+		r := e.do(http.MethodGet, "/admin/exceptions?limit="+bad, tokenFor(t, uuid.NewString(), RoleSupport), nil, "")
+		if r.status != 400 || r.errBody(t).Error != codeValidation {
+			t.Errorf("limit=%s: %d %s, want 400 VALIDATION_FAILED", bad, r.status, r.body)
+		}
+	}
+	type item struct {
+		OrderID, Status, Since, Kind string
+		CancelRequested              bool
+		AttemptID                    *string
+	}
+	for _, role := range []Role{RoleSupport, RoleOpsAdmin} {
+		r := e.do(http.MethodGet, "/admin/exceptions", tokenFor(t, uuid.NewString(), role), nil, "")
+		var body struct{ Items []item }
+		if r.status != 200 || json.Unmarshal([]byte(r.body), &body) != nil {
+			t.Fatalf("%s: %d %s", role, r.status, r.body)
+		}
+		if len(body.Items) > 50 {
+			t.Errorf("%s: default limit 50, got %d items", role, len(body.Items))
+		}
+		kinds := map[string]item{}
+		for _, it := range body.Items {
+			if it.OrderID == id {
+				kinds[it.Kind] = it
+			}
+		}
+		u, d := kinds["PAYMENT_UNKNOWN"], kinds["CANCEL_DEFERRED"]
+		if u.Status != "PAYMENT_UNKNOWN" || !u.CancelRequested || u.AttemptID == nil || *u.AttemptID != attempt ||
+			d.Kind != "CANCEL_DEFERRED" || len(u.Since) != len("2026-11-22T10:15:35.000Z") || u.Since[len(u.Since)-1] != 'Z' {
+			t.Errorf("%s: items for the order %+v", role, kinds)
+		}
+	}
+	r := e.do(http.MethodGet, "/admin/exceptions?limit=1", tokenFor(t, uuid.NewString(), RoleSupport), nil, "")
+	var one struct{ Items []item }
+	if r.status != 200 || json.Unmarshal([]byte(r.body), &one) != nil || len(one.Items) != 1 {
+		t.Errorf("limit=1: %d %s", r.status, r.body)
+	}
+}

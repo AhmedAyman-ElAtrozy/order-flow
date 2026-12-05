@@ -1,5 +1,7 @@
 'use strict';
 
+const { withClient } = require('./db');
+
 // Migrations for schema "payments", applied at startup by the adapter itself,
 // connected as payments_svc (the schema owner). Plain SQL kept in code (the same
 // approach as the gateway's identity schema, ADR-023). Append only: never edit an
@@ -84,6 +86,19 @@ const MIGRATIONS = [
       CREATE INDEX callbacks_due_idx ON payments.callbacks (next_try_at) WHERE status = 'PENDING';
     `,
   },
+  {
+    version: 3,
+    name: 'scenario_timeout_failed',
+    sql: `
+      -- Task 23: TIMEOUT_FAILED (override only) joins the scenario CHECKs.
+      ALTER TABLE payments.payments DROP CONSTRAINT payments_scenario_check;
+      ALTER TABLE payments.payments ADD CONSTRAINT payments_scenario_check CHECK (scenario IN ('SUCCESS', 'FAIL',
+        'DELAYED_SUCCESS', 'DELAYED_FAIL', 'TIMEOUT_CHARGED', 'TIMEOUT_NOT_CHARGED', 'ERROR_THEN_SUCCESS', 'TIMEOUT_FAILED'));
+      ALTER TABLE payments.scenario_overrides DROP CONSTRAINT scenario_overrides_scenario_check;
+      ALTER TABLE payments.scenario_overrides ADD CONSTRAINT scenario_overrides_scenario_check CHECK (scenario IN ('SUCCESS', 'FAIL',
+        'DELAYED_SUCCESS', 'DELAYED_FAIL', 'TIMEOUT_CHARGED', 'TIMEOUT_NOT_CHARGED', 'ERROR_THEN_SUCCESS', 'TIMEOUT_FAILED'));
+    `,
+  },
 ];
 
 // Arbitrary constant; only this service takes it.
@@ -93,9 +108,12 @@ const MIGRATION_LOCK_KEY = 7351662140041;
 // schema_migrations row. A session advisory lock serialises instances that start at
 // the same time, so two of them never race on DDL.
 async function migrate(pool) {
-  const client = await pool.connect();
+  return withClient(pool, (client) => migrateOn(client));
+}
+
+async function migrateOn(client) {
   const applied = [];
-  try {
+  {
     await client.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK_KEY]);
     try {
       await client.query(`
@@ -122,8 +140,6 @@ async function migrate(pool) {
     } finally {
       await client.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK_KEY]);
     }
-  } finally {
-    client.release();
   }
   return applied;
 }
