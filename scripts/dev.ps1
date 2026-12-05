@@ -23,6 +23,8 @@
   .\scripts\dev.ps1 run-payment-adapter    # run the payment adapter on 127.0.0.1:8083 (test API off)
   .\scripts\dev.ps1 run-payment-adapter -TestApi   # same, with PUT /admin/scenarios/{orderId} (demos, e2e)
   .\scripts\dev.ps1 demo-payment           # payment happy and fail paths through the gateway (all four services running)
+  .\scripts\dev.ps1 e2e                    # E1-E11 across the four services; starts and stops them itself (Task 24)
+  .\scripts\dev.ps1 demo-e2e               # the Week 4 story in five scenarios (E1, E3, E5, E7, E8)
 
   If script execution is blocked:
   powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 up
@@ -30,7 +32,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory', 'demo-saga', 'demo-confirm-release', 'test-payment-adapter', 'run-payment-adapter', 'demo-payment')]
+    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory', 'demo-saga', 'demo-confirm-release', 'test-payment-adapter', 'run-payment-adapter', 'demo-payment', 'e2e', 'demo-e2e')]
     [string]$Command,
 
     [Parameter(Position = 1)]
@@ -531,6 +533,14 @@ try {
         'run-inventory' { Invoke-RunInventory }
         'demo-saga' {
             & (Join-Path $PSScriptRoot 'demo-saga-inventory.ps1')
+            exit $LASTEXITCODE
+        }
+        'e2e' {
+            & (Join-Path $PSScriptRoot 'e2e.ps1')
+            exit $LASTEXITCODE
+        }
+        'demo-e2e' {
+            & (Join-Path $PSScriptRoot 'demo-e2e.ps1')
             exit $LASTEXITCODE
         }
         'demo-payment' {
