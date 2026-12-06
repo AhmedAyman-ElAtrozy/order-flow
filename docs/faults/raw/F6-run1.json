@@ -1,0 +1,73 @@
+{
+    "scenario":  "F6",
+    "run":  1,
+    "result":  "PASS",
+    "injected":  "second Orchestrator (127.0.0.1:8090, same DB and groups); 60-order burst, every third DELAYED_SUCCESS",
+    "idleSeconds":  25,
+    "scenarioChecks":  true,
+    "evidence":  {
+                     "orchestrators":  2,
+                     "inventories":  1,
+                     "freeMemoryMBBeforeStart":  3815,
+                     "secondInventory":  "not run: free memory 3815 MB \u003c 6000 MB",
+                     "groupMembersInventoryOrders":  3,
+                     "groupMembersOrchestratorInventory":  2,
+                     "ordersWithTwoOrderConfirmed":  0,
+                     "ordersWithTwoOrderCancelled":  0,
+                     "ordersWithRepeatedPaymentHistory":  0,
+                     "ordersWithTwoAdapterPayments":  0,
+                     "orchestrator2LogLines":  55,
+                     "created":  60,
+                     "gatewayAnswers":  "201 x60"
+                 },
+    "statuses":  {
+                     "CONFIRMED":  44,
+                     "REJECTED_OUT_OF_STOCK/OUT_OF_STOCK":  16
+                 },
+    "nothingStuck":  {
+                         "ok":  true,
+                         "nonFinal":  0,
+                         "stuckNotPayment":  0,
+                         "paymentListed":  0,
+                         "paymentUnlisted":  0
+                     },
+    "invariants":  {
+                       "I1":  {
+                                  "ok":  true,
+                                  "numbers":  "skus=5 violations=0 [initial/available+held: A=200/171+29 B=200/192+8 C=200/174+26 D=8/0+8 E=3/0+3]"
+                              },
+                       "I2":  {
+                                  "ok":  true,
+                                  "numbers":  "orders=60 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=60"
+                              },
+                       "I3":  {
+                                  "ok":  true,
+                                  "numbers":  "unpublished orders=0 inventory=0 topic: outboxIds=164 records=164 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=0 envelopes=164 invalid=0"
+                              },
+                       "I4":  {
+                                  "ok":  true,
+                                  "numbers":  "orders=60 [reserved=0 rejected=16 cancelled=0] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0"
+                              },
+                       "I5":  {
+                                  "ok":  true,
+                                  "numbers":  "Order* events=104 in inventory inbox=104; Inventory* events=60 in orchestrator inbox=60; dup inbox ids (PK,sanity) inventory=0 orchestrator=0"
+                              },
+                       "I6":  {
+                                  "ok":  true,
+                                  "numbers":  "confirmed=44 violations: attemptNotOneConfirmed=0 chargesNotOne=0 reservationNotCommitted=0"
+                              },
+                       "I7":  {
+                                  "ok":  true,
+                                  "numbers":  "violations: cancelledWithCharge=0 chargeNotConfirmed=0; listed (charged, outcome still open)=0"
+                              },
+                       "I8":  {
+                                  "ok":  true,
+                                  "numbers":  "attempts=44 delivered callbacks=15 violations: openAttemptOnFinalOrder=0 initiating=0 deliveredNotInInbox=0 dupInboxIds(PK,sanity)=0"
+                              }
+                   },
+    "invariantsOk":  true,
+    "prefix":  "SKU-F6R1-CC5C-",
+    "startedAt":  "2026-12-06T15:48:36.4827130Z",
+    "finishedAt":  "2026-12-06T15:50:41.1670473Z",
+    "freeMemoryMBAtStart":  3812
+}

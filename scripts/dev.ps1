@@ -26,6 +26,7 @@
   .\scripts\dev.ps1 e2e                    # E1-E11 across the four services; starts and stops them itself (Task 24)
   .\scripts\dev.ps1 demo-e2e               # the Week 4 story in five scenarios (E1, E3, E5, E7, E8)
   .\scripts\dev.ps1 security               # Task 25: attacks A-F against the real services, then secret/log/dependency scans (G)
+  .\scripts\dev.ps1 faults F1              # Task 26: one fault scenario (F1-F7) across the four services, with invariants
 
   If script execution is blocked:
   powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 up
@@ -33,7 +34,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory', 'demo-saga', 'demo-confirm-release', 'test-payment-adapter', 'run-payment-adapter', 'demo-payment', 'e2e', 'demo-e2e', 'security')]
+    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory', 'demo-saga', 'demo-confirm-release', 'test-payment-adapter', 'run-payment-adapter', 'demo-payment', 'e2e', 'demo-e2e', 'security', 'faults')]
     [string]$Command,
 
     [Parameter(Position = 1)]
@@ -542,6 +543,11 @@ try {
         }
         'demo-e2e' {
             & (Join-Path $PSScriptRoot 'demo-e2e.ps1')
+            exit $LASTEXITCODE
+        }
+        'faults' {
+            if (-not $Service) { Write-Host 'usage: .\scripts\dev.ps1 faults F1   (F1-F7)' -ForegroundColor Red; exit 2 }
+            & (Join-Path $PSScriptRoot 'faults.ps1') -Scenario $Service
             exit $LASTEXITCODE
         }
         'security' {

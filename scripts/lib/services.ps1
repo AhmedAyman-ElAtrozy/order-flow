@@ -46,6 +46,9 @@ $script:Services = @{
     'gateway'      = @{ Process = 'node'; Ready = 'http://127.0.0.1:3000/orders/00000000-0000-4000-8000-000000000000' }
     # Task 20: the payment adapter. Any HTTP answer (401 without a token) means it is up.
     'payment'      = @{ Process = 'node'; Ready = 'http://127.0.0.1:8083/payments/00000000-0000-4000-8000-000000000000' }
+    # Task 26 (F6): second instances on other ports, same database and consumer groups.
+    'orchestrator2' = @{ Process = 'orchestrator'; Ready = 'http://127.0.0.1:8090/readyz' }
+    'inventory2'    = @{ Process = 'java'; Ready = 'http://127.0.0.1:8091/actuator/health' }
 }
 
 function Pid-File([string]$name) { Join-Path $script:RunDir "$name.pid" }
@@ -100,7 +103,9 @@ function Start-Svc([string]$name, [hashtable]$extraEnv = @{}, [string[]]$props =
     }
     $dev = Get-DevEnv
     $envVars = @{}
-    switch ($name) {
+    # orchestrator2 / inventory2 (Task 26, F6) are the same programs with the same env,
+    # on another HTTP port (set after the switch).
+    switch ($name -replace '2$', '') {
         'inventory' {
             $jdk = Find-Jdk21
             $file = Join-Path $jdk 'bin\java.exe'
@@ -160,6 +165,8 @@ function Start-Svc([string]$name, [hashtable]$extraEnv = @{}, [string[]]$props =
         }
         default { throw "unknown service $name" }
     }
+    if ($name -eq 'orchestrator2') { $envVars['ORCHESTRATOR_HTTP_ADDR'] = '127.0.0.1:8090' }
+    if ($name -eq 'inventory2') { $envVars['INVENTORY_HTTP_PORT'] = '8091' }
     foreach ($k in $extraEnv.Keys) { $envVars[$k] = $extraEnv[$k] }
 
     $saved = @{}

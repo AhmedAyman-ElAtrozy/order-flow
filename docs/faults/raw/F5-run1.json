@@ -1,0 +1,69 @@
+{
+    "scenario":  "F5",
+    "run":  1,
+    "result":  "PASS",
+    "injected":  "UPDATE outbox SET published_at = NULL for every outbox row of the run\u0027s orders, both services (admin SQL), while idle",
+    "idleSeconds":  16,
+    "scenarioChecks":  true,
+    "evidence":  {
+                     "outboxRowsResetOrchestrator":  70,
+                     "outboxRowsResetInventory":  40,
+                     "republishedOrdersTopic":  70,
+                     "republishedInventoryTopic":  40,
+                     "snapshotIdentical":  true,
+                     "snapshotBefore":  "29a729ff88383c71dd99a2e9ca47197a|73b1ab12f43f7221e98bcb96bd7973a8|60f2109dfcc0e1c0b9f0cb7f34f5d46c|94ec6e9a518050a1677cd4aa758a2146|f85753c347e233def0ef8113f7b3130d|30|5560|8426",
+                     "snapshotAfter":  "29a729ff88383c71dd99a2e9ca47197a|73b1ab12f43f7221e98bcb96bd7973a8|60f2109dfcc0e1c0b9f0cb7f34f5d46c|94ec6e9a518050a1677cd4aa758a2146|f85753c347e233def0ef8113f7b3130d|30|5560|8426",
+                     "idleBeforeReplaySeconds":  16,
+                     "created":  40
+                 },
+    "statuses":  {
+                     "CONFIRMED":  30,
+                     "REJECTED_OUT_OF_STOCK/OUT_OF_STOCK":  10
+                 },
+    "nothingStuck":  {
+                         "ok":  true,
+                         "nonFinal":  0,
+                         "stuckNotPayment":  0,
+                         "paymentListed":  0,
+                         "paymentUnlisted":  0
+                     },
+    "invariants":  {
+                       "I1":  {
+                                  "ok":  true,
+                                  "numbers":  "skus=5 violations=0 [initial/available+held: A=200/188+12 B=200/185+15 C=200/174+26 D=8/0+8 E=3/0+3]"
+                              },
+                       "I2":  {
+                                  "ok":  true,
+                                  "numbers":  "orders=40 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=40"
+                              },
+                       "I3":  {
+                                  "ok":  true,
+                                  "numbers":  "unpublished orders=0 inventory=0 topic: outboxIds=110 records=220 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=110 envelopes=110 invalid=0"
+                              },
+                       "I4":  {
+                                  "ok":  true,
+                                  "numbers":  "orders=40 [reserved=0 rejected=10 cancelled=0] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0"
+                              },
+                       "I5":  {
+                                  "ok":  true,
+                                  "numbers":  "Order* events=70 in inventory inbox=70; Inventory* events=40 in orchestrator inbox=40; dup inbox ids (PK,sanity) inventory=0 orchestrator=0"
+                              },
+                       "I6":  {
+                                  "ok":  true,
+                                  "numbers":  "confirmed=30 violations: attemptNotOneConfirmed=0 chargesNotOne=0 reservationNotCommitted=0"
+                              },
+                       "I7":  {
+                                  "ok":  true,
+                                  "numbers":  "violations: cancelledWithCharge=0 chargeNotConfirmed=0; listed (charged, outcome still open)=0"
+                              },
+                       "I8":  {
+                                  "ok":  true,
+                                  "numbers":  "attempts=30 delivered callbacks=0 violations: openAttemptOnFinalOrder=0 initiating=0 deliveredNotInInbox=0 dupInboxIds(PK,sanity)=0"
+                              }
+                   },
+    "invariantsOk":  true,
+    "prefix":  "SKU-F5R1-B816-",
+    "startedAt":  "2026-12-06T15:46:21.9497129Z",
+    "finishedAt":  "2026-12-06T15:48:19.5197376Z",
+    "freeMemoryMBAtStart":  3930
+}

@@ -1,0 +1,65 @@
+{
+    "scenario":  "F3",
+    "run":  1,
+    "result":  "PASS",
+    "injected":  "docker compose stop redis at order 10 of 30; reads of every order while it is down; then started",
+    "idleSeconds":  17,
+    "scenarioChecks":  true,
+    "evidence":  {
+                     "gatewayAnswers":  "201 x30",
+                     "statusReadsWhileRedisDown":  "200 x30",
+                     "failOpenWarnings":  1,
+                     "samePids":  true,
+                     "created":  30
+                 },
+    "statuses":  {
+                     "CONFIRMED":  21,
+                     "REJECTED_OUT_OF_STOCK/OUT_OF_STOCK":  9
+                 },
+    "nothingStuck":  {
+                         "ok":  true,
+                         "nonFinal":  0,
+                         "stuckNotPayment":  0,
+                         "paymentListed":  0,
+                         "paymentUnlisted":  0
+                     },
+    "invariants":  {
+                       "I1":  {
+                                  "ok":  true,
+                                  "numbers":  "skus=5 violations=0 [initial/available+held: A=200/182+18 B=200/198+2 C=200/191+9 D=8/2+6 E=3/1+2]"
+                              },
+                       "I2":  {
+                                  "ok":  true,
+                                  "numbers":  "orders=30 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=30"
+                              },
+                       "I3":  {
+                                  "ok":  true,
+                                  "numbers":  "unpublished orders=0 inventory=0 topic: outboxIds=81 records=81 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=0 envelopes=81 invalid=0"
+                              },
+                       "I4":  {
+                                  "ok":  true,
+                                  "numbers":  "orders=30 [reserved=0 rejected=9 cancelled=0] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0"
+                              },
+                       "I5":  {
+                                  "ok":  true,
+                                  "numbers":  "Order* events=51 in inventory inbox=51; Inventory* events=30 in orchestrator inbox=30; dup inbox ids (PK,sanity) inventory=0 orchestrator=0"
+                              },
+                       "I6":  {
+                                  "ok":  true,
+                                  "numbers":  "confirmed=21 violations: attemptNotOneConfirmed=0 chargesNotOne=0 reservationNotCommitted=0"
+                              },
+                       "I7":  {
+                                  "ok":  true,
+                                  "numbers":  "violations: cancelledWithCharge=0 chargeNotConfirmed=0; listed (charged, outcome still open)=0"
+                              },
+                       "I8":  {
+                                  "ok":  true,
+                                  "numbers":  "attempts=21 delivered callbacks=0 violations: openAttemptOnFinalOrder=0 initiating=0 deliveredNotInInbox=0 dupInboxIds(PK,sanity)=0"
+                              }
+                   },
+    "invariantsOk":  true,
+    "prefix":  "SKU-F3R1-AD4F-",
+    "startedAt":  "2026-12-06T15:39:33.4827165Z",
+    "finishedAt":  "2026-12-06T15:41:09.2355998Z",
+    "freeMemoryMBAtStart":  3753
+}
