@@ -203,6 +203,26 @@ func TestEvery401BodyIsIdentical(t *testing.T) {
 	}
 }
 
+// Task 25 (attack A4d): a path that is not canonical (//, /./, /../, trailing dot) is a
+// plain 404 before authentication. ServeMux used to answer 307 with a Location header,
+// a status the contract does not have.
+func TestNonCanonicalPathsAre404NotRedirects(t *testing.T) {
+	e := newEnv(t)
+	id := uuid.NewString()
+	for _, p := range []struct{ m, p string }{
+		{"POST", "/orders/" + id + "//cancel"},
+		{"GET", "//orders/" + id},
+		{"GET", "/orders/./" + id},
+		{"GET", "/orders/" + id + "/../../admin/exceptions"},
+		{"POST", "/internal//payment-callbacks"},
+	} {
+		r := e.do(p.m, p.p, "", nil, "")
+		if r.status != http.StatusNotFound || r.header.Get("Location") != "" || r.errBody(t).Error != "NOT_FOUND" {
+			t.Errorf("%s %s: %d Location=%q %s", p.m, p.p, r.status, r.header.Get("Location"), r.body)
+		}
+	}
+}
+
 func TestIdempotencyKeyMissingOrMalformedIs400(t *testing.T) {
 	e := newEnv(t)
 	_, tok := e.customer()
