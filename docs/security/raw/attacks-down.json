@@ -1,0 +1,31 @@
+{
+  "phase": "down",
+  "finishedAt": "2026-12-06T13:13:51.520Z",
+  "results": [
+    {
+      "id": "F4",
+      "phase": "down",
+      "title": "Orchestrator down: GET and POST through the gateway",
+      "expected": "503 UPSTREAM_UNAVAILABLE, contract body only",
+      "seen": "503 UPSTREAM_UNAVAILABLE, 503 UPSTREAM_UNAVAILABLE",
+      "result": "PASS",
+      "evidence": "message: \"a dependency is unavailable, retry later\""
+    }
+  ],
+  "errorResponses": [
+    {
+      "tag": "GET 3000/orders/{id}",
+      "status": 503,
+      "text": "{\"error\":\"UPSTREAM_UNAVAILABLE\",\"message\":\"a dependency is unavailable, retry later\",\"correlationId\":\"b79b588d-9617-413d-99a2-263e24dc2808\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 503,
+      "text": "{\"error\":\"UPSTREAM_UNAVAILABLE\",\"message\":\"a dependency is unavailable, retry later\",\"correlationId\":\"df0bb789-eb09-4b76-b8be-539f3c06f9c5\"}",
+      "poweredBy": null,
+      "server": null
+    }
+  ]
+}

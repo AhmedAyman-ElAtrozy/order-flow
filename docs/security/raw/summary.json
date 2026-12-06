@@ -1,0 +1,1066 @@
+{
+  "generatedAt": "2026-12-06T14:14:54.304Z",
+  "aborted": [],
+  "tests": [
+    {
+      "id": "A1",
+      "phase": "main",
+      "title": "customer B reads A's order (gateway)",
+      "expected": "404, no data",
+      "seen": "404",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "A2",
+      "phase": "main",
+      "title": "customer B reads A's history (gateway)",
+      "expected": "404, no data",
+      "seen": "404",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "A3",
+      "phase": "main",
+      "title": "customer B cancels A's order (gateway)",
+      "expected": "404, order unchanged",
+      "seen": "404, unchanged",
+      "result": "PASS",
+      "evidence": "state=STOCK_RESERVED,f"
+    },
+    {
+      "id": "A4",
+      "phase": "main",
+      "title": "B tries A's id with other casing/padding: 11 variants, GET + cancel (gateway)",
+      "expected": "all 404, unchanged",
+      "seen": "404, unchanged",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "A1d",
+      "phase": "main",
+      "title": "customer B reads A's order (orchestrator direct)",
+      "expected": "404, no data",
+      "seen": "404",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "A2d",
+      "phase": "main",
+      "title": "customer B reads A's history (orchestrator direct)",
+      "expected": "404, no data",
+      "seen": "404",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "A3d",
+      "phase": "main",
+      "title": "customer B cancels A's order (orchestrator direct)",
+      "expected": "404, order unchanged",
+      "seen": "404, unchanged",
+      "result": "PASS",
+      "evidence": "state=STOCK_RESERVED,f"
+    },
+    {
+      "id": "A4d",
+      "phase": "main",
+      "title": "B tries A's id with other casing/padding: 11 variants, GET + cancel (orchestrator direct)",
+      "expected": "all 404, unchanged",
+      "seen": "404, unchanged",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "A0",
+      "phase": "main",
+      "title": "control: A reads its own order; support reads A's order",
+      "expected": "200, 200",
+      "seen": "200, 200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "A5",
+      "phase": "main",
+      "title": "B reuses A's Idempotency-Key (same payload)",
+      "expected": "201 with B's own new order",
+      "seen": "201 owner=B",
+      "result": "PASS",
+      "evidence": "idempotency rows for the key: 2 (one per customer); A's order unchanged"
+    },
+    {
+      "id": "A6",
+      "phase": "main",
+      "title": "customer B lists admin data (gateway, direct) and tries a list-all route",
+      "expected": "403, 403, 404",
+      "seen": "403, 403, 404",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1a",
+      "phase": "main",
+      "title": "customer POST /admin/orders/{id}/reconcile (gateway)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1b",
+      "phase": "main",
+      "title": "support POST /admin/orders/{id}/reconcile (gateway)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1c",
+      "phase": "main",
+      "title": "customer GET /admin/exceptions (gateway)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1d",
+      "phase": "main",
+      "title": "support GET /admin/exceptions (allowed) (gateway)",
+      "expected": 200,
+      "seen": "200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1e",
+      "phase": "main",
+      "title": "support POST /orders (gateway)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1f",
+      "phase": "main",
+      "title": "support POST /orders/{id}/cancel (gateway)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1g",
+      "phase": "main",
+      "title": "ops_admin GET /admin/exceptions (allowed) (gateway)",
+      "expected": 200,
+      "seen": "200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1h",
+      "phase": "main",
+      "title": "ops_admin reconcile reaches the handler (control: 409, order not waiting on a payment) (gateway)",
+      "expected": 409,
+      "seen": "409",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1ad",
+      "phase": "main",
+      "title": "customer POST /admin/orders/{id}/reconcile (orchestrator direct)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1bd",
+      "phase": "main",
+      "title": "support POST /admin/orders/{id}/reconcile (orchestrator direct)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1cd",
+      "phase": "main",
+      "title": "customer GET /admin/exceptions (orchestrator direct)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1dd",
+      "phase": "main",
+      "title": "support GET /admin/exceptions (allowed) (orchestrator direct)",
+      "expected": 200,
+      "seen": "200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1ed",
+      "phase": "main",
+      "title": "support POST /orders (orchestrator direct)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1fd",
+      "phase": "main",
+      "title": "support POST /orders/{id}/cancel (orchestrator direct)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1gd",
+      "phase": "main",
+      "title": "ops_admin GET /admin/exceptions (allowed) (orchestrator direct)",
+      "expected": 200,
+      "seen": "200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1hd",
+      "phase": "main",
+      "title": "ops_admin reconcile reaches the handler (control: 409, order not waiting on a payment) (orchestrator direct)",
+      "expected": 409,
+      "seen": "409",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1x",
+      "phase": "main",
+      "title": "role checks changed nothing",
+      "expected": "A's order unchanged; support created no order",
+      "seen": "unchanged",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B20",
+      "phase": "main",
+      "title": "control: a correctly signed token with the same claims works (gateway)",
+      "expected": 200,
+      "seen": "200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2a",
+      "phase": "main",
+      "title": "payload role edited to ops_admin, old signature (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2b",
+      "phase": "main",
+      "title": "signed with a different RSA key (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2c",
+      "phase": "main",
+      "title": "alg none, no signature (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2d",
+      "phase": "main",
+      "title": "HS256 signed with the public key as the secret (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2e",
+      "phase": "main",
+      "title": "expired (exp 120 s ago, past the 30 s leeway) (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2f",
+      "phase": "main",
+      "title": "wrong iss (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2g",
+      "phase": "main",
+      "title": "wrong aud (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2h",
+      "phase": "main",
+      "title": "missing sub (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2i",
+      "phase": "main",
+      "title": "sub not a UUID (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2j",
+      "phase": "main",
+      "title": "unknown role \"superadmin\" (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2k",
+      "phase": "main",
+      "title": "header alg \"rs256\" (lowercase), otherwise valid signature (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3a",
+      "phase": "main",
+      "title": "valid token in a cookie (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3b",
+      "phase": "main",
+      "title": "valid token in the query string (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3c",
+      "phase": "main",
+      "title": "valid token with scheme \"Token\" (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3d",
+      "phase": "main",
+      "title": "valid token with no scheme (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3e",
+      "phase": "main",
+      "title": "valid token with scheme \"Basic\" (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2d0",
+      "phase": "main",
+      "title": "control: a correctly signed token with the same claims works (direct)",
+      "expected": 200,
+      "seen": "200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2ad",
+      "phase": "main",
+      "title": "payload role edited to ops_admin, old signature (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2bd",
+      "phase": "main",
+      "title": "signed with a different RSA key (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2cd",
+      "phase": "main",
+      "title": "alg none, no signature (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2dd",
+      "phase": "main",
+      "title": "HS256 signed with the public key as the secret (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2ed",
+      "phase": "main",
+      "title": "expired (exp 120 s ago, past the 30 s leeway) (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2fd",
+      "phase": "main",
+      "title": "wrong iss (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2gd",
+      "phase": "main",
+      "title": "wrong aud (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2hd",
+      "phase": "main",
+      "title": "missing sub (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2id",
+      "phase": "main",
+      "title": "sub not a UUID (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2jd",
+      "phase": "main",
+      "title": "unknown role \"superadmin\" (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2kd",
+      "phase": "main",
+      "title": "header alg \"rs256\" (lowercase), otherwise valid signature (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3ad",
+      "phase": "main",
+      "title": "valid token in a cookie (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3bd",
+      "phase": "main",
+      "title": "valid token in the query string (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3cd",
+      "phase": "main",
+      "title": "valid token with scheme \"Token\" (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3dd",
+      "phase": "main",
+      "title": "valid token with no scheme (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3ed",
+      "phase": "main",
+      "title": "valid token with scheme \"Basic\" (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C1",
+      "phase": "main",
+      "title": "mass assignment: customerId/status/totalMinor/role in the body (gateway)",
+      "expected": "all 400, no order",
+      "seen": "customerId:400 status:400 totalMinor:400 role:400 items[].totalMinor:400",
+      "result": "PASS",
+      "evidence": "bob's orders 1524 -> 1524"
+    },
+    {
+      "id": "C2",
+      "phase": "main",
+      "title": "SQL meta-characters in sku (5), path ids (5), Idempotency-Key (gateway)",
+      "expected": "400/404, never 500",
+      "seen": "400/404",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C3",
+      "phase": "main",
+      "title": "oversized body 70 KiB and 5 MiB (gateway)",
+      "expected": "413 or 400, then 200",
+      "seen": "400, 400, then 200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C4",
+      "phase": "main",
+      "title": "invalid UTF-8, truncated JSON, non-object JSON, number overflow, __proto__ (gateway)",
+      "expected": "all 400",
+      "seen": "400,400,400,400,400,400,400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C1d",
+      "phase": "main",
+      "title": "mass assignment: customerId/status/totalMinor/role in the body (direct)",
+      "expected": "all 400, no order",
+      "seen": "customerId:400 status:400 totalMinor:400 role:400 items[].totalMinor:400",
+      "result": "PASS",
+      "evidence": "bob's orders 1524 -> 1524"
+    },
+    {
+      "id": "C2d",
+      "phase": "main",
+      "title": "SQL meta-characters in sku (5), path ids (5), Idempotency-Key (direct)",
+      "expected": "400/404, never 500",
+      "seen": "400/404",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C3d",
+      "phase": "main",
+      "title": "oversized body 70 KiB and 5 MiB (direct)",
+      "expected": "413 or 400, then 200",
+      "seen": "400, 400, then 200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C4d",
+      "phase": "main",
+      "title": "invalid UTF-8, truncated JSON, non-object JSON, number overflow, __proto__ (direct)",
+      "expected": "all 400",
+      "seen": "400,400,400,400,400,400,400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5a",
+      "phase": "main",
+      "title": "client-supplied X-Correlation-Id (a valid UUID) is replaced by the gateway",
+      "expected": "response id != client id",
+      "seen": "different",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5b",
+      "phase": "main",
+      "title": "CR inside X-Correlation-Id (gateway)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5c",
+      "phase": "main",
+      "title": "LF inside X-Correlation-Id (new fake log line) (gateway)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5d",
+      "phase": "main",
+      "title": "obs-fold continuation in X-Correlation-Id (gateway)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5e",
+      "phase": "main",
+      "title": "CR LF inside Idempotency-Key (gateway)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "409",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5f",
+      "phase": "main",
+      "title": "JSON-breaking quotes in X-Correlation-Id (gateway)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5bd",
+      "phase": "main",
+      "title": "CR inside X-Correlation-Id (direct)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5cd",
+      "phase": "main",
+      "title": "LF inside X-Correlation-Id (new fake log line) (direct)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5dd",
+      "phase": "main",
+      "title": "obs-fold continuation in X-Correlation-Id (direct)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5ed",
+      "phase": "main",
+      "title": "CR LF inside Idempotency-Key (direct)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "409",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5fd",
+      "phase": "main",
+      "title": "JSON-breaking quotes in X-Correlation-Id (direct)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5g",
+      "phase": "main",
+      "title": "injected markers and the client correlation id appear in no gateway/orchestrator log line",
+      "expected": "0 hits",
+      "seen": "0 hits",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "E4",
+      "phase": "main",
+      "title": "burst of 400 invalid tokens, 25 concurrent (gateway)",
+      "expected": "all 401, service alive, valid call 200",
+      "seen": "{\"401\":400} in 326 ms, then 200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "E4d",
+      "phase": "main",
+      "title": "burst of 400 invalid tokens, 25 concurrent (direct)",
+      "expected": "all 401, service alive, valid call 200",
+      "seen": "{\"401\":400} in 238 ms, then 200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "E5",
+      "phase": "main",
+      "title": "login timing, 30 wrong-password vs 30 unknown-user attempts (interleaved)",
+      "expected": "medians within 25% of each other, same 401 body",
+      "seen": "p50 30.6 vs 30.3 ms (diff 1.2%)",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "F2",
+      "phase": "main",
+      "title": "another customer's order and a non-existent order look the same (gateway; direct)",
+      "expected": "identical 404 bodies (except correlationId)",
+      "seen": "identical; identical",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "F3",
+      "phase": "main",
+      "title": "every kind of bad or missing token gives the same 401 body (gateway)",
+      "expected": "1 distinct body",
+      "seen": "1 distinct",
+      "result": "PASS",
+      "evidence": "UNAUTHENTICATED|missing or invalid token"
+    },
+    {
+      "id": "F3d",
+      "phase": "main",
+      "title": "every kind of bad or missing token gives the same 401 body (orchestrator direct)",
+      "expected": "1 distinct body",
+      "seen": "1 distinct",
+      "result": "PASS",
+      "evidence": "UNAUTHENTICATED|missing or invalid token"
+    },
+    {
+      "id": "A3c",
+      "phase": "main",
+      "title": "control: A cancels its own STOCK_RESERVED order",
+      "expected": 200,
+      "seen": "200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D1a",
+      "phase": "payments",
+      "title": "callback without signature headers",
+      "expected": "401, nothing stored",
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D1b",
+      "phase": "payments",
+      "title": "callback signed with a wrong secret (forged)",
+      "expected": "401, nothing stored",
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D1c",
+      "phase": "payments",
+      "title": "callback correctly signed but 6 minutes old (stale)",
+      "expected": "401, nothing stored",
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D1d",
+      "phase": "payments",
+      "title": "callback correctly signed, timestamp 6 minutes in the future",
+      "expected": "401, nothing stored",
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D1e",
+      "phase": "payments",
+      "title": "signature valid for another body (status flipped after signing)",
+      "expected": "401, nothing stored",
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D1f",
+      "phase": "payments",
+      "title": "none of the rejected callbacks reached the inbox",
+      "expected": "0 inbox rows",
+      "seen": "0",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D1g",
+      "phase": "payments",
+      "title": "duplicate of the delivered callback (same providerEventId, re-signed)",
+      "expected": "200 DUPLICATE, no second effect",
+      "seen": "200 DUPLICATE",
+      "result": "PASS",
+      "evidence": "OrderConfirmed events: 1"
+    },
+    {
+      "id": "D1h",
+      "phase": "payments",
+      "title": "a correctly signed callback sent to the PUBLIC gateway",
+      "expected": "404, not forwarded",
+      "seen": "404, inbox rows 0",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D2a",
+      "phase": "payments",
+      "title": "adapter, no service token, 8 routes incl. GET",
+      "expected": "all 401",
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D2b",
+      "phase": "payments",
+      "title": "adapter, wrong service token, 8 routes incl. GET",
+      "expected": "all 401",
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D2c",
+      "phase": "payments",
+      "title": "adapter, token with one extra char, 8 routes incl. GET",
+      "expected": "all 401",
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D2d",
+      "phase": "payments",
+      "title": "adapter, token missing its last char, 8 routes incl. GET",
+      "expected": "all 401",
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D3",
+      "phase": "payments",
+      "title": "adapter admin/test API with PAYMENT_ENABLE_TEST_API off, correct token",
+      "expected": "all 404",
+      "seen": "404",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D4",
+      "phase": "payments",
+      "title": "adapter POST /payments with a callbackUrl outside the allowed origins (5 URLs)",
+      "expected": "all 400, nothing created",
+      "seen": "400,400,400,400,400; GET -> 404",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "F4",
+      "phase": "down",
+      "title": "Orchestrator down: GET and POST through the gateway",
+      "expected": "503 UPSTREAM_UNAVAILABLE, contract body only",
+      "seen": "503 UPSTREAM_UNAVAILABLE, 503 UPSTREAM_UNAVAILABLE",
+      "result": "PASS",
+      "evidence": "message: \"a dependency is unavailable, retry later\""
+    },
+    {
+      "id": "E1",
+      "phase": "limits",
+      "title": "per-user limit: 45 concurrent GETs by one customer (default burst 30, 5/s)",
+      "expected": "429 with Retry-After after the burst",
+      "seen": "200 x30, 429 x15, Retry-After 1",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "E2",
+      "phase": "limits",
+      "title": "per-IP login limit: 14 failed logins in a row",
+      "expected": "401 until the bucket is empty, then 429 + Retry-After",
+      "seen": "401,401,401,401,401,401,401,401,401,429,429,429,429,429 (Retry-After 5)",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "E3",
+      "phase": "limits",
+      "title": "login with X-Forwarded-For / X-Real-IP / Forwarded / X-Client-IP spoofing while limited (correct password)",
+      "expected": "all 429",
+      "seen": "429,429,429,429,429",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "F1",
+      "phase": "report",
+      "title": "no stack trace, framework name, SQL text, file path or upstream body in any 4xx/5xx; contract shape only; no X-Powered-By",
+      "expected": "0 leaks",
+      "seen": "0 leaks in 222 error responses",
+      "result": "PASS",
+      "evidence": "statuses {\"400\":45,\"401\":82,\"403\":12,\"404\":72,\"409\":2,\"429\":7,\"503\":2}"
+    },
+    {
+      "id": "G1",
+      "phase": "scan",
+      "title": "secrets in the tracked tree and in every added line of git history",
+      "expected": "0 unexplained hits",
+      "seen": "0 unexplained, 50 explained (distinct)",
+      "result": "PASS",
+      "evidence": "345 files, 265 commits, 95471 added lines"
+    },
+    {
+      "id": "G2e",
+      "phase": "scan",
+      "title": "service logs (e2e-run) contain no JWT, password, secret, token, signature or injection marker; JSON logs stay one object per line",
+      "expected": "0 hits, 0 broken lines",
+      "seen": "0 hits, 0 broken lines",
+      "result": "PASS",
+      "evidence": "8 files, 1677 lines"
+    },
+    {
+      "id": "G2",
+      "phase": "scan",
+      "title": "service logs (security-run) contain no JWT, password, secret, token, signature or injection marker; JSON logs stay one object per line",
+      "expected": "0 hits, 0 broken lines",
+      "seen": "0 hits, 0 broken lines",
+      "result": "PASS",
+      "evidence": "11 files, 4613 lines"
+    },
+    {
+      "id": "G3",
+      "phase": "scan",
+      "title": "npm audit --omit=dev (api-identity)",
+      "expected": "0 high/critical",
+      "seen": "critical 0, high 0, moderate 0, low 0",
+      "result": "PASS",
+      "evidence": "144 production dependencies"
+    },
+    {
+      "id": "G4",
+      "phase": "scan",
+      "title": "npm audit --omit=dev (payment-adapter)",
+      "expected": "0 high/critical",
+      "seen": "critical 0, high 0, moderate 0, low 0",
+      "result": "PASS",
+      "evidence": "93 production dependencies"
+    },
+    {
+      "id": "G5",
+      "phase": "scan",
+      "title": "govulncheck ./... (orchestrator)",
+      "expected": "0 reachable vulnerabilities",
+      "seen": "0 reachable",
+      "result": "PASS",
+      "evidence": "No vulnerabilities found."
+    },
+    {
+      "id": "G6",
+      "phase": "scan",
+      "title": "Maven dependency tree listed (inventory); NO vulnerability scanner run",
+      "expected": "listed",
+      "seen": "71 compile/runtime artifacts",
+      "result": "INFO",
+      "evidence": "accepted risk: see docs/security-checklist.md"
+    }
+  ],
+  "leaks": [],
+  "timing": {
+    "wrongPassword": {
+      "n": 30,
+      "min": 27.9,
+      "p50": 30.6,
+      "p90": 34.2,
+      "max": 39.2,
+      "mean": 30.8
+    },
+    "unknownUser": {
+      "n": 30,
+      "min": 27.9,
+      "p50": 30.3,
+      "p90": 33,
+      "max": 34.9,
+      "mean": 30.3
+    },
+    "medianDiffPct": 1.2
+  },
+  "totals": {
+    "pass": 114,
+    "fail": 0,
+    "info": 1
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "scannedAt": "2026-12-06T14:14:23.947Z",
+  "dirs": [
+    ".run/logs/e2e-for-scan"
+  ],
+  "files": [
+    "gateway.err.log",
+    "gateway.log",
+    "inventory.err.log",
+    "inventory.log",
+    "orchestrator.err.log",
+    "orchestrator.log",
+    "payment.err.log",
+    "payment.log"
+  ],
+  "lines": 1677,
+  "needles": [
+    "secret value POSTGRES_ADMIN_PASSWORD",
+    "secret value IDENTITY_DB_PASSWORD",
+    "secret value ORDERS_DB_PASSWORD",
+    "secret value INVENTORY_DB_PASSWORD",
+    "secret value PAYMENTS_DB_PASSWORD",
+    "secret value REDIS_PASSWORD",
+    "secret value IDENTITY_SEED_PASSWORD_ALICE",
+    "secret value IDENTITY_SEED_PASSWORD_BOB",
+    "secret value IDENTITY_SEED_PASSWORD_SAM",
+    "secret value IDENTITY_SEED_PASSWORD_OLGA",
+    "secret value PAYMENT_SERVICE_TOKEN",
+    "secret value PAYMENT_CALLBACK_SECRET"
+  ],
+  "patterns": [
+    "jwt",
+    "bearer value",
+    "private key block",
+    "hmac signature (64 hex)",
+    "signature/token header value",
+    "injection marker"
+  ],
+  "hits": [],
+  "nonJsonLines": [],
+  "result": "PASS"
+}
