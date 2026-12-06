@@ -16,7 +16,8 @@ import org.springframework.core.env.Environment;
  */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
-        properties = {"inventory.test.fail-after-commit=true", "inventory.test.fail-between-send-and-mark=true"})
+        properties = {"inventory.test.fail-after-commit=true", "inventory.test.fail-between-send-and-mark=true",
+            "inventory.test.fail-event-ids=00000000-0000-4000-8000-000000000001"})
 class HookAbsentInDefaultProfileTest {
 
     @Autowired ApplicationContext context;
@@ -35,5 +36,12 @@ class HookAbsentInDefaultProfileTest {
         assertThat(env.getProperty("inventory.test.fail-between-send-and-mark")).isEqualTo("true");
         assertThat(context.getBeanNamesForType(com.orderflow.inventory.messaging.out.FailBetweenSendAndMarkHook.class)).isEmpty();
         assertThat(context.getBeanNamesForType(com.orderflow.inventory.messaging.out.AfterSendHook.class)).isEmpty();
+    }
+
+    /** Task 28: the permanent-failure hook cannot be switched on in production either. */
+    @Test
+    void noFailEventHookInTheDefaultProfile() {
+        assertThat(env.getProperty("inventory.test.fail-event-ids")).isNotBlank();
+        assertThat(context.getBeanNamesForType(com.orderflow.inventory.messaging.in.FailEventHook.class)).isEmpty();
     }
 }

@@ -32,8 +32,19 @@ type Config struct {
 	Group        string
 	Topic        string
 	DLQTopic     string
-	RetryInitial time.Duration
-	RetryMax     time.Duration
+	RetryInitial time.Duration // transient: first back-off (attempts unlimited)
+	RetryMax     time.Duration // back-off cap, both kinds
+
+	// PermanentMaxAttempts: a record whose handler fails with a PERMANENT error (see Transient)
+	// is tried this many times, then sent to the DLQ and committed (default 5).
+	PermanentMaxAttempts int
+	// PermanentRetryInitial: first back-off between those attempts, doubling (default 500ms).
+	PermanentRetryInitial time.Duration
+
+	// FailEvent is a TEST-ONLY hook: a non-nil error for an eventId makes that record fail
+	// permanently before the store is called. nil in production; main sets it only from a binary
+	// built with -tags testhooks (ORCHESTRATOR_TEST_FAIL_EVENT_IDS).
+	FailEvent func(eventID string) error
 
 	// AfterDBCommit is a TEST-ONLY hook, called after the store committed and
 	// BEFORE the offset commit. It is nil in production: main sets it only
@@ -60,6 +71,12 @@ func New(cfg Config, st EventStore, log *slog.Logger) (*Consumer, error) {
 	}
 	if cfg.RetryMax <= 0 {
 		cfg.RetryMax = 30 * time.Second
+	}
+	if cfg.PermanentMaxAttempts <= 0 {
+		cfg.PermanentMaxAttempts = 5
+	}
+	if cfg.PermanentRetryInitial <= 0 {
+		cfg.PermanentRetryInitial = 500 * time.Millisecond
 	}
 	cl, err := kgo.NewClient(
 		kgo.SeedBrokers(cfg.Brokers...),
@@ -120,14 +137,24 @@ func (c *Consumer) Run(ctx context.Context) error {
 	}
 }
 
-// handle processes one record until it succeeds, then commits its offset.
-// A transient failure (database down, DLQ broker down, anything not poison)
-// is retried with exponential back-off, forever, WITHOUT committing.
+// handle processes one record until it is done, then commits its offset (docs/failure-policy.md).
+//   - A TRANSIENT failure (database or Kafka unreachable, timeout, deadlock, ...) is retried with
+//     exponential back-off, forever, WITHOUT committing: nothing is skipped.
+//   - A PERMANENT failure is tried PermanentMaxAttempts times, then the record goes to the DLQ
+//     unchanged (x-dlq-reason HANDLER_FAILED, x-dlq-attempts) and only then is committed, so the
+//     records behind it on the partition keep flowing. A DLQ send that fails is transient.
 func (c *Consumer) handle(ctx context.Context, r *kgo.Record) error {
 	orderID, corrID := PeekIDs(r.Value)
 	log := c.log.With("orderId", orderID, "correlationId", corrID, "partition", r.Partition, "offset", r.Offset)
+	permanent := 0 // consecutive permanent failures of this record
+	var lastErr error
 	for attempt := 1; ; attempt++ {
-		err := c.processOnce(ctx, log, r)
+		var err error
+		if permanent >= c.cfg.PermanentMaxAttempts {
+			err = c.deadLetterFailed(ctx, log, r, permanent, lastErr)
+		} else {
+			err = c.processOnce(ctx, log, r)
+		}
 		if err == nil {
 			// Rule 4: the DB transaction (or the DLQ ack, or the skip) is
 			// done; only now commit this record's offset, synchronously.
@@ -145,8 +172,23 @@ func (c *Consumer) handle(ctx context.Context, r *kgo.Record) error {
 			return ctx.Err()
 		}
 		metrics.KafkaRecords.WithLabelValues("retry").Inc()
-		wait := backoff(c.cfg.RetryInitial, c.cfg.RetryMax, attempt)
-		log.WarnContext(ctx, "transient failure, will retry (offset NOT committed)", "attempt", attempt, "retryIn", wait.String(), "err", err)
+		var wait time.Duration
+		if permanent < c.cfg.PermanentMaxAttempts && !Transient(err) {
+			permanent++
+			lastErr = err
+			if permanent >= c.cfg.PermanentMaxAttempts {
+				continue // to the DLQ now
+			}
+			wait = backoff(c.cfg.PermanentRetryInitial, c.cfg.RetryMax, permanent)
+			log.WarnContext(ctx, "permanent failure, will retry a bounded number of times (offset NOT committed)",
+				"attempt", permanent, "maxAttempts", c.cfg.PermanentMaxAttempts, "retryIn", wait.String(), "err", err)
+		} else {
+			if permanent < c.cfg.PermanentMaxAttempts {
+				permanent = 0 // an infrastructure error in between: the permanent count starts again
+			}
+			wait = backoff(c.cfg.RetryInitial, c.cfg.RetryMax, attempt)
+			log.WarnContext(ctx, "transient failure, will retry (offset NOT committed)", "attempt", attempt, "retryIn", wait.String(), "err", err)
+		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -159,7 +201,7 @@ func (c *Consumer) handle(ctx context.Context, r *kgo.Record) error {
 func (c *Consumer) processOnce(ctx context.Context, log *slog.Logger, r *kgo.Record) error {
 	env, poison := Parse(r.Key, r.Value)
 	if poison != nil {
-		if err := c.deadLetter(ctx, r, poison); err != nil {
+		if err := c.deadLetter(ctx, r, poison, 1); err != nil {
 			return err // DLQ not acknowledged: do NOT commit, retry
 		}
 		log.WarnContext(ctx, "poison record sent to DLQ", "reason", poison.Reason, "error", poison.Msg)
@@ -173,6 +215,12 @@ func (c *Consumer) processOnce(ctx context.Context, log *slog.Logger, r *kgo.Rec
 		log.WarnContext(ctx, "unknown event skipped", "version", env.Version)
 		metrics.KafkaRecords.WithLabelValues("skipped").Inc()
 		return nil
+	}
+
+	if c.cfg.FailEvent != nil {
+		if err := c.cfg.FailEvent(env.EventID); err != nil {
+			return err
+		}
 	}
 
 	var decide store.Decide
@@ -213,9 +261,37 @@ func (c *Consumer) processOnce(ctx context.Context, log *slog.Logger, r *kgo.Rec
 	return nil
 }
 
+// deadLetterFailed sends a record whose handler failed permanently attempts times (err is the
+// last failure) to the DLQ. A failed DLQ send is returned: it is retried as a transient error.
+func (c *Consumer) deadLetterFailed(ctx context.Context, log *slog.Logger, r *kgo.Record, attempts int, err error) error {
+	if derr := c.deadLetter(ctx, r, &Poison{Reason: ReasonHandlerFailed, Msg: errorClass(err) + ": " + err.Error()}, attempts); derr != nil {
+		return derr
+	}
+	eventID, typ := "", ""
+	if env, p := Parse(r.Key, r.Value); p == nil {
+		eventID, typ = env.EventID, env.Type
+	}
+	log.ErrorContext(ctx, "permanent failure: record sent to the DLQ after bounded retries, offset will be committed",
+		"eventId", eventID, "type", typ, "attempts", attempts, "dlq", c.cfg.DLQTopic, "err", err)
+	metrics.DLQForwards.Inc()
+	metrics.KafkaRecords.WithLabelValues("dlq").Inc()
+	return nil
+}
+
+// errorClass is the Go type of the innermost wrapped error, for x-dlq-error ("*pgconn.PgError: ...").
+func errorClass(err error) string {
+	for {
+		next := errors.Unwrap(err)
+		if next == nil {
+			return fmt.Sprintf("%T", err)
+		}
+		err = next
+	}
+}
+
 // deadLetter produces the original key and value, unchanged, to the DLQ with
 // the contract headers, and waits for the broker ack.
-func (c *Consumer) deadLetter(ctx context.Context, r *kgo.Record, p *Poison) error {
+func (c *Consumer) deadLetter(ctx context.Context, r *kgo.Record, p *Poison, attempts int) error {
 	msg := strings.Join(strings.Fields(p.Msg), " ")
 	if len(msg) > 300 {
 		msg = msg[:300]
@@ -232,6 +308,7 @@ func (c *Consumer) deadLetter(ctx context.Context, r *kgo.Record, p *Poison) err
 			{Key: "x-original-offset", Value: []byte(strconv.FormatInt(r.Offset, 10))},
 			{Key: "x-dlq-consumer", Value: []byte(c.cfg.Group)},
 			{Key: "x-dlq-at", Value: []byte(time.Now().UTC().Format("2006-01-02T15:04:05.000Z"))},
+			{Key: "x-dlq-attempts", Value: []byte(strconv.Itoa(attempts))},
 		},
 	}
 	if err := c.cl.ProduceSync(ctx, rec).FirstErr(); err != nil {

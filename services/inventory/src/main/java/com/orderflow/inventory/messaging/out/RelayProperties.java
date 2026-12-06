@@ -11,7 +11,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param batchSize rows read per query, default 100
  * @param retryBackoffMs first wait after a failure, default 1000; doubles per consecutive failure
  * @param maxBackoffMs back-off cap, default 30000
- * @param poisonThreshold consecutive failures of ONE row before it is reported as poison, default 10
+ * @param poisonThreshold counted send failures of ONE row (counted only while a broker answers)
+ *     before the row is QUARANTINED and the relay goes on with other orders, default 10 (ADR-046)
  * @param sendTimeoutMs how long one synchronous send may take before it counts as failed, default 30000
  */
 @ConfigurationProperties("inventory.relay")

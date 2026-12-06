@@ -13,6 +13,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param concurrency listener threads, default 3 = one per partition
  * @param retryInitialMs first back-off for a transient failure, default 500
  * @param retryMaxMs back-off cap, default 30000 (no maximum number of attempts)
+ * @param permanentMaxAttempts a PERMANENT handler failure is tried this many times, then the
+ *     record goes to the DLQ and is committed (INVENTORY_PERMANENT_MAX_ATTEMPTS, default 5)
+ * @param permanentRetryInitialMs first back-off between those attempts, doubling
+ *     (INVENTORY_PERMANENT_RETRY_INITIAL_MS, default 500)
  */
 @ConfigurationProperties("inventory.kafka")
 public record InventoryKafkaProperties(
@@ -23,4 +27,6 @@ public record InventoryKafkaProperties(
         boolean consumerEnabled,
         int concurrency,
         long retryInitialMs,
-        long retryMaxMs) {}
+        long retryMaxMs,
+        int permanentMaxAttempts,
+        long permanentRetryInitialMs) {}

@@ -58,6 +58,7 @@ var (
 	Transitions   = counterVec("orchestrator_order_transitions_total",
 		"Order history entries written, by to-status (counted inside the transaction: a rolled-back transaction can over-count).", "to")
 	RelayPublishErrors = counter("orchestrator_relay_publish_errors_total", "Outbox relay publish failures (the row stays unpublished and is retried).")
+	RelayQuarantined   = counter("orchestrator_relay_quarantined_total", "Outbox rows quarantined after RELAY_QUARANTINE_AFTER counted send failures (ADR-046).")
 	RelayLeader        = func() prometheus.Gauge {
 		g := prometheus.NewGauge(prometheus.GaugeOpts{Name: "orchestrator_relay_leader",
 			Help: "1 while this instance holds the relay's advisory lock. Summed over instances it must be 1."})
@@ -114,8 +115,8 @@ type DBCollector struct {
 	stuckUnknownFrom time.Duration
 	log              *slog.Logger
 
-	up, unpublished, oldestAge, openAttempts, stuckUnknown, oldestUnknown *prometheus.Desc
-	poolConns                                                             *prometheus.Desc
+	up, unpublished, oldestAge, openAttempts, stuckUnknown, oldestUnknown, quarantined *prometheus.Desc
+	poolConns                                                                          *prometheus.Desc
 }
 
 // NewDBCollector: stuckAfter is how long an attempt must stay UNKNOWN to count as stuck.
@@ -125,6 +126,8 @@ func NewDBCollector(pool *pgxpool.Pool, stuckAfter time.Duration, log *slog.Logg
 		up: prometheus.NewDesc("orchestrator_metrics_db_up", "1 if the scrape-time database queries succeeded.", nil, nil),
 		unpublished: prometheus.NewDesc("orchestrator_outbox_unpublished",
 			"Outbox rows not yet published.", nil, nil),
+		quarantined: prometheus.NewDesc("orchestrator_outbox_quarantined",
+			"Outbox rows quarantined and not released (each holds back the later rows of its order).", nil, nil),
 		oldestAge: prometheus.NewDesc("orchestrator_outbox_oldest_unpublished_age_seconds",
 			"Age of the oldest unpublished outbox row (0 when none).", nil, nil),
 		openAttempts: prometheus.NewDesc("orchestrator_payment_attempts_open",
@@ -165,14 +168,15 @@ func (c *DBCollector) collect(ch chan<- prometheus.Metric, pool *pgxpool.Pool, s
 	defer cancel()
 	var unpublished int64
 	var oldest, oldestUnknown float64
-	var stuck int64
+	var stuck, quarantined int64
 	open := map[string]int64{"INITIATING": 0, "PENDING": 0, "UNKNOWN": 0}
 	err := pool.QueryRow(ctx, `
 		SELECT (SELECT count(*) FROM outbox WHERE published_at IS NULL),
 		       COALESCE((SELECT EXTRACT(EPOCH FROM now() - min(created_at)) FROM outbox WHERE published_at IS NULL), 0)::float8,
 		       (SELECT count(*) FROM payment_attempts WHERE status = 'UNKNOWN' AND updated_at < now() - make_interval(secs => $1)),
-		       COALESCE((SELECT EXTRACT(EPOCH FROM now() - min(updated_at)) FROM payment_attempts WHERE status = 'UNKNOWN'), 0)::float8`,
-		stuckAfter.Seconds()).Scan(&unpublished, &oldest, &stuck, &oldestUnknown)
+		       COALESCE((SELECT EXTRACT(EPOCH FROM now() - min(updated_at)) FROM payment_attempts WHERE status = 'UNKNOWN'), 0)::float8,
+		       (SELECT count(*) FROM outbox WHERE quarantined_at IS NOT NULL AND published_at IS NULL)`,
+		stuckAfter.Seconds()).Scan(&unpublished, &oldest, &stuck, &oldestUnknown, &quarantined)
 	if err == nil {
 		err = openByStatus(ctx, pool, open)
 	}
@@ -184,6 +188,7 @@ func (c *DBCollector) collect(ch chan<- prometheus.Metric, pool *pgxpool.Pool, s
 	ch <- prometheus.MustNewConstMetric(c.up, prometheus.GaugeValue, 1)
 	ch <- prometheus.MustNewConstMetric(c.unpublished, prometheus.GaugeValue, float64(unpublished))
 	ch <- prometheus.MustNewConstMetric(c.oldestAge, prometheus.GaugeValue, oldest)
+	ch <- prometheus.MustNewConstMetric(c.quarantined, prometheus.GaugeValue, float64(quarantined))
 	ch <- prometheus.MustNewConstMetric(c.stuckUnknown, prometheus.GaugeValue, float64(stuck))
 	ch <- prometheus.MustNewConstMetric(c.oldestUnknown, prometheus.GaugeValue, oldestUnknown)
 	for s, n := range open {

@@ -21,6 +21,8 @@ public class KafkaOutboxPublisher implements OutboxPublisher, DisposableBean {
 
     private final KafkaProducer<byte[], byte[]> producer;
     private final long sendTimeoutMs;
+    private final String bootstrapServers;
+    private volatile org.apache.kafka.clients.admin.Admin admin;
 
     public KafkaOutboxPublisher(InventoryKafkaProperties kafka, RelayProperties relay) {
         Properties p = new Properties();
@@ -38,6 +40,7 @@ public class KafkaOutboxPublisher implements OutboxPublisher, DisposableBean {
         p.put(ProducerConfig.REQUEST_TIMEOUT_MS_CONFIG, Math.min(timeout, 10_000));
         p.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, Math.max(timeout, 10_000));
         this.producer = new KafkaProducer<>(p);
+        this.bootstrapServers = kafka.bootstrapServers();
         this.sendTimeoutMs = Math.max(timeout, 10_000) + 5_000L;
     }
 
@@ -46,8 +49,32 @@ public class KafkaOutboxPublisher implements OutboxPublisher, DisposableBean {
         producer.send(new ProducerRecord<>(topic, key, value)).get(sendTimeoutMs, TimeUnit.MILLISECONDS);
     }
 
+    /** Asks the cluster for its brokers (5 s); throws if none answers. The admin client is made once. */
+    @Override
+    public void ping() throws Exception {
+        org.apache.kafka.clients.admin.Admin a = admin;
+        if (a == null) {
+            synchronized (this) {
+                if (admin == null) {
+                    Properties p = new Properties();
+                    p.put(org.apache.kafka.clients.admin.AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+                    p.put(org.apache.kafka.clients.admin.AdminClientConfig.REQUEST_TIMEOUT_MS_CONFIG, 5_000);
+                    p.put(org.apache.kafka.clients.admin.AdminClientConfig.DEFAULT_API_TIMEOUT_MS_CONFIG, 5_000);
+                    admin = org.apache.kafka.clients.admin.Admin.create(p);
+                }
+                a = admin;
+            }
+        }
+        if (a.describeCluster().nodes().get(5, TimeUnit.SECONDS).isEmpty()) {
+            throw new IllegalStateException("no broker in the cluster description");
+        }
+    }
+
     @Override
     public void destroy() {
         producer.close(Duration.ofSeconds(5));
+        if (admin != null) {
+            admin.close(Duration.ofSeconds(5));
+        }
     }
 }

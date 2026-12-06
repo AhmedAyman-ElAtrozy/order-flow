@@ -32,6 +32,11 @@ public class DeadLetterPublisher {
     }
 
     public void publish(ConsumerRecord<byte[], byte[]> record, String reason, String error) {
+        publish(record, reason, error, 1);
+    }
+
+    /** As above, with {@code x-dlq-attempts}: how many times the record was tried (Task 28). */
+    public void publish(ConsumerRecord<byte[], byte[]> record, String reason, String error, int attempts) {
         ProducerRecord<byte[], byte[]> out = new ProducerRecord<>(props.dlqTopic(), null, record.key(), record.value());
         Headers h = out.headers();
         h.add("x-dlq-reason", bytes(reason));
@@ -41,6 +46,7 @@ public class DeadLetterPublisher {
         h.add("x-original-offset", bytes(Long.toString(record.offset())));
         h.add("x-dlq-consumer", bytes(props.groupId()));
         h.add("x-dlq-at", bytes(Instant.now().truncatedTo(ChronoUnit.MILLIS).toString()));
+        h.add("x-dlq-attempts", bytes(Integer.toString(attempts)));
         try {
             dlqTemplate.send(out).get(30, TimeUnit.SECONDS);
         } catch (InterruptedException e) {

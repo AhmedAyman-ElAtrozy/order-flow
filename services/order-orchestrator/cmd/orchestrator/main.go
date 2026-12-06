@@ -27,6 +27,7 @@ import (
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/expiry"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/payment"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/reconciler"
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/retention"
 )
 
 func main() {
@@ -104,6 +105,20 @@ func run(ctx context.Context, log *slog.Logger) error {
 		log.Warn("expiry worker disabled (EXPIRY_ENABLED=false)")
 	}
 
+	// Retention (Task 28, ADR-048): prune published outbox rows and old inbox rows, in
+	// small batches. Safe in every instance (deletes of the same rows find nothing).
+	retentionCtx, stopRetention := context.WithCancel(context.Background())
+	defer stopRetention()
+	retentionDone := make(chan error, 1)
+	if cfg.Retention.Enabled {
+		w := retention.New(st, retention.Config{Interval: cfg.Retention.Interval, Batch: cfg.Retention.Batch,
+			OutboxAfter: cfg.Retention.OutboxAfter, InboxAfter: cfg.Retention.InboxAfter, TopicRetention: cfg.Retention.TopicRetention}, log)
+		go func() { retentionDone <- w.Run(retentionCtx) }()
+	} else {
+		retentionDone <- nil
+		log.Warn("retention worker disabled (RETENTION_ENABLED=false)")
+	}
+
 	// Payment initiator (Task 20): STOCK_RESERVED -> INITIATING row + PAYMENT_PENDING
 	// committed BEFORE the adapter call, then the answer in a new transaction.
 	// Safe in every instance (SKIP LOCKED, UNIQUE(order_id)).
@@ -158,10 +173,11 @@ func run(ctx context.Context, log *slog.Logger) error {
 			return err
 		}
 		rl := relay.New(pool.Config().ConnConfig, pub, relay.Config{
-			LockKey:      cfg.Relay.LockKey,
-			BatchSize:    cfg.Relay.BatchSize,
-			PollInterval: cfg.Relay.PollInterval,
-			AfterPublish: afterPublish,
+			LockKey:         cfg.Relay.LockKey,
+			BatchSize:       cfg.Relay.BatchSize,
+			PollInterval:    cfg.Relay.PollInterval,
+			QuarantineAfter: cfg.Relay.QuarantineAfter,
+			AfterPublish:    afterPublish,
 		}, log)
 		go func() { relayDone <- rl.Run(relayCtx) }()
 		log.Info("outbox relay started", "brokers", cfg.Relay.Brokers, "lockKey", cfg.Relay.LockKey)
@@ -177,13 +193,16 @@ func run(ctx context.Context, log *slog.Logger) error {
 	consumerDone := make(chan error, 1)
 	if cfg.Consumer.Enabled {
 		cons, err := consumer.New(consumer.Config{
-			Brokers:       cfg.Consumer.Brokers,
-			Group:         cfg.Consumer.Group,
-			Topic:         cfg.Consumer.Topic,
-			DLQTopic:      cfg.Consumer.DLQTopic,
-			RetryInitial:  cfg.Consumer.RetryInitial,
-			RetryMax:      cfg.Consumer.RetryMax,
-			AfterDBCommit: consumer.BuildTagHook(), // nil unless built with -tags testhooks
+			Brokers:               cfg.Consumer.Brokers,
+			Group:                 cfg.Consumer.Group,
+			Topic:                 cfg.Consumer.Topic,
+			DLQTopic:              cfg.Consumer.DLQTopic,
+			RetryInitial:          cfg.Consumer.RetryInitial,
+			RetryMax:              cfg.Consumer.RetryMax,
+			PermanentMaxAttempts:  cfg.Consumer.PermanentMaxAttempts,
+			PermanentRetryInitial: cfg.Consumer.PermanentRetryInitial,
+			FailEvent:             consumer.FailEventHook(), // nil unless built with -tags testhooks
+			AfterDBCommit:         consumer.BuildTagHook(),  // nil unless built with -tags testhooks
 		}, st, log)
 		if err != nil {
 			return err
@@ -265,6 +284,8 @@ func run(ctx context.Context, log *slog.Logger) error {
 		return err
 	}
 	stopExpiry() // between transactions; an interrupted one simply rolls back
+	stopRetention()
+	<-retentionDone
 	if err := <-expiryDone; err != nil {
 		return err
 	}

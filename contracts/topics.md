@@ -31,6 +31,11 @@ The `.v1` in a topic name is the version of the **envelope**, not of an event. E
 ## Producing
 
 - Only the outbox relay produces to `orderflow.orders.v1` and `orderflow.inventory.v1`: one leader, `seq` order, synchronous send, `published_at` set after the broker ack (rules 2 and 7).
+- **Quarantine (both outboxes, ADR-046).** Two columns:
+  - `failure_count int NOT NULL DEFAULT 0`: send failures counted while a broker answered a ping. An outage counts nothing.
+  - `quarantined_at timestamptz NULL`: set when `failure_count` reaches `RELAY_QUARANTINE_AFTER` (Orchestrator) or `INVENTORY_RELAY_POISON_THRESHOLD` (Inventory), default 10.
+
+  The relay does not send a quarantined row, nor any later row (`seq`) with the same key, until a human releases it with `scripts/outbox.ps1 release`, which clears both columns. Per-key order is therefore unchanged. A quarantined or unpublished row is never deleted by retention.
 - Producer settings: `acks=all`, idempotent producer enabled, synchronous send (one in flight at a time).
 
 ## Consuming
@@ -47,7 +52,7 @@ A message is **poison** when retrying can never make it succeed:
 - the value is not valid JSON or not valid UTF-8,
 - the envelope fails `envelope.schema.json`,
 - the type and version are known but the event fails its schema,
-- the handler fails with a permanent error (for example a domain invariant violation) after the retry limit.
+- the handler fails with a permanent error (for example a domain invariant violation) after the retry limit: `CONSUMER_PERMANENT_MAX_ATTEMPTS` (Orchestrator) or `INVENTORY_PERMANENT_MAX_ATTEMPTS` (Inventory), default 5, back-off from 500 ms doubling. A **transient** infrastructure failure (database or Kafka unreachable, timeout, deadlock, serialization failure, exhausted pool) is never poison: it is retried forever and never committed (docs/failure-policy.md, ADR-045).
 
 For a poison message the consumer:
 
@@ -62,9 +67,10 @@ For a poison message the consumer:
    | `x-original-offset` | source offset (decimal string) |
    | `x-dlq-consumer` | consumer group that dead-lettered it |
    | `x-dlq-at` | UTC timestamp |
+   | `x-dlq-attempts` | how many times the record was tried before it was dead-lettered (decimal string): `1` for an envelope or data problem (dead-lettered at once), the retry limit for `HANDLER_FAILED` |
 
 2. waits for the broker ack, **then** commits the source offset. If the DLQ send fails, the offset is not committed and the message is read again.
 
 This is the only direct Kafka publish allowed from a consumer handler (exception to rule 2): forwarding a poison message changes no state, so there is nothing for an outbox to keep consistent with.
 
-A DLQ message is never consumed automatically. It is an exception for a human to inspect and replay.
+A DLQ message is never consumed automatically. It is an exception for a human to inspect and replay with `scripts/dlq.ps1` (docs/runbook.md).

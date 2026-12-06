@@ -1,0 +1,53 @@
+==> e2e: free memory 4203 MB
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+==> build inventory jar (JDK 21)
+==> build orchestrator (-tags testhooks: the crash hook is compiled in, OFF unless its env var is set)
+==> payment adapter dependencies (npm ci; plain JavaScript, no build step)
+==> build gateway
+    started inventory pid 38480
+    started payment pid 32356
+    started orchestrator pid 28332
+{"level":"info","timestamp":"2026-12-06T23:21:03.568Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 25464
+    run prefix SKU-E2E-A3C8- (A=100, B=1)
+==> E2 out of stock: PASS  status=REJECTED_OUT_OF_STOCK reason=OUT_OF_STOCK attempts=0 charges=0 stockB=1
+==> E4 cancel after reserve, before payment: PASS  cancel=200 stock 100->97->100 reservation=RELEASED InventoryReleased=1 attempts=0
+    killed orchestrator pid 28332
+    started orchestrator pid 18576
+==> E1 happy path: PASS  status=CONFIRMED history=OrderCreated,InventoryReserved,PaymentInitiated,PaymentConfirmed reservation=COMMITTED stock 100->98 charges=1
+==> E3 payment fails: PASS  status=CANCELLED/PAYMENT_FAILED reservation=RELEASED InventoryReleased=1 stock 98->98 charges=0
+==> E5 cancel while pending, then success: PASS  cancel=202 listedWhilePending=True status=CONFIRMED exceptions=[CANCEL_AFTER_CHARGE] reservation=COMMITTED stock 98->97 charges=1 OrderCancelled=0
+==> E6 cancel while unknown, then reconciled FAILED: PASS  cancel=202 status=CANCELLED/PAYMENT_FAILED reservation=RELEASED InventoryReleased=1 stock 97->97 charges=0
+==> E7 timeout then late success: PASS  wentUnknown=True confirmedByReconcilerAfter=13s reservation=COMMITTED charges=1 OrderConfirmed=1
+==> E8 duplicate, forged and stale callbacks: PASS  duplicate=200 forged=401 stale=401 inbox 1->1 PaymentConfirmed rows=1 OrderConfirmed=1
+    killed orchestrator pid 18576
+    started orchestrator pid 9044
+    started orchestrator pid 15076
+==> E9 Orchestrator killed after the INITIATING commit: PASS  exited=True afterCrash=INITIATING/PAYMENT_PENDING adapterPostsBeforeRestart=0 status=CONFIRMED POSTs=1 attemptIds=1 sameAttempt=True payments=1 charges=1
+    killed payment pid 32356
+    started payment pid 15212
+    killed payment pid 15212
+    started payment pid 7884
+==> E10 adapter killed with undelivered callbacks: PASS  callback before kill=PENDING/tries 0 orderWhileDown=PAYMENT_PENDING:True after restart=DELIVERED status=CONFIRMED inbox=1 charges=1 OrderConfirmed=1
+==> E11 broker restart mid-flow: SKIPPED  free memory 3679 MB < 5000 MB: not run (no fake pass)
+==> waiting for idle (no open order, outboxes drained, lag 0)
+==> invariants I1-I8 for SKU-E2E-A3C8- (idle=True)
+    [PASS] I1 stock conserved  skus=2 violations=0 [initial/available+held: A=100/94+6 B=1/1+0]
+    [PASS] I2 one reservation, one answer per order  orders=9 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=9
+    [PASS] I3 outboxes drained, topic = outbox, valid envelopes  unpublished orders=0 inventory=0 topic: outboxIds=29 records=29 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=0 envelopes=29 invalid=0
+    [PASS] I4 state = history = reservation  orders=9 [reserved=0 rejected=1 cancelled=3] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0
+    [PASS] I5 inbox = distinct events handled  Order* events=17 in inventory inbox=17; Inventory* events=12 in orchestrator inbox=12; dup inbox ids (PK,sanity) inventory=0 orchestrator=0
+    [PASS] I6 confirmed = one confirmed attempt + one charge + committed  confirmed=5 violations: attemptNotOneConfirmed=0 chargesNotOne=0 reservationNotCommitted=0
+    [PASS] I7 no charge without a confirmed order  violations: cancelledWithCharge=0 chargeNotConfirmed=0; listed (charged, outcome still open)=0
+    [PASS] I8 attempts final, none INITIATING, delivered callbacks received  attempts=7 delivered callbacks=2 violations: openAttemptOnFinalOrder=0 initiating=0 deliveredNotInInbox=0 dupInboxIds(PK,sanity)=0
+    [PASS] I9 final orders with a RESERVED reservation and an unreplayed DLQ record (warning)  warnings=0 finalWithReserved=1 unreplayedDlqKeys=1
+==> INV invariants I1-I8 over the whole run: PASS  I1=PASS I2=PASS I3=PASS I4=PASS I5=PASS I6=PASS I7=PASS I8=PASS I9=PASS
+    killed gateway pid 25464
+    killed orchestrator pid 15076
+    killed payment pid 7884
+    killed inventory pid 38480
+Results: D:\dev\order-flow\.run\e2e-results.md
+E2E: PASS

@@ -24,6 +24,8 @@
   I8  (Task 24) the attempt of a final order is final; no attempt INITIATING when
       idle; every DELIVERED adapter callback of the run is in orders.callback_inbox;
       duplicate provider_event_id in callback_inbox (sanity: PRIMARY KEY)
+  I9  (Task 28) WARNING, never a failure: final orders whose reservation is still
+      RESERVED while an unreplayed DLQ record exists for the order (scriptsdlq.ps1)
 
   Which checks can actually fail (Gate #2): some counters are guaranteed by a
   database constraint and are kept only as sanity output, never as evidence:
@@ -83,7 +85,9 @@ SELECT 'K|' || so.order_id::text FROM so;
     return $res
 }
 
-function Test-Invariants([string]$prefix, [hashtable]$initial, [switch]$Quiet) {
+# -DlqKeysOverride (self-test only): use these orderIds as the unreplayed DLQ keys for I9
+# instead of reading the DLQ topics.
+function Test-Invariants([string]$prefix, [hashtable]$initial, [switch]$Quiet, [string[]]$DlqKeysOverride = $null) {
     if ($prefix -notmatch '^[A-Z0-9-]+$') { throw "bad prefix $prefix" }
     $results = [ordered]@{}
     $scope = "WITH so AS (SELECT DISTINCT order_id FROM orders.order_items WHERE sku LIKE '$prefix%')"
@@ -256,6 +260,38 @@ SELECT
 "@)[0] -split '\|'
     Report 'I8 attempts final, none INITIATING, delivered callbacks received' ([int]$r8[0] + [int]$r8[1] + [int]$r8[2] + [int]$r8[3] -eq 0) `
         "attempts=$($r8[4]) delivered callbacks=$($r8[5]) violations: openAttemptOnFinalOrder=$($r8[0]) initiating=$($r8[1]) deliveredNotInInbox=$($r8[2]) dupInboxIds(PK,sanity)=$($r8[3])"
+
+    # I9 (Task 28) DLQ warning: an order that is final but whose reservation is still RESERVED,
+    # while a DLQ record for that order was never replayed (a DLQ'd OrderCancelled or
+    # OrderConfirmed leaves exactly this). A LISTED WARNING, never a failure: a human decides
+    # (docs/runbook.md, "DLQ growth"). The DLQ side comes from scripts\dlq.ps1 unreplayed.
+    # Plain assignment: Invoke-AdminSql already returns an array (,@(rows)); wrapping it in @()
+    # again would count an EMPTY result as one phantom row.
+    $stuck = Invoke-AdminSql @"
+$scope
+SELECT o.id FROM orders.orders o JOIN so ON so.order_id = o.id
+  JOIN inventory.reservations r ON r.order_id = o.id
+ WHERE o.status IN ('CONFIRMED', 'CANCELLED', 'REJECTED_OUT_OF_STOCK') AND r.status = 'RESERVED'
+ ORDER BY o.id;
+"@
+    $dlqKeys = @{}
+    $dlqNote = ''
+    if ($null -ne $DlqKeysOverride) {
+        foreach ($k in $DlqKeysOverride) { $dlqKeys[$k] = $true }
+        $dlqNote = ' (DLQ keys given by the self-test)'
+    } else { try {
+        $json = & (Join-Path $PSScriptRoot '..\dlq.ps1') unreplayed -Topic all 2>$null
+        if ($LASTEXITCODE -ne 0) { throw "dlq.ps1 exit $LASTEXITCODE" }
+        # Assign first: in PowerShell 5.1, @(... | ConvertFrom-Json) wraps a JSON ARRAY as ONE element.
+        $parsed = ($json -join "`n") | ConvertFrom-Json
+        foreach ($rec in $parsed) { if ($rec.key) { $dlqKeys["$($rec.key)"] = $true } }
+    } catch { $dlqNote = " (DLQ not readable: $($_.Exception.Message))" } }
+    $warn = @($stuck | Where-Object { $dlqKeys.ContainsKey("$_") })
+    Report 'I9 final orders with a RESERVED reservation and an unreplayed DLQ record (warning)' $true `
+        "warnings=$($warn.Count) finalWithReserved=$($stuck.Count) unreplayedDlqKeys=$($dlqKeys.Count)$dlqNote$(if ($warn.Count) { ' orders: ' + ($warn -join ',') })"
+    if ($warn.Count -gt 0 -and -not $Quiet) {
+        Write-Host "    [WARN] I9: $($warn.Count) order(s) need a DLQ decision (.\scripts\dlq.ps1 list): $($warn -join ', ')" -ForegroundColor Yellow
+    }
 
     return $results
 }

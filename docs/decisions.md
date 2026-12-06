@@ -860,3 +860,101 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - Test: `TestTimedOutSendLeavesTheRowUnpublishedAndRetriesIt` (`internal/relay/relay_timeout_test.go`), against the dev Postgres and Kafka.
 - **Trade-off, accepted:** the abandoned record may still reach the broker after the deadline, so Kafka can hold that event twice. Both copies are in the same partition and in the original order, ahead of the next row. Consumers drop the second copy by `eventId` (rule 3). The relay was already at-least-once (ADR-020).
 - **Not in this change:** a row that times out forever still blocks the rows behind it. Quarantine is Task 28.
+
+## ADR-045: Consumers classify failures: transient retries forever, permanent goes to the DLQ after bounded retries
+
+- **Date:** 2026-12-07 (Task 28)
+- **Before:** every handler exception was retried forever (ADR-030, ADR-032). One record that could never succeed blocked its whole partition.
+- **Classification:** `consumer.Transient` (Go) and `FailureClassifier.isTransient` (Java) inspect the whole cause chain.
+  - **Transient** (infrastructure):
+    - connection refused, reset or closed, and timeouts;
+    - Postgres classes 08 and 53, 57P0x, 40001, 40P01, 55P03, 58000, 58030;
+    - Spring's transient and resource-failure data-access exceptions, `CannotCreateTransactionException`, `SQLTransientException` (including the Hikari pool timeout);
+    - Kafka client errors.
+
+    These keep the old behaviour: retry forever with capped back-off, never skip, never commit.
+  - **Permanent:** everything else, i.e. a constraint violation that is not the inbox duplicate (23xxx), a data exception (22xxx), a bug (42xxx, a NullPointerException, an `IllegalStateException`).
+    - The record is tried `CONSUMER_PERMANENT_MAX_ATTEMPTS` / `INVENTORY_PERMANENT_MAX_ATTEMPTS` times (default 5), back-off from 500 ms doubling.
+    - Then it goes to `<topic>.dlq` unchanged with `x-dlq-reason HANDLER_FAILED`, and only after the DLQ ack is the offset committed. The partition keeps moving.
+  - **When unsure about an infrastructure error, the answer is "transient".** A wrongly stalled partition is visible (`ConsumerRetriesGrowing`); a good record wrongly dead-lettered during an outage is not.
+  - **Flip-flops:** an infrastructure error in between restarts the permanent count. In Java, `resetStateOnExceptionChange` does the same.
+- **Envelope problems** (`NOT_JSON`, `ENVELOPE_INVALID`, `DATA_INVALID`, `KEY_MISMATCH`, and Inventory's duplicate-SKU `HANDLER_FAILED`) are still dead-lettered at once: parsing the same bytes again cannot change the answer.
+- **A dead-lettered record writes nothing, not even its inbox row.** So after the cause is fixed, a replay of the same bytes is applied (Task 28 replay test).
+- **Headers:** the Week 3 decision stands. The contract names are kept, not the task text's (`x-error-class` / `x-error-message`):
+  - `x-dlq-reason` carries the class (`HANDLER_FAILED`);
+  - `x-dlq-error` carries `<ExceptionType>: <one-line message>`, at most 300 characters, no stack trace.
+  - One header is added, the allowed contract edit: **`x-dlq-attempts`** (`1` for an envelope problem, the retry limit for `HANDLER_FAILED`).
+- **Test hooks**, never in production:
+  - Orchestrator: `ORCHESTRATOR_TEST_FAIL_EVENT_IDS`, `-tags testhooks` builds only;
+  - Inventory: `inventory.test.fail-event-ids`, test profile only (`HookAbsentInDefaultProfileTest`).
+- **Tests (real Kafka):**
+  - `TestPermanentFailureGoesToTheDLQAfterBoundedRetriesWithoutBlockingThePartition`;
+  - `TestTransientFailuresAreRetriedForeverAndNeverDeadLettered`;
+  - `PermanentFailureTest`;
+  - the existing outage tests (`TestDatabaseOutageRetriesWithoutCommittingAndLosesNothing`, `DatabaseOutageTest`), unchanged.
+
+## ADR-046: Relay quarantine: a row that can never be sent is set aside, its order's later rows are held
+
+- **Date:** 2026-12-07 (Task 28)
+- **Before:** a row whose send always failed stopped the relay for **every** order. ADR-031 only logged it and counted it as poison.
+- **Decision**, the same in both relays:
+  - **Counting:** a failed send is counted in the row (`failure_count`) **only if a broker answers a ping right after the failure**:
+    - Go: `kgo.Client.Ping`;
+    - Java: `Admin.describeCluster`, 5 s.
+
+    During an outage every row fails and none is at fault, so nothing is counted and nothing is quarantined. Without this, a long outage would quarantine every row one after another.
+  - **Quarantine:** at `RELAY_QUARANTINE_AFTER` / `INVENTORY_RELAY_POISON_THRESHOLD` counted failures (default 10), `quarantined_at` is set in the same `UPDATE`. The relay then:
+    - logs ERROR with `seq`, `eventId` and `orderId`;
+    - counts it in `orchestrator_relay_quarantined_total` / `inventory_relay_quarantined_total`;
+    - goes on at once with other rows.
+  - The gauges `*_outbox_quarantined` show what is set aside. The oldest-unpublished age keeps growing, so `OutboxOldestUnpublishedOver60s` also fires.
+  - **Ordering:** the batch query skips a quarantined row and every row with the same `msg_key` and a higher `seq` (`NOT EXISTS`, served by the partial index `outbox_quarantined_key_idx`). Per-order ordering (rule 8) is never broken; other orders are unaffected.
+  - **Release** is a human step: `scripts/outbox.ps1 release <seq>` clears `quarantined_at` and `failure_count`. The row is then first in `seq` order again for its key, followed by the held rows.
+  - **The count is in the row,** not in memory, so it survives a leader change.
+- **Inventory's metric `inventory.outbox.poison_total` is replaced** by `inventory.relay.quarantined` and `inventory.outbox.quarantined`.
+- **Tests:**
+  - `TestPoisonRowIsQuarantinedOtherOrdersFlowAndReleaseResumesInOrder`, `TestFailuresWhileNoBrokerAnswersAreNotCountedTowardQuarantine` (Go, real Kafka);
+  - `RelayPoisonRowTest`, rewritten from the Task 14 "never skip" test (Java, real Kafka);
+  - `RelayBrokerOutageTest`, which now also asserts that nothing is counted during a real broker stop.
+
+## ADR-047: DLQ review and replay with a small Go operator tool
+
+- **Date:** 2026-12-07 (Task 28)
+- **Decision:** `scripts/dlq.ps1` wraps `services/order-orchestrator/cmd/dlq` (package `internal/dlqtool`, franz-go). It is built to `.run\dlq.exe` on first use.
+  - It is an operator CLI, **not a service**: no port, no database, no new topic.
+  - It lives in the Orchestrator's module only to reuse its Kafka client; the Kafka console tools cannot reproduce arbitrary bytes and headers exactly.
+- **Commands:**
+  - `list`: counts per partition and the latest records with headers;
+  - `show <p> <o>`: one record with its bytes;
+  - `replay <p> <o> [-Force]`;
+  - `unreplayed`: JSON, used by invariant I9.
+- **Replay** produces the **original key and value bytes unchanged** to `x-original-topic`, partition `x-original-partition`, so the record lands behind its own key's history whoever produced it. It adds one header, `x-replayed-from: <dlq topic>/<partition>/<offset>`, which is also how "replayed" is known: no new table, no new topic.
+- **Refused without `-Force`:** `x-dlq-reason` `NOT_JSON`, `ENVELOPE_INVALID`, `DATA_INVALID` and `KEY_MISMATCH`. Those describe the bytes themselves, so a replay would fail the same way.
+- **Why a replay is safe:** a dead-lettered record wrote nothing, not even its inbox row, so a replay after the fix is applied normally. A second replay, or a replay of something that was applied meanwhile, is dropped by the inbox (rule 3) or by the status guards (ADR-048).
+- **I9** (`scripts/lib/invariants.ps1`) is a **listed warning, never a failure**. It lists final orders whose reservation is still RESERVED while an unreplayed DLQ record exists for the order, which is what a DLQ'd OrderCancelled or OrderConfirmed leaves.
+- **Tests:**
+  - `TestDLQReplayIsAppliedExactlyOnceAfterTheCauseIsRemoved` (Go, real Kafka): applied once, the second replay is a duplicate, `NOT_JSON` refused, `unreplayed` lists only the refused one;
+  - `PermanentFailureTest` (Java): a replay after `heal` is applied once, and a second one changes nothing.
+
+## ADR-048: Retention: topics 7 days, inboxes at least twice that, only published outbox rows pruned; the replay-safety rule
+
+- **Date:** 2026-12-07 (Task 28)
+- **Topics:** an explicit `retention.ms` of 7 days on all four topics. `create-topics.ps1` sets it on create, re-applies it to existing topics and verifies it.
+- **ONE rule for database retention:**
+  - **published** outbox rows are deleted when older than 7 days (`OUTBOX_RETENTION`, `INVENTORY_OUTBOX_RETENTION_HOURS`);
+  - inbox rows (`processed_events` in both services, `callback_inbox`) are deleted when older than 14 days (`INBOX_RETENTION`, `INVENTORY_INBOX_RETENTION_HOURS`), which must be **at least twice the topic retention**: startup fails otherwise;
+  - **an unpublished or quarantined outbox row is never deleted:** the `WHERE` clause cannot select it.
+- **How it runs:** hourly, in batches of 500 rows, each batch one short `DELETE ... WHERE key IN (SELECT ... ORDER BY time LIMIT n)`, with new indexes on the time columns (Orchestrator 00011, Inventory V4).
+- **Why 2x:** any record still on a topic (redelivered after a rebalance, or a consumer reset to the earliest offset) then still finds its inbox row, so it remains a plain duplicate.
+- **The replay-safety rule.** Some replays arrive after the inbox row was pruned: a DLQ replay weeks later, or a manual reset. Such a replay must still change nothing, through each handler's own guard:
+  - **Inventory:**
+    - OrderCreated: `reservations UNIQUE(order_id)` gives "already answered", nothing emitted;
+    - OrderCancelled: `UPDATE ... WHERE status='RESERVED' RETURNING` gives "nothing to release", no second InventoryReleased;
+    - OrderConfirmed: `WHERE status='RESERVED'` gives "nothing to commit".
+  - **Orchestrator:** an inventory result for an order that has moved on is ignored by the guarded transition (rule 5). Payment callbacks for a final attempt are `STALE` / `CONTRADICTION`, never a second outcome.
+  - Proven for Inventory by `ReplayAfterPruneTest`: process the three, prune their inbox rows with the real job, replay the same bytes. Stock, reservation statuses and the outbox are unchanged, and nothing is dead-lettered.
+  - **Any new handler must keep a guard that does not depend on the inbox.**
+- **Tests:**
+  - `TestRetentionDeletesOnlyOldPublishedOutboxRowsAndOldInboxRows`, `TestRetentionConfigKeepsTheInboxTwiceTheTopicRetention`, `TestInboxRetentionMustBeAtLeastTwiceTheTopicRetention` (Go);
+  - `RetentionTest`, `ReplayAfterPruneTest` (Java).
+  - The test rows are backdated 400 days and pruned with a 399-day horizon, so real dev rows are never touched.

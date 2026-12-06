@@ -21,9 +21,10 @@ import org.springframework.stereotype.Component;
  *   <li>an unknown or not-yet-routed type was skipped (nothing written).
  * </ul>
  *
- * Any other exception propagates without an ack: the {@code DefaultErrorHandler}
- * (KafkaErrorConfig) seeks back and retries the same record with back-off, forever, so a record
- * is never skipped and per-partition order is kept.
+ * Any other exception propagates without an ack to the {@code DefaultErrorHandler}
+ * (KafkaErrorConfig), which seeks back and retries the same record with back-off: forever for a
+ * TRANSIENT failure (never skipped, per-partition order kept); a bounded number of times for a
+ * PERMANENT one, which then goes to the DLQ and is committed (docs/failure-policy.md).
  */
 @Component
 public class OrdersEventListener {
@@ -35,10 +36,12 @@ public class OrdersEventListener {
     private final DeadLetterPublisher dlq;
     private final Optional<AfterCommitHook> afterCommitHook;
     private final ConsumerMetrics metrics;
+    private final Optional<FailEventHook> failEventHook;
 
     public OrdersEventListener(EnvelopeParser parser, EventRouter router, DeadLetterPublisher dlq, Optional<AfterCommitHook> afterCommitHook,
-            ConsumerMetrics metrics) {
+            ConsumerMetrics metrics, Optional<FailEventHook> failEventHook) {
         this.metrics = metrics;
+        this.failEventHook = failEventHook;
         this.parser = parser;
         this.router = router;
         this.dlq = dlq;
@@ -60,6 +63,8 @@ public class OrdersEventListener {
             EventRouter.Result result;
             try {
                 env = parser.parse(record.key(), record.value());
+                // Test profile only: make this eventId fail permanently (Task 28).
+                failEventHook.ifPresent(h -> h.check(env.eventId().toString()));
                 result = router.route(env);
             } catch (PoisonMessageException poison) {
                 // Permanent: DLQ first (synchronous, broker-acknowledged), THEN commit the offset.

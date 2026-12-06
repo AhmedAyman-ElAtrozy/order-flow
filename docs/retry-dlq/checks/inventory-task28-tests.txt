@@ -1,0 +1,11 @@
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.14 s -- in com.orderflow.inventory.messaging.PermanentFailureTest
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.orderflow.inventory.messaging.FailureClassifierTest
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.835 s -- in com.orderflow.inventory.messaging.DatabaseOutageTest
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.265 s -- in com.orderflow.inventory.messaging.OrdersConsumerTest
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.355 s -- in com.orderflow.inventory.messaging.HookAbsentInDefaultProfileTest
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.409 s -- in com.orderflow.inventory.messaging.ReplayAfterPruneTest
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.031 s -- in com.orderflow.inventory.messaging.out.RelayPoisonRowTest
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 27.96 s -- in com.orderflow.inventory.messaging.out.RelayBrokerOutageTest
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.899 s -- in com.orderflow.inventory.messaging.out.OutboxRelayTest
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.061 s -- in com.orderflow.inventory.persistence.RetentionTest
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.105 s -- in com.orderflow.inventory.persistence.MigrationTest

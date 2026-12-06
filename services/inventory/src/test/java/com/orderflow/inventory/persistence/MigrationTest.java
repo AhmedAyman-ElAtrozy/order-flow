@@ -32,7 +32,7 @@ class MigrationTest {
                         "SELECT version, installed_by, success FROM inventory.flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank")
                 .query()
                 .listOfRows();
-        assertThat(rows).extracting(r -> r.get("version")).containsExactly("1", "2");
+        assertThat(rows).extracting(r -> r.get("version")).containsExactly("1", "2", "3", "4");
         assertThat(rows).allSatisfy(r -> assertThat(r).containsEntry("installed_by", "inventory_svc").containsEntry("success", true));
     }
 
@@ -62,7 +62,8 @@ class MigrationTest {
         assertThat(columns("processed_events")).containsExactly("event_id:uuid:NO", "processed_at:timestamp with time zone:NO");
         assertThat(columns("outbox")).containsExactly(
                 "seq:bigint:NO", "event_id:uuid:NO", "topic:text:NO", "msg_key:text:NO", "event_type:text:NO",
-                "payload:json:NO", "created_at:timestamp with time zone:NO", "published_at:timestamp with time zone:YES");
+                "payload:json:NO", "created_at:timestamp with time zone:NO", "published_at:timestamp with time zone:YES",
+                "failure_count:integer:NO", "quarantined_at:timestamp with time zone:YES"); // V3, Task 28
     }
 
     @Test

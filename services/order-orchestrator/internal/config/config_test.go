@@ -146,3 +146,19 @@ func TestMetricsListenerSettings(t *testing.T) {
 		t.Errorf("stuck after %v", cfg.HTTP.StuckUnknownAfter)
 	}
 }
+
+func TestInboxRetentionMustBeAtLeastTwiceTheTopicRetention(t *testing.T) {
+	base := map[string]string{"ORDERS_DB_PASSWORD": "x", "PAYMENT_SERVICE_TOKEN": testToken, "PAYMENT_CALLBACK_SECRET": testSecret}
+	cfg, err := LoadFrom(lookupFrom(base))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := cfg.Retention
+	if !r.Enabled || r.TopicRetention != 168*time.Hour || r.OutboxAfter != 168*time.Hour || r.InboxAfter != 336*time.Hour || r.Batch != 500 || r.Interval != time.Hour {
+		t.Errorf("retention defaults %+v", r)
+	}
+	base["INBOX_RETENTION"] = "300h"
+	if _, err := LoadFrom(lookupFrom(base)); err == nil || !strings.Contains(err.Error(), "INBOX_RETENTION") {
+		t.Fatalf("INBOX_RETENTION 300h with TOPIC_RETENTION 168h must fail, got %v", err)
+	}
+}

@@ -1,0 +1,4 @@
+[OK]   orderflow.orders.v1 (partitions=3, retention.ms=604800000 = 7 days)
+[OK]   orderflow.inventory.v1 (partitions=3, retention.ms=604800000 = 7 days)
+[OK]   orderflow.orders.v1.dlq (partitions=3, retention.ms=604800000 = 7 days)
+[OK]   orderflow.inventory.v1.dlq (partitions=3, retention.ms=604800000 = 7 days)

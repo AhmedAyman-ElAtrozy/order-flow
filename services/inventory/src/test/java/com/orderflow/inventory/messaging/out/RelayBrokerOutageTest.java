@@ -65,6 +65,10 @@ class RelayBrokerOutageTest {
             // The relay is trying (and failing) all this time.
             Thread.sleep(15_000);
             assertThat(RelayTestSupport.unpublished(jdbc, ids)).as("nothing marked while the broker is down").isEqualTo(10);
+            // Task 28 (ADR-046): an outage is no row's fault: nothing counted, nothing quarantined.
+            assertThat(jdbc.sql("SELECT count(*) FROM outbox WHERE event_id = ANY(:ids) AND (failure_count > 0 OR quarantined_at IS NOT NULL)")
+                    .param("ids", ids.toArray(UUID[]::new)).query(Long.class).single())
+                    .as("no failure counted toward quarantine during the outage").isZero();
 
             compose("start", "kafka");
             waitForBroker(Duration.ofSeconds(120));

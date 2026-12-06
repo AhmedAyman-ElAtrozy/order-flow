@@ -29,11 +29,13 @@ import org.slf4j.MDC;
  *   <li><b>Synchronous send, then mark:</b> {@code published_at} is set only after the broker
  *       acknowledged (acks=all). A crash between the two re-sends that row: at-least-once, and
  *       consumers deduplicate by eventId.
- *   <li><b>Never skip:</b> a row that fails is retried, with exponential back-off capped at
- *       {@code maxBackoffMs}, while it stays first in line. After {@code poisonThreshold}
- *       consecutive failures it is logged at ERROR and counted as poison, but still not skipped:
- *       skipping would break per-order ordering. Once the cause is fixed it goes out, followed by
- *       everything queued behind it.
+ *   <li><b>Never skip, but quarantine a poison row (ADR-046):</b> a row that fails is retried,
+ *       with exponential back-off capped at {@code maxBackoffMs}. A failure is COUNTED in the row
+ *       ({@code failure_count}) only while a broker answers a ping, so an outage counts nothing.
+ *       At {@code poisonThreshold} counted failures the row is QUARANTINED ({@code quarantined_at}):
+ *       logged at ERROR, counted, and the relay goes on with other orders' rows. Later rows of the
+ *       same order are held back, so per-order ordering never breaks. A human releases the row
+ *       ({@code scripts/outbox.ps1 release <seq>}) and it goes out first, then the held rows.
  * </ol>
  */
 public class OutboxRelay implements Runnable {
@@ -175,8 +177,15 @@ public class OutboxRelay implements Runnable {
     private int publishBatch(Connection conn) throws Exception {
         List<Row> batch = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement("""
-                SELECT seq, event_id, topic, msg_key, payload::text
-                  FROM outbox WHERE published_at IS NULL ORDER BY seq LIMIT ?""")) {
+                SELECT o.seq, o.event_id, o.topic, o.msg_key, o.payload::text
+                  FROM outbox o
+                 WHERE o.published_at IS NULL
+                   AND o.quarantined_at IS NULL
+                   -- held back: an earlier row of the same order is quarantined (ADR-046)
+                   AND NOT EXISTS (SELECT 1 FROM outbox q
+                                    WHERE q.msg_key = o.msg_key AND q.seq < o.seq
+                                      AND q.quarantined_at IS NOT NULL AND q.published_at IS NULL)
+                 ORDER BY o.seq LIMIT ?""")) {
             ps.setInt(1, cfg.batchSize());
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -196,8 +205,8 @@ public class OutboxRelay implements Runnable {
                 } catch (InterruptedException e) {
                     throw e;
                 } catch (Exception e) {
-                    onSendFailure(row, e);
-                    return done; // keep the lock; retry the same row (it is still first in seq order)
+                    onSendFailure(conn, row, e);
+                    return done; // keep the lock; re-read: the same row again, or the next ones if it was quarantined
                 }
                 // Test-profile only: the window between the broker ack and the mark.
                 afterSend.ifPresent(h -> h.afterSend(row.seq(), row.eventId()));
@@ -221,7 +230,7 @@ public class OutboxRelay implements Runnable {
         return done;
     }
 
-    private void onSendFailure(Row row, Exception e) throws InterruptedException {
+    private void onSendFailure(Connection conn, Row row, Exception e) throws InterruptedException, SQLException {
         metrics.publishError();
         if (row.seq() == failingSeq) {
             consecutiveFailures++;
@@ -229,19 +238,49 @@ public class OutboxRelay implements Runnable {
             failingSeq = row.seq();
             consecutiveFailures = 1;
         }
-        if (consecutiveFailures == cfg.poisonThreshold()) {
-            metrics.poisonRow();
-        }
-        if (consecutiveFailures >= cfg.poisonThreshold()) {
-            log.error("relay {} POISON row: send failed {} times in a row, NOT skipped (ordering) seq={} eventId={} attempts={} error={}",
-                    name, consecutiveFailures, row.seq(), row.eventId(), consecutiveFailures, oneLine(e));
-        } else {
-            log.warn("relay {} send failed, will retry the same row seq={} eventId={} attempt={} error={}",
-                    name, row.seq(), row.eventId(), consecutiveFailures, oneLine(e));
+        log.warn("relay {} send failed, will retry the same row seq={} eventId={} attempt={} error={}",
+                name, row.seq(), row.eventId(), consecutiveFailures, oneLine(e));
+        if (countFailure(conn, row, e)) {
+            failingSeq = -1;
+            consecutiveFailures = 0;
+            return; // set aside: go on at once with the other orders' rows
         }
         long backoff = cfg.retryBackoffMs() << Math.min(consecutiveFailures - 1, 20);
         if (!sleep(Math.min(backoff, cfg.maxBackoffMs()))) {
             throw new InterruptedException("relay stopping");
+        }
+    }
+
+    /**
+     * Records one failed send in the row and reports whether it is now quarantined. Counted only if
+     * a broker answers: during an outage no row is at fault. The count lives in the row, so it
+     * survives a leader change.
+     */
+    private boolean countFailure(Connection conn, Row row, Exception e) throws SQLException {
+        try {
+            publisher.ping();
+        } catch (Exception pingFailed) {
+            log.warn("relay {} broker unreachable: the failure is not counted toward quarantine seq={} eventId={} error={}",
+                    name, row.seq(), row.eventId(), oneLine(pingFailed));
+            return false;
+        }
+        try (PreparedStatement ps = conn.prepareStatement("""
+                UPDATE outbox
+                   SET failure_count = failure_count + 1,
+                       quarantined_at = CASE WHEN failure_count + 1 >= ? THEN now() END
+                 WHERE seq = ? AND published_at IS NULL AND quarantined_at IS NULL
+                RETURNING failure_count, quarantined_at IS NOT NULL""")) {
+            ps.setInt(1, cfg.poisonThreshold());
+            ps.setLong(2, row.seq());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next() || !rs.getBoolean(2)) {
+                    return false;
+                }
+                metrics.quarantined();
+                log.error("relay {} outbox row QUARANTINED: its send kept failing while the broker was reachable; later rows of this order are held back until it is released seq={} eventId={} failureCount={} error={}",
+                        name, row.seq(), row.eventId(), rs.getInt(1), oneLine(e));
+                return true;
+            }
         }
     }
 

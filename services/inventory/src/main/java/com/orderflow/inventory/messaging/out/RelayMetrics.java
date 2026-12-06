@@ -11,8 +11,9 @@ import org.springframework.stereotype.Component;
  * Relay health, visible at /actuator/metrics (ADR-031):
  *
  * <ul>
- *   <li>{@code inventory.outbox.poison_total}: rows that failed {@code poison-threshold} times in a
- *       row (counted once per row each time it crosses the threshold);
+ *   <li>{@code inventory.relay.quarantined}: rows quarantined after {@code poison-threshold}
+ *       counted send failures (ADR-046); {@code inventory.outbox.quarantined}: rows quarantined and
+ *       not released (each holds back the later rows of its order);
  *   <li>{@code inventory.outbox.oldest_unpublished_age_seconds}: age of the oldest unpublished row,
  *       0 when the outbox is drained. A stuck row makes this grow without bound: alert on it.
  * </ul>
@@ -20,7 +21,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class RelayMetrics {
 
-    private final Counter poison;
+    private final Counter quarantined;
     private final Counter publishErrors;
     private final AtomicInteger leader = new AtomicInteger();
 
@@ -35,8 +36,11 @@ public class RelayMetrics {
         Gauge.builder("inventory.outbox.unpublished", jdbc, RelayMetrics::unpublished)
                 .description("Outbox rows not yet published (NaN if the database cannot be reached)")
                 .register(registry);
-        this.poison = Counter.builder("inventory.outbox.poison_total")
-                .description("Outbox rows that failed to publish poison-threshold times in a row")
+        this.quarantined = Counter.builder("inventory.relay.quarantined")
+                .description("Outbox rows quarantined after poison-threshold counted send failures (ADR-046)")
+                .register(registry);
+        Gauge.builder("inventory.outbox.quarantined", jdbc, RelayMetrics::quarantinedRows)
+                .description("Outbox rows quarantined and not released (NaN if the database cannot be reached)")
                 .register(registry);
         Gauge.builder("inventory.outbox.oldest_unpublished_age_seconds", jdbc, RelayMetrics::oldestAge)
                 .description("Age in seconds of the oldest unpublished outbox row (0 if none)")
@@ -61,12 +65,21 @@ public class RelayMetrics {
         }
     }
 
-    public void poisonRow() {
-        poison.increment();
+    public void quarantined() {
+        quarantined.increment();
     }
 
-    public double poisonCount() {
-        return poison.count();
+    public double quarantinedCount() {
+        return quarantined.count();
+    }
+
+    static double quarantinedRows(JdbcClient jdbc) {
+        try {
+            Long n = jdbc.sql("SELECT count(*) FROM outbox WHERE quarantined_at IS NOT NULL AND published_at IS NULL").query(Long.class).single();
+            return n == null ? 0 : n;
+        } catch (RuntimeException e) {
+            return Double.NaN;
+        }
     }
 
     /** Served by the partial index on unpublished rows. NaN if the database cannot be reached. */

@@ -6,4 +6,11 @@ package com.orderflow.inventory.messaging.out;
  */
 public interface OutboxPublisher {
     void publish(String topic, byte[] key, byte[] value) throws Exception;
+
+    /**
+     * Throws if no broker answers. A failed send counts toward quarantine only while a broker
+     * answers: during an outage every row fails and none is at fault (ADR-046). The default
+     * (test publishers) is "reachable".
+     */
+    default void ping() throws Exception {}
 }

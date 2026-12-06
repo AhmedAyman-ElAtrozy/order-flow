@@ -1,0 +1,20 @@
+--- PASS: TestTransientClassification (0.00s)
+--- PASS: TestPermanentFailureGoesToTheDLQAfterBoundedRetriesWithoutBlockingThePartition (1.85s)
+--- PASS: TestTransientFailuresAreRetriedForeverAndNeverDeadLettered (4.53s)
+--- PASS: TestPoisonGoesToTheDLQUnchangedAndTheConsumerContinues (0.48s)
+--- PASS: TestDatabaseOutageRetriesWithoutCommittingAndLosesNothing (3.45s)
+--- PASS: TestDLQReplayIsAppliedExactlyOnceAfterTheCauseIsRemoved (20.87s)
+PASS
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/consumer	31.448s
+--- PASS: TestPoisonRowIsQuarantinedOtherOrdersFlowAndReleaseResumesInOrder (1.62s)
+--- PASS: TestFailuresWhileNoBrokerAnswersAreNotCountedTowardQuarantine (1.30s)
+--- PASS: TestTimedOutSendLeavesTheRowUnpublishedAndRetriesIt (0.69s)
+PASS
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/relay	3.882s
+--- PASS: TestRetentionDeletesOnlyOldPublishedOutboxRowsAndOldInboxRows (0.24s)
+--- PASS: TestRetentionConfigKeepsTheInboxTwiceTheTopicRetention (0.00s)
+PASS
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store	0.493s
+--- PASS: TestInboxRetentionMustBeAtLeastTwiceTheTopicRetention (0.00s)
+PASS
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/config	0.110s

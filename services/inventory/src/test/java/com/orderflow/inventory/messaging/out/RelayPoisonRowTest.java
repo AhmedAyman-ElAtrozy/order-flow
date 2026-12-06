@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.orderflow.inventory.domain.InventoryEventWriter;
 import com.orderflow.inventory.messaging.in.InventoryKafkaProperties;
 import io.micrometer.core.instrument.MeterRegistry;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,9 +23,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /**
- * One row fails every send (a forced failure). The relay reports it as poison (ERROR log, counter,
- * age gauge) but does NOT skip it, so the rows behind it wait; once the cause is removed, the
- * poison row and everything behind it go out, in order.
+ * Task 28 (replaces the Task 14 "never skip" poison test, ADR-046): one row fails every send
+ * while the broker is reachable. After poison-threshold counted failures it is QUARANTINED (ERROR
+ * log, counter, gauge); the relay goes on with OTHER orders; the later rows of the SAME order are
+ * held back; once the cause is removed and the row is released, it goes out first and then the
+ * held rows, in seq order.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 class RelayPoisonRowTest {
@@ -48,26 +49,45 @@ class RelayPoisonRowTest {
         RelayTestSupport.deleteRows(jdbc, events);
     }
 
+    private boolean quarantined(UUID eventId) {
+        return jdbc.sql("SELECT quarantined_at IS NOT NULL FROM outbox WHERE event_id = ?").param(eventId).query(Boolean.class).single();
+    }
+
+    private int failureCount(UUID eventId) {
+        return jdbc.sql("SELECT failure_count FROM outbox WHERE event_id = ?").param(eventId).query(Integer.class).single();
+    }
+
     @Test
-    void aPoisonRowRaisesTheMetricBlocksOnlyUntilFixedAndThenEverythingGoesOutInOrder() {
-        UUID orderId = UUID.randomUUID();
-        List<UUID> ids = RelayTestSupport.writeRows(writer, txm, orderId, 6);
-        events.addAll(ids);
-        String poisonId = ids.get(0).toString();
+    void aPoisonRowIsQuarantinedOtherOrdersFlowItsOrderIsHeldAndReleaseResumesInOrder() {
+        UUID orderA = UUID.randomUUID();
+        List<UUID> a = RelayTestSupport.writeRows(writer, txm, orderA, 4);
+        UUID orderB = UUID.randomUUID();
+        List<UUID> b = RelayTestSupport.writeRows(writer, txm, orderB, 2);
+        events.addAll(a);
+        events.addAll(b);
+        UUID poison = a.get(0);
 
         AtomicBoolean broken = new AtomicBoolean(true);
         AtomicInteger failures = new AtomicInteger();
         RelayProperties p = new RelayProperties(true, 9_100_000_000L + (long) (Math.random() * 1_000_000), 50, 100, 50, 400, 3, 10_000);
         KafkaOutboxPublisher real = new KafkaOutboxPublisher(kafka, p);
-        // Forced failure for one row only, until "the cause is removed".
-        OutboxPublisher flaky = (topic, key, value) -> {
-            if (broken.get() && poisonId.equals(RelayTestSupport.eventIdOf(value))) {
-                failures.incrementAndGet();
-                throw new IllegalStateException("forced failure for the poison test");
+        // Forced failure for one row only, until "the cause is removed". ping() is the real one.
+        OutboxPublisher flaky = new OutboxPublisher() {
+            @Override
+            public void publish(String topic, byte[] key, byte[] value) throws Exception {
+                if (broken.get() && poison.toString().equals(RelayTestSupport.eventIdOf(value))) {
+                    failures.incrementAndGet();
+                    throw new IllegalStateException("forced failure for the poison test");
+                }
+                real.publish(topic, key, value);
             }
-            real.publish(topic, key, value);
+
+            @Override
+            public void ping() throws Exception {
+                real.ping();
+            }
         };
-        double poisonBefore = metrics.poisonCount();
+        double before = metrics.quarantinedCount();
 
         try (RelayTestSupport.TopicReader reader = new RelayTestSupport.TopicReader()) {
             OutboxRelay relay = new OutboxRelay("poison", OutboxRelayRunner.dedicatedConnections(ds), flaky, p, Optional.empty(), metrics);
@@ -84,21 +104,36 @@ class RelayPoisonRowTest {
                 real.destroy();
             };
 
-            await("the poison threshold is crossed", Duration.ofSeconds(30), () -> metrics.poisonCount() >= poisonBefore + 1);
-            assertThat(registry.get("inventory.outbox.poison_total").counter().count()).isGreaterThanOrEqualTo(poisonBefore + 1);
-            assertThat(registry.get("inventory.outbox.oldest_unpublished_age_seconds").gauge().value()).as("age gauge sees the stuck row").isGreaterThan(0);
-            assertThat(RelayTestSupport.unpublished(jdbc, ids)).as("nothing behind the poison row was published (ordering kept)").isEqualTo(6);
-            assertThat(failures.get()).isGreaterThanOrEqualTo(3);
+            await("the poison row is quarantined", Duration.ofSeconds(30), () -> quarantined(poison));
+            assertThat(failureCount(poison)).isEqualTo(3);
+            assertThat(registry.get("inventory.relay.quarantined").counter().count()).isGreaterThanOrEqualTo(before + 1);
+            assertThat(registry.get("inventory.outbox.quarantined").gauge().value()).isGreaterThanOrEqualTo(1);
 
-            broken.set(false); // the cause is removed
+            await("the other order keeps flowing", Duration.ofSeconds(30), () -> RelayTestSupport.unpublished(jdbc, b) == 0);
+            sleepMs(1_000); // several relay passes
+            assertThat(RelayTestSupport.unpublished(jdbc, a)).as("the poison row and its order's later rows are held").isEqualTo(4);
+            assertThat(failures.get()).as("a quarantined row is not sent again until released").isEqualTo(3);
 
-            List<ConsumerRecord<byte[], byte[]>> got = reader.read(RelayTestSupport.strings(ids), 6, Duration.ofSeconds(30));
+            broken.set(false); // the cause is removed; release it as scripts/outbox.ps1 does
+            int released = jdbc.sql("""
+                    UPDATE outbox SET quarantined_at = NULL, failure_count = 0
+                     WHERE event_id = ? AND quarantined_at IS NOT NULL AND published_at IS NULL""").param(poison).update();
+            assertThat(released).isEqualTo(1);
+
+            List<ConsumerRecord<byte[], byte[]>> got = reader.read(RelayTestSupport.strings(a), 4, Duration.ofSeconds(30));
             assertThat(got.stream().sorted((x, y) -> Long.compare(x.offset(), y.offset()))
-                    .map(r -> new String(r.value(), StandardCharsets.UTF_8))
-                    .map(v -> RelayTestSupport.eventIdOf(v.getBytes(StandardCharsets.UTF_8))).toList())
-                    .as("poison row first, then the rest, in seq order")
-                    .containsExactlyElementsOf(ids.stream().map(UUID::toString).toList());
-            await("all marked published", Duration.ofSeconds(10), () -> RelayTestSupport.unpublished(jdbc, ids) == 0);
+                    .map(r -> RelayTestSupport.eventIdOf(r.value())).toList())
+                    .as("released row first, then the held rows, in seq order")
+                    .containsExactlyElementsOf(a.stream().map(UUID::toString).toList());
+            await("all marked published", Duration.ofSeconds(10), () -> RelayTestSupport.unpublished(jdbc, a) == 0);
+        }
+    }
+
+    private static void sleepMs(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 }

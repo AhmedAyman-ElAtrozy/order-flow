@@ -29,6 +29,8 @@ const (
 	ReasonEnvelopeInvalid = "ENVELOPE_INVALID"
 	ReasonDataInvalid     = "DATA_INVALID"
 	ReasonKeyMismatch     = "KEY_MISMATCH"
+	// ReasonHandlerFailed: a valid envelope whose handler failed permanently, after bounded retries.
+	ReasonHandlerFailed = "HANDLER_FAILED"
 )
 
 var (

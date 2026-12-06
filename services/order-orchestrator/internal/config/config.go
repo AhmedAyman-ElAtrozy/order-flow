@@ -83,12 +83,15 @@ type JWT struct {
 //	RELAY_LOCK_KEY       default 7351662140021 (advisory lock id; same for all instances)
 //	RELAY_POLL_INTERVAL  default 250ms (idle wait when the outbox is empty)
 //	RELAY_BATCH_SIZE     default 100
+//	RELAY_QUARANTINE_AFTER default 10 (counted send failures of one row before it is quarantined, ADR-046)
 type Relay struct {
 	Brokers      []string
 	Enabled      bool
 	LockKey      int64
 	PollInterval time.Duration
 	BatchSize    int
+
+	QuarantineAfter int
 }
 
 // Consumer is the orderflow.inventory.v1 consumer (internal/consumer, ADR-032).
@@ -99,6 +102,8 @@ type Relay struct {
 //	INVENTORY_DLQ_TOPIC     default orderflow.inventory.v1.dlq
 //	CONSUMER_RETRY_INITIAL  default 500ms (first back-off after a transient failure)
 //	CONSUMER_RETRY_MAX      default 30s   (back-off cap; attempts are unlimited)
+//	CONSUMER_PERMANENT_MAX_ATTEMPTS  default 5     (a permanent handler failure: attempts, then DLQ)
+//	CONSUMER_PERMANENT_RETRY_INITIAL default 500ms (first back-off between those attempts, doubling)
 //
 // Brokers are KAFKA_BROKERS, shared with the relay.
 type Consumer struct {
@@ -109,6 +114,9 @@ type Consumer struct {
 	DLQTopic     string
 	RetryInitial time.Duration
 	RetryMax     time.Duration
+
+	PermanentMaxAttempts  int
+	PermanentRetryInitial time.Duration
 }
 
 // Expiry is the PENDING-order expiry worker (internal/workers/expiry, rule 14).
@@ -122,6 +130,23 @@ type Expiry struct {
 	After    time.Duration
 	Interval time.Duration
 	Batch    int
+}
+
+// Retention prunes published outbox rows and old inbox rows (Task 28, ADR-048).
+//
+//	RETENTION_ENABLED   default true
+//	RETENTION_INTERVAL  default 1h
+//	RETENTION_BATCH     default 500   (rows per DELETE)
+//	TOPIC_RETENTION     default 168h  (the Kafka topics' retention.ms, create-topics.ps1)
+//	OUTBOX_RETENTION    default 168h  (published rows only; unpublished/quarantined never deleted)
+//	INBOX_RETENTION     default 336h  (processed_events, callback_inbox; must be >= 2 x TOPIC_RETENTION)
+type Retention struct {
+	Enabled        bool
+	Interval       time.Duration
+	Batch          int
+	TopicRetention time.Duration
+	OutboxAfter    time.Duration
+	InboxAfter     time.Duration
 }
 
 // Payment is the payment initiation worker and the adapter client (Task 20).
@@ -163,13 +188,14 @@ type Payment struct {
 
 // Config is the whole Orchestrator configuration.
 type Config struct {
-	DB       DB
-	HTTP     HTTP
-	JWT      JWT
-	Relay    Relay
-	Consumer Consumer
-	Expiry   Expiry
-	Payment  Payment
+	DB        DB
+	HTTP      HTTP
+	JWT       JWT
+	Relay     Relay
+	Consumer  Consumer
+	Expiry    Expiry
+	Retention Retention
+	Payment   Payment
 }
 
 // ErrMissing is returned when a required variable is unset or empty.
@@ -205,20 +231,31 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 			Leeway:        r.duration("JWT_LEEWAY", 30*time.Second),
 		},
 		Relay: Relay{
-			Brokers:      r.list("KAFKA_BROKERS", "127.0.0.1:9092"),
-			Enabled:      r.boolean("RELAY_ENABLED", true),
-			LockKey:      r.int64("RELAY_LOCK_KEY", 7_351_662_140_021),
-			PollInterval: r.duration("RELAY_POLL_INTERVAL", 250*time.Millisecond),
-			BatchSize:    r.integer("RELAY_BATCH_SIZE", 100, 1, 10000),
+			Brokers:         r.list("KAFKA_BROKERS", "127.0.0.1:9092"),
+			Enabled:         r.boolean("RELAY_ENABLED", true),
+			LockKey:         r.int64("RELAY_LOCK_KEY", 7_351_662_140_021),
+			PollInterval:    r.duration("RELAY_POLL_INTERVAL", 250*time.Millisecond),
+			BatchSize:       r.integer("RELAY_BATCH_SIZE", 100, 1, 10000),
+			QuarantineAfter: r.integer("RELAY_QUARANTINE_AFTER", 10, 1, 1000),
 		},
 		Consumer: Consumer{
-			Brokers:      r.list("KAFKA_BROKERS", "127.0.0.1:9092"),
-			Enabled:      r.boolean("CONSUMER_ENABLED", true),
-			Group:        r.str("CONSUMER_GROUP", "orchestrator-inventory"),
-			Topic:        r.str("INVENTORY_TOPIC", "orderflow.inventory.v1"),
-			DLQTopic:     r.str("INVENTORY_DLQ_TOPIC", "orderflow.inventory.v1.dlq"),
-			RetryInitial: r.duration("CONSUMER_RETRY_INITIAL", 500*time.Millisecond),
-			RetryMax:     r.duration("CONSUMER_RETRY_MAX", 30*time.Second),
+			Brokers:               r.list("KAFKA_BROKERS", "127.0.0.1:9092"),
+			Enabled:               r.boolean("CONSUMER_ENABLED", true),
+			Group:                 r.str("CONSUMER_GROUP", "orchestrator-inventory"),
+			Topic:                 r.str("INVENTORY_TOPIC", "orderflow.inventory.v1"),
+			DLQTopic:              r.str("INVENTORY_DLQ_TOPIC", "orderflow.inventory.v1.dlq"),
+			RetryInitial:          r.duration("CONSUMER_RETRY_INITIAL", 500*time.Millisecond),
+			RetryMax:              r.duration("CONSUMER_RETRY_MAX", 30*time.Second),
+			PermanentMaxAttempts:  r.integer("CONSUMER_PERMANENT_MAX_ATTEMPTS", 5, 1, 100),
+			PermanentRetryInitial: r.duration("CONSUMER_PERMANENT_RETRY_INITIAL", 500*time.Millisecond),
+		},
+		Retention: Retention{
+			Enabled:        r.boolean("RETENTION_ENABLED", true),
+			Interval:       r.duration("RETENTION_INTERVAL", time.Hour),
+			Batch:          r.integer("RETENTION_BATCH", 500, 1, 100000),
+			TopicRetention: r.duration("TOPIC_RETENTION", 7*24*time.Hour),
+			OutboxAfter:    r.duration("OUTBOX_RETENTION", 7*24*time.Hour),
+			InboxAfter:     r.duration("INBOX_RETENTION", 14*24*time.Hour),
 		},
 		Expiry: Expiry{
 			Enabled:  r.boolean("EXPIRY_ENABLED", true),
@@ -250,6 +287,9 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 	}
 	if cfg.Payment.InitiatorEnabled && len(cfg.Payment.ServiceToken) < 16 {
 		r.errs = append(r.errs, fmt.Errorf("%w: PAYMENT_SERVICE_TOKEN (at least 16 characters; or PAYMENT_INITIATOR_ENABLED=false)", ErrMissing))
+	}
+	if rt := cfg.Retention; rt.InboxAfter < 2*rt.TopicRetention {
+		r.errs = append(r.errs, fmt.Errorf("INBOX_RETENTION=%v must be at least twice TOPIC_RETENTION=%v (ADR-048)", rt.InboxAfter, rt.TopicRetention))
 	}
 	if len(r.errs) > 0 {
 		return Config{}, errors.Join(r.errs...)

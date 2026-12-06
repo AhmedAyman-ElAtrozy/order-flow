@@ -28,10 +28,15 @@ import (
 const DefaultLockKey int64 = 7_351_662_140_021
 
 // Publisher sends one record and returns only after the broker acked it (or
-// with an error).
+// with an error). Ping reports whether a broker answers: a failed send counts
+// toward quarantine only while the broker is reachable (an outage is not the row's fault).
 type Publisher interface {
 	Publish(ctx context.Context, topic string, key, value []byte) error
+	Ping(ctx context.Context) error
 }
+
+// DefaultQuarantineAfter: counted send failures of one row before it is quarantined.
+const DefaultQuarantineAfter = 10
 
 // Config tunes the relay.
 type Config struct {
@@ -39,6 +44,11 @@ type Config struct {
 	BatchSize    int           // rows read per query (default 100)
 	PollInterval time.Duration // idle wait when nothing is pending (default 250ms)
 	RetryBackoff time.Duration // wait after a send or DB error (default 1s)
+
+	// QuarantineAfter: a row whose send failed this many times WHILE THE BROKER WAS
+	// REACHABLE is quarantined (quarantined_at set) and the relay goes on with other
+	// orders; later rows of the same order are held back (default 10, ADR-046).
+	QuarantineAfter int
 
 	// AfterPublish, if set, runs after a record is acked and BEFORE it is
 	// marked published: the exact point where a crash causes a duplicate.
@@ -58,6 +68,9 @@ func (c Config) withDefaults() Config {
 	}
 	if c.RetryBackoff <= 0 {
 		c.RetryBackoff = time.Second
+	}
+	if c.QuarantineAfter <= 0 {
+		c.QuarantineAfter = DefaultQuarantineAfter
 	}
 	return c
 }
@@ -143,6 +156,13 @@ func (r *Relay) lead(ctx context.Context) error {
 			// Kafka trouble: keep the lock, retry the SAME row after a pause.
 			r.log.WarnContext(ctx, "publish failed, will retry the same row",
 				"seq", pe.seq, "eventId", pe.eventID, "orderId", pe.orderID, "err", pe.err)
+			quarantined, qerr := r.countFailure(ctx, conn, pe)
+			if qerr != nil {
+				return qerr // DB trouble: step down
+			}
+			if quarantined {
+				continue // set aside: go on at once with the other orders' rows
+			}
 			if !sleep(ctx, r.cfg.RetryBackoff) {
 				return ctx.Err()
 			}
@@ -177,10 +197,15 @@ func (e *publishError) Unwrap() error { return e.err }
 // returns how many were published and marked.
 func (r *Relay) publishBatch(ctx context.Context, conn *pgx.Conn) (int, error) {
 	rows, err := conn.Query(ctx, `
-		SELECT seq, event_id::text, topic, msg_key, payload::text
-		FROM outbox
-		WHERE published_at IS NULL
-		ORDER BY seq
+		SELECT o.seq, o.event_id::text, o.topic, o.msg_key, o.payload::text
+		FROM outbox o
+		WHERE o.published_at IS NULL
+		  AND o.quarantined_at IS NULL
+		  -- held back: an earlier row of the same order is quarantined (ADR-046)
+		  AND NOT EXISTS (SELECT 1 FROM outbox q
+		                  WHERE q.msg_key = o.msg_key AND q.seq < o.seq
+		                    AND q.quarantined_at IS NOT NULL AND q.published_at IS NULL)
+		ORDER BY o.seq
 		LIMIT $1`, r.cfg.BatchSize)
 	if err != nil {
 		return 0, fmt.Errorf("read outbox: %w", err)
@@ -217,6 +242,41 @@ func (r *Relay) publishBatch(ctx context.Context, conn *pgx.Conn) (int, error) {
 		r.log.DebugContext(ctx, "event published", "seq", x.seq, "eventId", x.eventID, "orderId", x.key, "topic", x.topic)
 	}
 	return done, nil
+}
+
+// countFailure records one failed send of pe's row and reports whether the row is now
+// quarantined. The failure is counted only if a broker answers a ping: during an outage every
+// row fails, and none of them is at fault, so nothing is counted and nothing is set aside.
+// The count lives in the row (failure_count), so it survives a leader change.
+func (r *Relay) countFailure(ctx context.Context, conn *pgx.Conn, pe *publishError) (bool, error) {
+	pctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	perr := r.pub.Ping(pctx)
+	cancel()
+	if perr != nil {
+		r.log.WarnContext(ctx, "broker unreachable: the failure is not counted toward quarantine",
+			"seq", pe.seq, "eventId", pe.eventID, "orderId", pe.orderID, "err", perr)
+		return false, nil
+	}
+	var count int
+	var quarantined bool
+	err := conn.QueryRow(ctx, `
+		UPDATE outbox
+		   SET failure_count = failure_count + 1,
+		       quarantined_at = CASE WHEN failure_count + 1 >= $2 THEN now() END
+		 WHERE seq = $1 AND published_at IS NULL AND quarantined_at IS NULL
+		RETURNING failure_count, quarantined_at IS NOT NULL`, pe.seq, r.cfg.QuarantineAfter).Scan(&count, &quarantined)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil // marked or set aside meanwhile
+	}
+	if err != nil {
+		return false, fmt.Errorf("count failure of seq %d: %w", pe.seq, err)
+	}
+	if quarantined {
+		metrics.RelayQuarantined.Inc()
+		r.log.ErrorContext(ctx, "outbox row QUARANTINED: its send kept failing while the broker was reachable; later rows of this order are held back until it is released",
+			"seq", pe.seq, "eventId", pe.eventID, "orderId", pe.orderID, "failureCount", count, "err", pe.err)
+	}
+	return quarantined, nil
 }
 
 // sleep waits d or until ctx is done; it reports whether ctx is still live.

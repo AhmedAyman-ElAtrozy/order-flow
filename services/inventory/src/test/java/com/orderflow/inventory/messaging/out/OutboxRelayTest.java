@@ -120,7 +120,7 @@ class OutboxRelayTest {
     @Test
     void relayMetricsAreVisibleAtActuatorMetrics() throws Exception {
         HttpClient http = HttpClient.newHttpClient();
-        for (String name : List.of("inventory.outbox.poison_total", "inventory.outbox.oldest_unpublished_age_seconds")) {
+        for (String name : List.of("inventory.relay.quarantined", "inventory.outbox.quarantined", "inventory.outbox.oldest_unpublished_age_seconds")) {
             HttpResponse<String> res = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/actuator/metrics/" + name)).build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(res.statusCode()).as(name).isEqualTo(200);

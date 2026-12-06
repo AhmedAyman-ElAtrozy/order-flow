@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Check the invariants I1-I8 for one scenario run (I1-I5 Task 18, I6-I8 Task 24).
+  Check the invariants I1-I9 for one scenario run (I1-I5 Task 18, I6-I8 Task 24, I9 Task 28: a warning).
 
 .DESCRIPTION
     .\scripts\check-invariants.ps1 -Prefix SKU-S1R1-AB12-
@@ -18,7 +18,9 @@
   matches the topic and requires I3 to FAIL; for a run with payments (Task 24) it
   (4) deletes the charge of a CONFIRMED order (I6 must FAIL), (5) adds a charge to a
   payment-failed CANCELLED order (I7 must FAIL), (6) puts the attempt of a CONFIRMED
-  order back to INITIATING (I8 must FAIL); then requires everything to PASS again.
+  order back to INITIATING (I8 must FAIL), (7) puts a CONFIRMED order's reservation back to
+  RESERVED with that order as an unreplayed DLQ key (I9, a warning, must list it); then
+  requires everything to PASS again.
   See scripts\lib\invariants.ps1 for the exact rules.
 #>
 [CmdletBinding()]
@@ -130,6 +132,19 @@ if ($paid -eq 0) {
         else { Write-Host "    [FAIL] the reopened attempt $att was NOT caught" -ForegroundColor Red; $bad++ }
     } else { Write-Host '    [FAIL] no CONFIRMED order with an attempt to tamper with' -ForegroundColor Red; $bad++ }
 }
+
+# 7) I9 (Task 28, a warning): a CONFIRMED order's reservation is put back to RESERVED (what a
+# DLQ'd OrderConfirmed leaves) and that order is given as an unreplayed DLQ key: I9 must list it.
+$conf = (Invoke-AdminSql "SELECT r.order_id FROM inventory.reservations r JOIN orders.orders o ON o.id = r.order_id WHERE o.status = 'CONFIRMED' AND r.status = 'COMMITTED' AND o.id IN (SELECT order_id FROM orders.order_items WHERE sku LIKE '$Prefix%') LIMIT 1;")[0]
+if ($conf) {
+    Invoke-AdminSql "UPDATE inventory.reservations SET status = 'RESERVED' WHERE order_id = '$conf';" | Out-Null
+    try { $r7 = Test-Invariants $Prefix $initial -Quiet -DlqKeysOverride @($conf) }
+    finally { Invoke-AdminSql "UPDATE inventory.reservations SET status = 'COMMITTED' WHERE order_id = '$conf';" | Out-Null }
+    $i9 = @($r7.Keys | Where-Object { $_ -like 'I9*' })[0]
+    $n9 = $r7[$i9].numbers
+    if ($n9 -match 'warnings=1 ' -and $n9 -match [regex]::Escape($conf)) { Write-Host "    [PASS] a final order left RESERVED with an unreplayed DLQ record is listed by I9 ($n9)" -ForegroundColor Green }
+    else { Write-Host "    [FAIL] I9 did not list order $conf ($n9)" -ForegroundColor Red; $bad++ }
+} else { Write-Host '    [FAIL] no CONFIRMED order with a COMMITTED reservation to tamper with' -ForegroundColor Red; $bad++ }
 
 $after = Failed (Test-Invariants $Prefix $initial -Quiet)
 if ($after.Count -eq 0) { Write-Host '    [PASS] data restored, all invariants pass again' -ForegroundColor Green }

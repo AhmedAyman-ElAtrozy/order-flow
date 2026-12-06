@@ -19,13 +19,21 @@
 #   INVENTORY_CONSUMER_CONCURRENCY   default 3 (one thread per partition)
 #   INVENTORY_RETRY_INITIAL_MS       default 500   (transient failure back-off start)
 #   INVENTORY_RETRY_MAX_MS           default 30000 (back-off cap; attempts are unlimited)
+#   INVENTORY_PERMANENT_MAX_ATTEMPTS default 5     (permanent handler failure: attempts, then DLQ)
+#   INVENTORY_PERMANENT_RETRY_INITIAL_MS default 500 (first back-off between those attempts)
 #   INVENTORY_RELAY_ENABLED          default true
 #   INVENTORY_RELAY_LOCK_KEY         default 7351662140022 (the Orchestrator's relay uses ...021)
 #   INVENTORY_RELAY_POLL_INTERVAL_MS default 250
 #   INVENTORY_RELAY_BATCH_SIZE       default 100
 #   INVENTORY_RELAY_RETRY_BACKOFF_MS default 1000  (doubles per consecutive failure of one row)
 #   INVENTORY_RELAY_MAX_BACKOFF_MS   default 30000
-#   INVENTORY_RELAY_POISON_THRESHOLD default 10    (consecutive failures before ERROR + poison metric)
+#   INVENTORY_RELAY_POISON_THRESHOLD default 10    (counted send failures before the row is QUARANTINED, ADR-046)
+#   INVENTORY_RETENTION_ENABLED      default true
+#   INVENTORY_RETENTION_INTERVAL_MS  default 3600000
+#   INVENTORY_RETENTION_BATCH        default 500   (rows per DELETE)
+#   TOPIC_RETENTION_HOURS            default 168   (the topics' retention.ms, create-topics.ps1)
+#   INVENTORY_OUTBOX_RETENTION_HOURS default 168   (published rows only)
+#   INVENTORY_INBOX_RETENTION_HOURS  default 336   (>= 2 x TOPIC_RETENTION_HOURS)
 #   INVENTORY_RELAY_SEND_TIMEOUT_MS  default 30000
 server:
   address: ${INVENTORY_HTTP_ADDRESS:0.0.0.0}
@@ -64,6 +72,8 @@ inventory:
     consumer-enabled: ${INVENTORY_CONSUMER_ENABLED:true}
     concurrency: ${INVENTORY_CONSUMER_CONCURRENCY:3}
     retry-initial-ms: ${INVENTORY_RETRY_INITIAL_MS:500}
+    permanent-max-attempts: ${INVENTORY_PERMANENT_MAX_ATTEMPTS:5}
+    permanent-retry-initial-ms: ${INVENTORY_PERMANENT_RETRY_INITIAL_MS:500}
     retry-max-ms: ${INVENTORY_RETRY_MAX_MS:30000}
   relay:
     enabled: ${INVENTORY_RELAY_ENABLED:true}
@@ -74,6 +84,15 @@ inventory:
     max-backoff-ms: ${INVENTORY_RELAY_MAX_BACKOFF_MS:30000}
     poison-threshold: ${INVENTORY_RELAY_POISON_THRESHOLD:10}
     send-timeout-ms: ${INVENTORY_RELAY_SEND_TIMEOUT_MS:30000}
+  # Task 28 (ADR-048): published outbox rows and old inbox rows are pruned in small batches;
+  # unpublished and quarantined rows never. inbox >= 2 x topic retention, or startup fails.
+  retention:
+    enabled: ${INVENTORY_RETENTION_ENABLED:true}
+    interval-ms: ${INVENTORY_RETENTION_INTERVAL_MS:3600000}
+    batch: ${INVENTORY_RETENTION_BATCH:500}
+    topic-retention-hours: ${TOPIC_RETENTION_HOURS:168}
+    outbox-retention-hours: ${INVENTORY_OUTBOX_RETENTION_HOURS:168}
+    inbox-retention-hours: ${INVENTORY_INBOX_RETENTION_HOURS:336}
 
 logging:
   # Task 27 (ADR-043): one JSON object per line on stdout, Spring Boot's built-in structured
