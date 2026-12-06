@@ -1,0 +1,67 @@
+{
+    "scenario":  "F4",
+    "run":  1,
+    "result":  "PASS",
+    "injected":  "adapter killed (PID) at order 10 of 20 (half DELAYED_SUCCESS), restarted 90 s later",
+    "idleSeconds":  69,
+    "scenarioChecks":  true,
+    "evidence":  {
+                     "adapterDownSeconds":  93,
+                     "peakPaymentUnknown":  17,
+                     "peakPaymentPending":  0,
+                     "cancelledPaymentFailed":  0,
+                     "confirmed":  17,
+                     "created":  20,
+                     "gatewayAnswers":  "201 x20"
+                 },
+    "statuses":  {
+                     "CONFIRMED":  17,
+                     "REJECTED_OUT_OF_STOCK/OUT_OF_STOCK":  3
+                 },
+    "nothingStuck":  {
+                         "ok":  true,
+                         "nonFinal":  0,
+                         "stuckNotPayment":  0,
+                         "paymentListed":  0,
+                         "paymentUnlisted":  0
+                     },
+    "invariants":  {
+                       "I1":  {
+                                  "ok":  true,
+                                  "numbers":  "skus=5 violations=0 [initial/available+held: A=200/196+4 B=200/192+8 C=200/198+2 D=8/1+7 E=3/0+3]"
+                              },
+                       "I2":  {
+                                  "ok":  true,
+                                  "numbers":  "orders=20 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=20"
+                              },
+                       "I3":  {
+                                  "ok":  true,
+                                  "numbers":  "unpublished orders=0 inventory=0 topic: outboxIds=57 records=57 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=0 envelopes=57 invalid=0"
+                              },
+                       "I4":  {
+                                  "ok":  true,
+                                  "numbers":  "orders=20 [reserved=0 rejected=3 cancelled=0] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0"
+                              },
+                       "I5":  {
+                                  "ok":  true,
+                                  "numbers":  "Order* events=37 in inventory inbox=37; Inventory* events=20 in orchestrator inbox=20; dup inbox ids (PK,sanity) inventory=0 orchestrator=0"
+                              },
+                       "I6":  {
+                                  "ok":  true,
+                                  "numbers":  "confirmed=17 violations: attemptNotOneConfirmed=0 chargesNotOne=0 reservationNotCommitted=0"
+                              },
+                       "I7":  {
+                                  "ok":  true,
+                                  "numbers":  "violations: cancelledWithCharge=0 chargeNotConfirmed=0; listed (charged, outcome still open)=0"
+                              },
+                       "I8":  {
+                                  "ok":  true,
+                                  "numbers":  "attempts=17 delivered callbacks=10 violations: openAttemptOnFinalOrder=0 initiating=0 deliveredNotInInbox=0 dupInboxIds(PK,sanity)=0"
+                              }
+                   },
+    "invariantsOk":  true,
+    "prefix":  "SKU-F4R1-990D-",
+    "startedAt":  "2026-12-06T15:41:26.0294957Z",
+    "finishedAt":  "2026-12-06T15:45:36.7498373Z",
+    "freeMemoryMBAtStart":  3733
+}
