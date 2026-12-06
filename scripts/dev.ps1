@@ -432,7 +432,7 @@ function Invoke-TestPaymentAdapter {
 function Invoke-RunPaymentAdapter {
     Ensure-PaymentDeps
     # Loopback only; 8083 because the Orchestrator holds 8080 on the host.
-    $vars = @{ 'PAYMENT_HTTP_HOST' = '127.0.0.1'; 'PAYMENT_HTTP_PORT' = '8083' }
+    $vars = @{ 'PAYMENT_HTTP_HOST' = '127.0.0.1'; 'PAYMENT_HTTP_PORT' = '8083'; 'PAYMENT_CALLBACK_ALLOWED_ORIGINS' = 'http://127.0.0.1:8080' }
     if ($TestApi) { $vars['PAYMENT_ENABLE_TEST_API'] = 'true' }
     $saved = Set-PaymentEnv $vars
     Push-Location $PaymentDir

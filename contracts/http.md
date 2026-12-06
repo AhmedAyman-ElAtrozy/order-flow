@@ -306,7 +306,7 @@ A repeated `POST` for an existing `attemptId` never runs a scenario again: it re
 
 `DELAYED_*` outcomes are applied after `PAYMENT_DELAYED_OUTCOME_MS` (default 3 s) by a durable worker: the due time is stored on the payment row, so an adapter restart does not lose it.
 
-Adapter error bodies have the same shape as the public ones: `{ "error", "message", "correlationId" }`. Codes: `400 VALIDATION_FAILED`, `401 UNAUTHENTICATED`, `404 NOT_FOUND`, `409 ATTEMPT_CONFLICT`, `500 INTERNAL`, `503 UPSTREAM_UNAVAILABLE`. `POST /payments` accepts exactly the five request fields (unknown fields → `400`) and only `currency: "EGP"`.
+Adapter error bodies have the same shape as the public ones: `{ "error", "message", "correlationId" }`. Codes: `400 VALIDATION_FAILED`, `401 UNAUTHENTICATED`, `404 NOT_FOUND`, `409 ATTEMPT_CONFLICT`, `500 INTERNAL`, `503 UPSTREAM_UNAVAILABLE`. `POST /payments` accepts exactly the five request fields (unknown fields → `400`) and only `currency: "EGP"`. `callbackUrl` must be on an origin listed in the adapter's `PAYMENT_CALLBACK_ALLOWED_ORIGINS` (`scheme://host:port`, default `http://order-orchestrator:8080`) and carry no `user:password`; anything else → `400 VALIDATION_FAILED` and nothing is created (Task 25, ADR-041).
 
 #### Test API: `PUT /admin/scenarios/{orderId}` (adapter, test only)
 

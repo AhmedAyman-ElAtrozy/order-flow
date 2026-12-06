@@ -154,6 +154,8 @@ function Start-Svc([string]$name, [hashtable]$extraEnv = @{}, [string[]]$props =
                 'PAYMENT_SERVICE_TOKEN' = $dev['PAYMENT_SERVICE_TOKEN']
                 'PAYMENT_CALLBACK_SECRET' = $dev['PAYMENT_CALLBACK_SECRET']
                 'PAYMENT_HTTP_HOST' = '127.0.0.1'; 'PAYMENT_HTTP_PORT' = '8083'
+                # the host-run Orchestrator's callback route (Task 25: callbackUrl origins are allowlisted)
+                'PAYMENT_CALLBACK_ALLOWED_ORIGINS' = 'http://127.0.0.1:8080'
             }
         }
         default { throw "unknown service $name" }
