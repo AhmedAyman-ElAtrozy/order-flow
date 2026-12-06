@@ -776,3 +776,29 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - `db.withClient` now attaches a listener for as long as the client is held and discards a lost client on release. `migrate()` uses it too.
   - The existing resilience test caught the crash only sometimes. The new `test/db.test.js` terminates the backend while a transaction holds the client idle between statements: it fails without the listener (`Connection terminated unexpectedly`, an uncaught exception) and passes with it.
 - **Test isolation finding:** all test adapters share the `payments` schema, and `go test ./...` runs packages in parallel, so any adapter's delayed worker and dispatcher may process another test's rows. Tests that need a callback to stay **lost** now put the callback route behind a gate they close (every delivery gets 503), instead of relying on their own adapter's `PAYMENT_CALLBACK_DISPATCH_ENABLED=false`.
+
+## ADR-041: Security tests against the running system; callbackUrl allowlist; one 401 body; canonical paths
+
+- **Date:** 2026-12-06 (Task 25)
+- **Attacks run against the real processes, not handlers in memory.** `scripts/security/attacks.mjs` sends every attack to the host-run gateway, Orchestrator and adapter, and proves "no state change" with admin SQL afterwards. `scripts/security.ps1` (`dev.ps1 security`) restarts services between four phases:
+  - `main`: payment initiator off, so the victim's order stays `STOCK_RESERVED` and a cancel would really change it;
+  - `payments`: callbacks and adapter routes;
+  - `down`: Orchestrator stopped, to check the 503 body;
+  - `limits`: gateway restarted with the **default** rate limits and a fresh Redis key prefix.
+
+  Each attack against an order is also sent directly to the Orchestrator port (names ending in `d`): the gateway is not the only line of defence (rule 16).
+- **Raw results are committed** in `docs/security/raw/`: statuses, counts and short evidence, never a token or a secret. `docs/security/results.md` is generated from them by `report.mjs`. `check-checklist.mjs` refuses a "tested" claim in `docs/security-checklist.md` without a test that exists and passed. The first run, before the fixes, is kept in `docs/security/before-fixes/` as the evidence for the findings.
+- **Finding 1, callbackUrl (SSRF):** the adapter accepted any http(s) `callbackUrl`. Anyone with the service token could make it connect to any host, including a cloud metadata address. It then handed that host a correctly signed callback.
+  - Before the fix, `D4` saw `200` for `http://evil.example:9/hook`, and the payment existed.
+  - Now `PAYMENT_CALLBACK_ALLOWED_ORIGINS` (default `http://order-orchestrator:8080`; the host harness uses `http://127.0.0.1:8080`; tests use `http://127.0.0.1:*`) lists `scheme://host:port` origins. A URL is allowed only when scheme, host and port all match and it has no `user:password`; otherwise `400 VALIDATION_FAILED`, nothing is created.
+  - A malformed or empty list fails startup. Port `*` exists for tests whose receivers listen on random ports.
+  - contracts/http.md records the 400 (allowed edit: an unspecified error detail).
+- **Finding 2, two 401 bodies on the Orchestrator:** a missing header or another scheme said `missing bearer token`; a bad token said `invalid or expired token`. Both now say `missing or invalid token`, the gateway's text. The reason is logged only. Regression test: `TestEvery401BodyIsIdentical`.
+- **Finding 3, 307 redirects before authentication:** Go's `ServeMux` cleans paths and answers `307` with a `Location` header and an HTML body. This happened for `//`, `/./`, `/../` and for `POST /orders/{id}//cancel`. `/orders/x/../../admin/exceptions` became a redirect to an admin route. 307 is not a contract status.
+  - `canonicalPathsOnly` now answers the contract's `404` for any path that is not already clean, before routing.
+  - No data leaked (the redirect target still needed a valid token), but the answer broke the contract and pointed clients at other routes.
+  - Regression test: `TestNonCanonicalPathsAre404NotRedirects`.
+- **Finding 4, Go standard library:** `govulncheck` reported 17 reachable advisories in go1.26.5 (net/http, crypto/x509, crypto/tls, net/url, encoding/asn1 and others). The Orchestrator's `go.mod` now pins `toolchain go1.26.11`.
+  - It is a patch release, published 2026-11-02, more than two weeks before this change, and the newest 1.26.x.
+  - With it, `govulncheck` reports `No vulnerabilities found` (`G5`). The go command downloads that toolchain automatically (`GOTOOLCHAIN=auto`).
+- **Accepted, not fixed:** no Maven vulnerability scanner was run for Inventory (the NVD download does not fit in minutes); the dependency tree is listed (`G6`). Other gaps (no Kafka auth, no TLS, one JWT key, published dev ports) are in docs/security-checklist.md, "Not covered".
