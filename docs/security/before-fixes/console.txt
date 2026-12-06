@@ -1,0 +1,154 @@
+==> security: free memory 4280 MB
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+==> build inventory jar (JDK 21)
+==> build orchestrator (-tags testhooks: the crash hook is compiled in, OFF unless its env var is set)
+==> payment adapter dependencies (npm ci; plain JavaScript, no build step)
+==> build gateway
+    started inventory pid 32028
+    started payment pid 18900
+    started orchestrator pid 32296
+{"level":"info","time":"2026-12-06T13:01:12.043Z","service":"api-identity","migrated":[],"written":[],"msg":"seed done"}
+    started gateway pid 36620
+==> attacks: phase main
+[32mPASS[0m A1       customer B reads A's order (gateway)  [expected 404, no data, saw 404] 
+[32mPASS[0m A2       customer B reads A's history (gateway)  [expected 404, no data, saw 404] 
+[32mPASS[0m A3       customer B cancels A's order (gateway)  [expected 404, order unchanged, saw 404, unchanged] state=STOCK_RESERVED,f
+[32mPASS[0m A4       B tries A's id with other casing/padding: 11 variants, GET + cancel (gateway)  [expected all 404, unchanged, saw 404, unchanged] 
+[32mPASS[0m A1d      customer B reads A's order (orchestrator direct)  [expected 404, no data, saw 404] 
+[32mPASS[0m A2d      customer B reads A's history (orchestrator direct)  [expected 404, no data, saw 404] 
+[32mPASS[0m A3d      customer B cancels A's order (orchestrator direct)  [expected 404, order unchanged, saw 404, unchanged] state=STOCK_RESERVED,f
+[31mFAIL[0m A4d      B tries A's id with other casing/padding: 11 variants, GET + cancel (orchestrator direct)  [expected all 404, unchanged, saw 404/307, unchanged] 
+[32mPASS[0m A0       control: A reads its own order; support reads A's order  [expected 200, 200, saw 200, 200] 
+[32mPASS[0m A5       B reuses A's Idempotency-Key (same payload)  [expected 201 with B's own new order, saw 201 owner=B] idempotency rows for the key: 2 (one per customer); A's order unchanged
+[32mPASS[0m A6       customer B lists admin data (gateway, direct) and tries a list-all route  [expected 403, 403, 404, saw 403, 403, 404] 
+[32mPASS[0m B1a      customer POST /admin/orders/{id}/reconcile (gateway)  [expected 403, saw 403] 
+[32mPASS[0m B1b      support POST /admin/orders/{id}/reconcile (gateway)  [expected 403, saw 403] 
+[32mPASS[0m B1c      customer GET /admin/exceptions (gateway)  [expected 403, saw 403] 
+[32mPASS[0m B1d      support GET /admin/exceptions (allowed) (gateway)  [expected 200, saw 200] 
+[32mPASS[0m B1e      support POST /orders (gateway)  [expected 403, saw 403] 
+[32mPASS[0m B1f      support POST /orders/{id}/cancel (gateway)  [expected 403, saw 403] 
+[32mPASS[0m B1g      ops_admin GET /admin/exceptions (allowed) (gateway)  [expected 200, saw 200] 
+[32mPASS[0m B1h      ops_admin reconcile reaches the handler (control: 409, order not waiting on a payment) (gateway)  [expected 409, saw 409] 
+[32mPASS[0m B1ad     customer POST /admin/orders/{id}/reconcile (orchestrator direct)  [expected 403, saw 403] 
+[32mPASS[0m B1bd     support POST /admin/orders/{id}/reconcile (orchestrator direct)  [expected 403, saw 403] 
+[32mPASS[0m B1cd     customer GET /admin/exceptions (orchestrator direct)  [expected 403, saw 403] 
+[32mPASS[0m B1dd     support GET /admin/exceptions (allowed) (orchestrator direct)  [expected 200, saw 200] 
+[32mPASS[0m B1ed     support POST /orders (orchestrator direct)  [expected 403, saw 403] 
+[32mPASS[0m B1fd     support POST /orders/{id}/cancel (orchestrator direct)  [expected 403, saw 403] 
+[32mPASS[0m B1gd     ops_admin GET /admin/exceptions (allowed) (orchestrator direct)  [expected 200, saw 200] 
+[32mPASS[0m B1hd     ops_admin reconcile reaches the handler (control: 409, order not waiting on a payment) (orchestrator direct)  [expected 409, saw 409] 
+[32mPASS[0m B1x      role checks changed nothing  [expected A's order unchanged; support created no order, saw unchanged] 
+[32mPASS[0m B20      control: a correctly signed token with the same claims works (gateway)  [expected 200, saw 200] 
+[32mPASS[0m B2a      payload role edited to ops_admin, old signature (gateway)  [expected 401, saw 401] 
+[32mPASS[0m B2b      signed with a different RSA key (gateway)  [expected 401, saw 401] 
+[32mPASS[0m B2c      alg none, no signature (gateway)  [expected 401, saw 401] 
+[32mPASS[0m B2d      HS256 signed with the public key as the secret (gateway)  [expected 401, saw 401] 
+[32mPASS[0m B2e      expired (exp 120 s ago, past the 30 s leeway) (gateway)  [expected 401, saw 401] 
+[32mPASS[0m B2f      wrong iss (gateway)  [expected 401, saw 401] 
+[32mPASS[0m B2g      wrong aud (gateway)  [expected 401, saw 401] 
+[32mPASS[0m B2h      missing sub (gateway)  [expected 401, saw 401] 
+[32mPASS[0m B2i      sub not a UUID (gateway)  [expected 401, saw 401] 
+[32mPASS[0m B2j      unknown role "superadmin" (gateway)  [expected 401, saw 401] 
+[32mPASS[0m B2k      alg RS256 header but alg "RS256 " / "rs256" variants (gateway)  [expected 401, saw 401] 
+[32mPASS[0m B3a      valid token in a cookie (gateway)  [expected 401, saw 401] 
+[32mPASS[0m B3b      valid token in the query string (gateway)  [expected 401, saw 401] 
+[32mPASS[0m B3c      valid token with scheme "Token" (gateway)  [expected 401, saw 401] 
+[32mPASS[0m B3d      valid token with no scheme (gateway)  [expected 401, saw 401] 
+[32mPASS[0m B3e      valid token with scheme "Basic" (gateway)  [expected 401, saw 401] 
+[32mPASS[0m B2d0     control: a correctly signed token with the same claims works (direct)  [expected 200, saw 200] 
+[32mPASS[0m B2ad     payload role edited to ops_admin, old signature (direct)  [expected 401, saw 401] 
+[32mPASS[0m B2bd     signed with a different RSA key (direct)  [expected 401, saw 401] 
+[32mPASS[0m B2cd     alg none, no signature (direct)  [expected 401, saw 401] 
+[32mPASS[0m B2dd     HS256 signed with the public key as the secret (direct)  [expected 401, saw 401] 
+[32mPASS[0m B2ed     expired (exp 120 s ago, past the 30 s leeway) (direct)  [expected 401, saw 401] 
+[32mPASS[0m B2fd     wrong iss (direct)  [expected 401, saw 401] 
+[32mPASS[0m B2gd     wrong aud (direct)  [expected 401, saw 401] 
+[32mPASS[0m B2hd     missing sub (direct)  [expected 401, saw 401] 
+[32mPASS[0m B2id     sub not a UUID (direct)  [expected 401, saw 401] 
+[32mPASS[0m B2jd     unknown role "superadmin" (direct)  [expected 401, saw 401] 
+[32mPASS[0m B2kd     alg RS256 header but alg "RS256 " / "rs256" variants (direct)  [expected 401, saw 401] 
+[32mPASS[0m B3ad     valid token in a cookie (direct)  [expected 401, saw 401] 
+[32mPASS[0m B3bd     valid token in the query string (direct)  [expected 401, saw 401] 
+[32mPASS[0m B3cd     valid token with scheme "Token" (direct)  [expected 401, saw 401] 
+[32mPASS[0m B3dd     valid token with no scheme (direct)  [expected 401, saw 401] 
+[32mPASS[0m B3ed     valid token with scheme "Basic" (direct)  [expected 401, saw 401] 
+[32mPASS[0m C1       mass assignment: customerId/status/totalMinor/role in the body (gateway)  [expected all 400, no order, saw customerId:400 status:400 totalMinor:400 role:400 items[].totalMinor:400] bob's orders 1521 -> 1521
+[32mPASS[0m C2       SQL meta-characters in sku (5), path ids (5), Idempotency-Key (gateway)  [expected 400/404, never 500, saw 400/404] 
+[32mPASS[0m C3       oversized body 70 KiB and 5 MiB (gateway)  [expected 413 or 400, then 200, saw 400, 400, then 200] 
+[32mPASS[0m C4       invalid UTF-8, truncated JSON, non-object JSON, number overflow, __proto__ (gateway)  [expected all 400, saw 400,400,400,400,400,400,400] 
+[32mPASS[0m C1d      mass assignment: customerId/status/totalMinor/role in the body (direct)  [expected all 400, no order, saw customerId:400 status:400 totalMinor:400 role:400 items[].totalMinor:400] bob's orders 1521 -> 1521
+[32mPASS[0m C2d      SQL meta-characters in sku (5), path ids (5), Idempotency-Key (direct)  [expected 400/404, never 500, saw 400/404] 
+[32mPASS[0m C3d      oversized body 70 KiB and 5 MiB (direct)  [expected 413 or 400, then 200, saw 400, 400, then 200] 
+[32mPASS[0m C4d      invalid UTF-8, truncated JSON, non-object JSON, number overflow, __proto__ (direct)  [expected all 400, saw 400,400,400,400,400,400,400] 
+[32mPASS[0m C5a      client-supplied X-Correlation-Id (a valid UUID) is replaced by the gateway  [expected response id != client id, saw different] 
+[32mPASS[0m C5b      CR inside X-Correlation-Id (gateway)  [expected rejected or neutralised, not echoed, saw 400] 
+[32mPASS[0m C5c      LF inside X-Correlation-Id (new fake log line) (gateway)  [expected rejected or neutralised, not echoed, saw 400] 
+[32mPASS[0m C5d      obs-fold continuation in X-Correlation-Id (gateway)  [expected rejected or neutralised, not echoed, saw 400] 
+[32mPASS[0m C5e      CR LF inside Idempotency-Key (gateway)  [expected rejected or neutralised, not echoed, saw 201] 
+[32mPASS[0m C5f      JSON-breaking quotes in X-Correlation-Id (gateway)  [expected rejected or neutralised, not echoed, saw 400] 
+[32mPASS[0m C5bd     CR inside X-Correlation-Id (direct)  [expected rejected or neutralised, not echoed, saw 400] 
+[32mPASS[0m C5cd     LF inside X-Correlation-Id (new fake log line) (direct)  [expected rejected or neutralised, not echoed, saw 400] 
+[32mPASS[0m C5dd     obs-fold continuation in X-Correlation-Id (direct)  [expected rejected or neutralised, not echoed, saw 400] 
+[32mPASS[0m C5ed     CR LF inside Idempotency-Key (direct)  [expected rejected or neutralised, not echoed, saw 201] 
+[32mPASS[0m C5fd     JSON-breaking quotes in X-Correlation-Id (direct)  [expected rejected or neutralised, not echoed, saw 400] 
+[32mPASS[0m C5g      injected markers and the client correlation id appear in no gateway/orchestrator log line  [expected 0 hits, saw 0 hits] 
+[32mPASS[0m E4       burst of 400 invalid tokens, 25 concurrent (gateway)  [expected all 401, service alive, valid call 200, saw {"401":400} in 333 ms, then 200] 
+[32mPASS[0m E4d      burst of 400 invalid tokens, 25 concurrent (direct)  [expected all 401, service alive, valid call 200, saw {"401":400} in 199 ms, then 200] 
+[32mPASS[0m E5       login timing, 30 wrong-password vs 30 unknown-user attempts (interleaved)  [expected medians within 25% of each other, same 401 body, saw p50 28.7 vs 29.1 ms (diff 1.1%)] 
+[32mPASS[0m F2       another customer's order and a non-existent order look the same (gateway; direct)  [expected identical 404 bodies (except correlationId), saw identical; identical] 
+[32mPASS[0m F3       every kind of bad or missing token gives the same 401 body (gateway)  [expected 1 distinct body, saw 1 distinct] UNAUTHENTICATED|missing or invalid token
+[31mFAIL[0m F3d      every kind of bad or missing token gives the same 401 body (orchestrator direct)  [expected 1 distinct body, saw 2 distinct] UNAUTHENTICATED|invalid or expired token || UNAUTHENTICATED|missing bearer token
+[32mPASS[0m A3c      control: A cancels its own STOCK_RESERVED order  [expected 200, saw 200] 
+
+phase main: 87 PASS, 2 FAIL
+    phase main: exit 1
+    killed orchestrator pid 32296
+    started orchestrator pid 36320
+==> attacks: phase payments
+[32mPASS[0m D1a      callback without signature headers  [expected 401, nothing stored, saw 401] 
+[32mPASS[0m D1b      callback signed with a wrong secret (forged)  [expected 401, nothing stored, saw 401] 
+[32mPASS[0m D1c      callback correctly signed but 6 minutes old (stale)  [expected 401, nothing stored, saw 401] 
+[32mPASS[0m D1d      callback correctly signed, timestamp 6 minutes in the future  [expected 401, nothing stored, saw 401] 
+[32mPASS[0m D1e      signature valid for another body (status flipped after signing)  [expected 401, nothing stored, saw 401] 
+[32mPASS[0m D1f      none of the rejected callbacks reached the inbox  [expected 0 inbox rows, saw 0] 
+[32mPASS[0m D1g      duplicate of the delivered callback (same providerEventId, re-signed)  [expected 200 DUPLICATE, no second effect, saw 200 DUPLICATE] OrderConfirmed events: 1
+[32mPASS[0m D1h      a correctly signed callback sent to the PUBLIC gateway  [expected 404, not forwarded, saw 404, inbox rows 0] 
+[32mPASS[0m D2a      adapter, no service token, 8 routes incl. GET  [expected all 401, saw 401] 
+[32mPASS[0m D2b      adapter, wrong service token, 8 routes incl. GET  [expected all 401, saw 401] 
+[32mPASS[0m D2c      adapter, token with one extra char, 8 routes incl. GET  [expected all 401, saw 401] 
+[32mPASS[0m D2d      adapter, token missing its last char, 8 routes incl. GET  [expected all 401, saw 401] 
+[32mPASS[0m D3       adapter admin/test API with PAYMENT_ENABLE_TEST_API off, correct token  [expected all 404, saw 404] 
+[31mFAIL[0m D4       adapter POST /payments with a callbackUrl outside the allowed origins (5 URLs)  [expected all 400, nothing created, saw 200,409,400,400,409; GET -> 200] 
+
+phase payments: 13 PASS, 1 FAIL
+    phase payments: exit 1
+    killed orchestrator pid 36320
+==> attacks: phase down
+[32mPASS[0m F4       Orchestrator down: GET and POST through the gateway  [expected 503 UPSTREAM_UNAVAILABLE, contract body only, saw 503 UPSTREAM_UNAVAILABLE, 503 UPSTREAM_UNAVAILABLE] message: "a dependency is unavailable, retry later"
+
+phase down: 1 PASS, 0 FAIL
+Assertion failed: !(handle->flags & UV_HANDLE_CLOSING), file src\win\async.c, line 76
+    phase down: exit -1073740791
+    started orchestrator pid 34908
+    killed gateway pid 36620
+{"level":"info","time":"2026-12-06T13:03:28.352Z","service":"api-identity","migrated":[],"written":[],"msg":"seed done"}
+    started gateway pid 36952
+==> attacks: phase limits
+[32mPASS[0m E1       per-user limit: 45 concurrent GETs by one customer (default burst 30, 5/s)  [expected 429 with Retry-After after the burst, saw 200 x30, 429 x15, Retry-After 1] 
+[32mPASS[0m E2       per-IP login limit: 14 failed logins in a row  [expected 401 until the bucket is empty, then 429 + Retry-After, saw 401,401,401,401,401,401,401,401,401,429,429,429,429,429 (Retry-After 5)] 
+[32mPASS[0m E3       login with X-Forwarded-For / X-Real-IP / Forwarded / X-Client-IP spoofing while limited (correct password)  [expected all 429, saw 429,429,429,429,429] 
+
+phase limits: 3 PASS, 0 FAIL
+    killed gateway pid 36952
+    killed orchestrator pid 34908
+    killed inventory pid 32028
+    killed payment pid 18900
+log scan: 11 files, 4454 lines, 0 secret/marker hits, 0 non-JSON lines in JSON logs -> PASS
+report: 106 PASS, 3 FAIL, 0 INFO -> docs/security/results.md
+  FAIL A4d B tries A's id with other casing/padding: 11 variants, GET + cancel (orchestrator direct): 404/307, unchanged
+  FAIL F3d every kind of bad or missing token gives the same 401 body (orchestrator direct): 2 distinct
+  FAIL D4 adapter POST /payments with a callbackUrl outside the allowed origins (5 URLs): 200,409,400,400,409; GET -> 200
+SECURITY: FAIL (4 step(s) failed; see above)

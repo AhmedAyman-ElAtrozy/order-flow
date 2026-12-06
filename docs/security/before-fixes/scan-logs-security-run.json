@@ -1,0 +1,45 @@
+{
+  "scannedAt": "2026-12-06T13:03:34.500Z",
+  "dirs": [
+    ".run/logs/security-20261206-150102"
+  ],
+  "files": [
+    "gateway-150112-736.log",
+    "gateway-150329-061.log",
+    "gateway-150333-460.log",
+    "inventory-150102-958.log",
+    "inventory-150333-540.log",
+    "orchestrator-150110-484.log",
+    "orchestrator-150153-523.log",
+    "orchestrator-150326-594.log",
+    "orchestrator-150333-495.log",
+    "payment-150109-430.log",
+    "payment-150333-596.log"
+  ],
+  "lines": 4454,
+  "needles": [
+    "secret value POSTGRES_ADMIN_PASSWORD",
+    "secret value IDENTITY_DB_PASSWORD",
+    "secret value ORDERS_DB_PASSWORD",
+    "secret value INVENTORY_DB_PASSWORD",
+    "secret value PAYMENTS_DB_PASSWORD",
+    "secret value REDIS_PASSWORD",
+    "secret value IDENTITY_SEED_PASSWORD_ALICE",
+    "secret value IDENTITY_SEED_PASSWORD_BOB",
+    "secret value IDENTITY_SEED_PASSWORD_SAM",
+    "secret value IDENTITY_SEED_PASSWORD_OLGA",
+    "secret value PAYMENT_SERVICE_TOKEN",
+    "secret value PAYMENT_CALLBACK_SECRET"
+  ],
+  "patterns": [
+    "jwt",
+    "bearer value",
+    "private key block",
+    "hmac signature (64 hex)",
+    "signature/token header value",
+    "injection marker"
+  ],
+  "hits": [],
+  "nonJsonLines": [],
+  "result": "PASS"
+}

@@ -1,0 +1,98 @@
+{
+  "phase": "limits",
+  "finishedAt": "2026-12-06T13:03:33.448Z",
+  "results": [
+    {
+      "id": "E1",
+      "phase": "limits",
+      "title": "per-user limit: 45 concurrent GETs by one customer (default burst 30, 5/s)",
+      "expected": "429 with Retry-After after the burst",
+      "seen": "200 x30, 429 x15, Retry-After 1",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "E2",
+      "phase": "limits",
+      "title": "per-IP login limit: 14 failed logins in a row",
+      "expected": "401 until the bucket is empty, then 429 + Retry-After",
+      "seen": "401,401,401,401,401,401,401,401,401,429,429,429,429,429 (Retry-After 5)",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "E3",
+      "phase": "limits",
+      "title": "login with X-Forwarded-For / X-Real-IP / Forwarded / X-Client-IP spoofing while limited (correct password)",
+      "expected": "all 429",
+      "seen": "429,429,429,429,429",
+      "result": "PASS",
+      "evidence": ""
+    }
+  ],
+  "errorResponses": [
+    {
+      "tag": "E1 user burst",
+      "status": 429,
+      "text": "{\"error\":\"RATE_LIMITED\",\"message\":\"too many requests, retry later\",\"correlationId\":\"a0fe791b-d6af-4b8b-aeb5-a0e1f2a3077b\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "E1 user burst",
+      "status": 429,
+      "text": "{\"error\":\"RATE_LIMITED\",\"message\":\"too many requests, retry later\",\"correlationId\":\"ef342e67-04fd-48b8-a976-d397dd0cbb9a\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "E2 login burst",
+      "status": 401,
+      "text": "{\"error\":\"INVALID_CREDENTIALS\",\"message\":\"invalid username or password\",\"correlationId\":\"8896b611-bd2d-4a1c-a670-d005add237e7\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "E2 login burst",
+      "status": 401,
+      "text": "{\"error\":\"INVALID_CREDENTIALS\",\"message\":\"invalid username or password\",\"correlationId\":\"741b00ab-3e6a-4c19-a77f-2b668841a623\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "E3 spoof",
+      "status": 429,
+      "text": "{\"error\":\"RATE_LIMITED\",\"message\":\"too many requests, retry later\",\"correlationId\":\"e91cad8d-9d58-40e6-aa71-50162c77a423\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "E3 spoof",
+      "status": 429,
+      "text": "{\"error\":\"RATE_LIMITED\",\"message\":\"too many requests, retry later\",\"correlationId\":\"0dad2de2-33b9-420f-817a-68c36305a635\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "E3 spoof",
+      "status": 429,
+      "text": "{\"error\":\"RATE_LIMITED\",\"message\":\"too many requests, retry later\",\"correlationId\":\"160bd5f9-b0c0-46c8-9dab-002b45feeb8a\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "E3 spoof",
+      "status": 429,
+      "text": "{\"error\":\"RATE_LIMITED\",\"message\":\"too many requests, retry later\",\"correlationId\":\"ea654d23-adff-4699-8761-5b8f2fd87b1e\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "E3 spoof",
+      "status": 429,
+      "text": "{\"error\":\"RATE_LIMITED\",\"message\":\"too many requests, retry later\",\"correlationId\":\"04b5b5fe-86bd-4f7e-a908-5c50202e0d21\"}",
+      "poweredBy": null,
+      "server": null
+    }
+  ]
+}
