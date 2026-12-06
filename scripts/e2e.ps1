@@ -238,12 +238,12 @@ try {
         $exited = Wait-SvcExit 'orchestrator' 60
         $att = AttemptOf $id
         $afterCrash = Sql1 "SELECT p.status || '/' || o.status FROM orders.payment_attempts p JOIN orders.orders o ON o.id = p.order_id WHERE p.order_id = '$id';"
-        $postsBefore = @(Select-String -Path (Join-Path $script:RunDir 'payment.log') -Pattern '"method":"POST","path":"/payments"' -SimpleMatch | Where-Object { $_.Line -like "*$att*" }).Count
+        $postsBefore = @(Select-String -Path (Svc-Log 'payment') -Pattern '"method":"POST","path":"/payments"' -SimpleMatch | Where-Object { $_.Line -like "*$att*" }).Count
         Start-Orchestrator @{}
         Wait-ConsumersAssigned @('inventory-orders', 'orchestrator-inventory') | Out-Null
         $ok = WaitFor 90 { (Status $id) -eq 'CONFIRMED' }
         $ok = $ok -and (WaitFor 20 { (Reservation $id) -eq 'COMMITTED' })
-        $posts = @(Select-String -Path (Join-Path $script:RunDir 'payment.log') -Pattern '"method":"POST","path":"/payments"' -SimpleMatch | Where-Object { $_.Line -like "*$id*" })
+        $posts = @(Select-String -Path (Svc-Log 'payment') -Pattern '"method":"POST","path":"/payments"' -SimpleMatch | Where-Object { $_.Line -like "*$id*" })
         $ids = @($posts | ForEach-Object { if ($_.Line -match '"attemptId":"([0-9a-f-]{36})"') { $Matches[1] } } | Sort-Object -Unique)
         $ledger = Json (PayApi 'GET' "/admin/charges?attemptId=$att" '')
         Record 'E9' 'Orchestrator killed after the INITIATING commit' ($exited -and $afterCrash -eq 'INITIATING/PAYMENT_PENDING' -and $postsBefore -eq 0 -and $ok -and $posts.Count -eq 1 -and $ids.Count -eq 1 -and $ids[0] -eq $att -and $ledger.payments -eq 1 -and $ledger.charges -eq 1) `

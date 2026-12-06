@@ -51,9 +51,16 @@ func (d DB) ConnString() string {
 //	ORCHESTRATOR_HTTP_ADDR         default :8080 (compose network only, rule 17;
 //	                               dev.ps1 run-orchestrator uses 127.0.0.1:8080)
 //	ORCHESTRATOR_SHUTDOWN_TIMEOUT  default 10s, graceful drain on SIGINT/SIGTERM
+//	METRICS_HOST                   default 127.0.0.1 (Prometheus /metrics on its own listener,
+//	                               never the API port; rule 17, Task 27)
+//	METRICS_PORT                   default 9102; 0 turns the metrics listener off
 type HTTP struct {
 	Addr            string
 	ShutdownTimeout time.Duration
+	MetricsAddr     string // "" = no metrics listener
+	// StuckUnknownAfter: an attempt UNKNOWN for longer counts in
+	// orchestrator_payment_attempts_stuck_unknown (METRICS_STUCK_UNKNOWN_AFTER, default 5m).
+	StuckUnknownAfter time.Duration
 }
 
 // JWT is how the Orchestrator verifies tokens itself (rule 16).
@@ -186,8 +193,10 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 			MaxConns: int32(r.integer("ORDERS_DB_MAX_CONNS", 10, 1, 1000)),
 		},
 		HTTP: HTTP{
-			Addr:            r.str("ORCHESTRATOR_HTTP_ADDR", ":8080"),
-			ShutdownTimeout: r.duration("ORCHESTRATOR_SHUTDOWN_TIMEOUT", 10*time.Second),
+			Addr:              r.str("ORCHESTRATOR_HTTP_ADDR", ":8080"),
+			ShutdownTimeout:   r.duration("ORCHESTRATOR_SHUTDOWN_TIMEOUT", 10*time.Second),
+			StuckUnknownAfter: r.duration("METRICS_STUCK_UNKNOWN_AFTER", 5*time.Minute),
+			MetricsAddr:       metricsAddr(r.str("METRICS_HOST", "127.0.0.1"), r.integer("METRICS_PORT", 9102, 0, 65535)),
 		},
 		JWT: JWT{
 			PublicKeyPath: r.str("JWT_PUBLIC_KEY_PATH", "keys/public.pem"),
@@ -331,4 +340,12 @@ func (r *reader) integer(key string, def, lo, hi int) int {
 		return def
 	}
 	return n
+}
+
+// metricsAddr joins host and port; port 0 means no metrics listener.
+func metricsAddr(host string, port int) string {
+	if port == 0 {
+		return ""
+	}
+	return net.JoinHostPort(host, strconv.Itoa(port))
 }

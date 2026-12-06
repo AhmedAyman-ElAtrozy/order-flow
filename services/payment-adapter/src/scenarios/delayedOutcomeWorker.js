@@ -2,6 +2,7 @@
 
 const { randomUUID } = require('node:crypto');
 const { inTx } = require('../db');
+const metrics = require('../metrics');
 
 // DelayedOutcomeWorker applies the outcome of DELAYED_SUCCESS / DELAYED_FAIL payments
 // when it is due. The timer is durable: due_at and due_status live on the payment row,
@@ -110,6 +111,7 @@ class DelayedOutcomeWorker {
       });
       if (!done) break;
       applied++;
+      if (done.status === 'CONFIRMED') metrics.charges.inc(); // after the commit
       this.logger.info(
         {
           event: 'delayed_outcome_applied',

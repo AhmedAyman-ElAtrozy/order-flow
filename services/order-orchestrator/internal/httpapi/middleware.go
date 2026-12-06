@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/metrics"
 	"github.com/google/uuid"
 )
 
@@ -108,6 +109,10 @@ func (a *api) withRequestLog(next http.Handler) http.Handler {
 			level = slog.LevelError
 		}
 		a.Log.LogAttrs(r.Context(), level, "http request", attrs...)
+		route, class := a.routeOf(r), metrics.StatusClass(rec.status)
+		method := metrics.Method(r.Method)
+		metrics.HTTPRequests.WithLabelValues(route, method, class).Inc()
+		metrics.HTTPDuration.WithLabelValues(route, method, class).Observe(time.Since(start).Seconds())
 	})
 }
 

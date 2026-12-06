@@ -1,0 +1,25 @@
+==> gofmt check (services/order-orchestrator)
+    OK
+==> go vet ./...
+    OK
+==> go test ./... (no cache, integration tests against the dev Postgres and Kafka)
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/cmd/orchestrator	10.559s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/callback	19.291s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/cancel	4.104s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/config	0.142s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/consumer	27.271s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/events	0.137s
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/events/contracttest	[no test files]
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/httpapi	8.141s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/intake	0.879s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/metrics	0.566s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/order	0.364s
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/paymentclient	[no test files]
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/paymentclient/adaptertest	[no test files]
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/relay	9.471s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/saga	0.137s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store	9.553s
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store/storetest	[no test files]
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/expiry	2.751s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/payment	36.817s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/reconciler	39.217s

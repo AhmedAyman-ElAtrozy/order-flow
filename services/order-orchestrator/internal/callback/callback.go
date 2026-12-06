@@ -29,11 +29,12 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
-	"github.com/google/uuid"
-
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/metrics"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store"
+	"github.com/google/uuid"
 )
 
 // MaxBody is the largest callback body accepted (64 KiB).
@@ -127,13 +128,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if h.unavailable(err) || ctx.Err() != nil {
 			log.WarnContext(ctx, "callback not stored: database unavailable (the adapter retries)", "err", err)
+			metrics.CallbacksReceived.WithLabelValues("unavailable").Inc()
 			writeError(w, http.StatusServiceUnavailable, "UPSTREAM_UNAVAILABLE", "database unavailable", h.correlationID(ctx))
 			return
 		}
+		metrics.CallbacksReceived.WithLabelValues("unavailable").Inc()
 		log.ErrorContext(ctx, "callback not stored", "err", err)
 		writeError(w, http.StatusInternalServerError, "INTERNAL", "internal error", h.correlationID(ctx))
 		return
 	}
+	metrics.CallbacksReceived.WithLabelValues(callbackResult(res.Kind)).Inc()
 	switch res.Kind {
 	case store.CallbackUnknownAttempt:
 		log.ErrorContext(ctx, "callback for an unknown payment attempt: rejected, nothing stored")
@@ -155,6 +159,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeResult(w, cb.ProviderEventID, "IGNORED")
 	default:
 		log.InfoContext(ctx, "payment callback applied", "previous", res.Previous)
+		metrics.PaymentOutcomes.WithLabelValues(cb.Status, "callback").Inc()
 		writeResult(w, cb.ProviderEventID, "APPLIED")
 	}
 }
@@ -162,6 +167,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // reject answers an unverified or invalid request. The log line has the reason
 // only: never the signature, never the body.
 func (h *Handler) reject(w http.ResponseWriter, r *http.Request, status int, code, message, reason string) {
+	metrics.CallbacksReceived.WithLabelValues(rejectResult(status, reason)).Inc()
 	lvl := slog.LevelWarn
 	h.log.Log(r.Context(), lvl, "payment callback rejected", "status", status, "reason", reason,
 		"correlationId", h.correlationID(r.Context()))
@@ -217,4 +223,33 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+// rejectResult is the metric label of a request rejected before the store: a bad or
+// missing timestamp, a bad signature, or an invalid (verified) body.
+func rejectResult(status int, reason string) string {
+	switch {
+	case status == http.StatusUnauthorized && strings.HasPrefix(reason, "timestamp"):
+		return "rejected_timestamp"
+	case status == http.StatusUnauthorized:
+		return "rejected_signature"
+	default:
+		return "invalid"
+	}
+}
+
+// callbackResult is the metric label of a verified callback the store answered.
+func callbackResult(kind string) string {
+	switch kind {
+	case store.CallbackUnknownAttempt, store.CallbackOrderMismatch:
+		return "invalid"
+	case store.CallbackDuplicate:
+		return "duplicate"
+	case string(store.SettleStale):
+		return "stale"
+	case string(store.SettleContradiction):
+		return "contradiction"
+	default:
+		return "applied"
+	}
 }

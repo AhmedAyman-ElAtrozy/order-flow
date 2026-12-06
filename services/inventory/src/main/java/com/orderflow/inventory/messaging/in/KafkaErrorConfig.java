@@ -30,7 +30,7 @@ public class KafkaErrorConfig {
     private static final Logger log = LoggerFactory.getLogger(KafkaErrorConfig.class);
 
     @Bean
-    public DefaultErrorHandler ordersErrorHandler(InventoryKafkaProperties props, RetryAttemptObserver observer) {
+    public DefaultErrorHandler ordersErrorHandler(InventoryKafkaProperties props, RetryAttemptObserver observer, ConsumerMetrics metrics) {
         ExponentialBackOff backOff = new ExponentialBackOff(props.retryInitialMs(), 2.0);
         backOff.setMaxInterval(props.retryMaxMs());
         backOff.setMaxElapsedTime(Long.MAX_VALUE);
@@ -47,7 +47,10 @@ public class KafkaErrorConfig {
         // Our retry listener logs one WARN line per attempt (with orderId and correlationId); the
         // handler's own per-attempt stack trace would flood the log during an outage.
         handler.setLogLevel(KafkaException.Level.DEBUG);
-        handler.setRetryListeners((record, ex, attempt) -> logAttempt(record, ex, attempt), observer);
+        handler.setRetryListeners((record, ex, attempt) -> {
+            metrics.retried();
+            logAttempt(record, ex, attempt);
+        }, observer);
         return handler;
     }
 

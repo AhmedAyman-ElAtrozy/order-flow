@@ -1,0 +1,408 @@
+{
+  "finishedAt": "2026-12-06T21:59:37.532Z",
+  "trace": {
+    "id": "7e769076-6e25-4201-b657-dd0699a3074d",
+    "correlationId": "141d47a0-9c85-428f-97d4-c3f4856986f4",
+    "lines": 14,
+    "servicesWithCorrelationId": [
+      "adapter",
+      "gateway",
+      "inventory",
+      "orchestrator"
+    ],
+    "steps": [
+      {
+        "name": "order created",
+        "ts": "2026-12-06T21:51:11.854Z"
+      },
+      {
+        "name": "gateway answered POST /orders",
+        "ts": "2026-12-06T21:51:11.862Z"
+      },
+      {
+        "name": "inventory reserved",
+        "ts": "2026-12-06T21:51:12.035Z"
+      },
+      {
+        "name": "payment initiated",
+        "ts": "2026-12-06T21:51:12.390Z"
+      },
+      {
+        "name": "payment created at the adapter",
+        "ts": "2026-12-06T21:51:12.418Z"
+      },
+      {
+        "name": "payment confirmed (answer stored)",
+        "ts": "2026-12-06T21:51:12.444Z"
+      },
+      {
+        "name": "inventory commit",
+        "ts": "2026-12-06T21:51:12.525Z"
+      }
+    ],
+    "found": true,
+    "inOrder": true,
+    "all4": true
+  },
+  "checks": [
+    {
+      "id": "M-gw-1",
+      "what": "gateway_http_requests_total rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+58"
+    },
+    {
+      "id": "M-gw-2",
+      "what": "gateway_http_request_duration_seconds_count rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+58"
+    },
+    {
+      "id": "M-gw-3",
+      "what": "gateway_rate_limit_rejections_total{bucket=\"login\"} rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+2"
+    },
+    {
+      "id": "M-gw-4",
+      "what": "gateway_rate_limit_fail_open_total rises (s0 -> s6)",
+      "result": "PASS",
+      "seen": "+3"
+    },
+    {
+      "id": "M-gw-5",
+      "what": "gateway_db_pool_connections{state=\"total\"} >= 1 at s6",
+      "result": "PASS",
+      "seen": "1"
+    },
+    {
+      "id": "M-gw-6",
+      "what": "gateway_process_cpu_seconds_total >= 0 at s6",
+      "result": "PASS",
+      "seen": "3.1870000000000003"
+    },
+    {
+      "id": "M-or-1",
+      "what": "orchestrator_http_requests_total{route=\"/orders\"} rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+51"
+    },
+    {
+      "id": "M-or-2",
+      "what": "orchestrator_http_request_duration_seconds_count rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+62"
+    },
+    {
+      "id": "M-or-3",
+      "what": "orchestrator_orders_created_total rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+51"
+    },
+    {
+      "id": "M-or-4",
+      "what": "orchestrator_order_transitions_total{to=\"CONFIRMED\"} rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+51"
+    },
+    {
+      "id": "M-or-5",
+      "what": "orchestrator_outbox_unpublished >= 1 at s3",
+      "result": "PASS",
+      "seen": "2"
+    },
+    {
+      "id": "M-or-6",
+      "what": "orchestrator_outbox_oldest_unpublished_age_seconds >= 5 at s3",
+      "result": "PASS",
+      "seen": "40.075119"
+    },
+    {
+      "id": "M-or-7",
+      "what": "orchestrator_relay_publish_errors_total rises (s1 -> s3)",
+      "result": "FAIL",
+      "seen": "+0"
+    },
+    {
+      "id": "M-or-8",
+      "what": "orchestrator_relay_leader >= 1 at s1",
+      "result": "PASS",
+      "seen": "1"
+    },
+    {
+      "id": "M-or-9",
+      "what": "orchestrator_kafka_records_total{outcome=\"applied\"} rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+51"
+    },
+    {
+      "id": "M-or-10",
+      "what": "orchestrator_kafka_records_total{outcome=\"dlq\"} rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+1"
+    },
+    {
+      "id": "M-or-11",
+      "what": "orchestrator_dlq_forwards_total rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+1"
+    },
+    {
+      "id": "M-or-12",
+      "what": "orchestrator_payment_attempts_open{status=\"UNKNOWN\"} >= 1 at s4",
+      "result": "PASS",
+      "seen": "1"
+    },
+    {
+      "id": "M-or-13",
+      "what": "orchestrator_payment_outcomes_total{status=\"CONFIRMED\"} rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+51"
+    },
+    {
+      "id": "M-or-14",
+      "what": "orchestrator_callbacks_received_total{result=\"applied\"} rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+8"
+    },
+    {
+      "id": "M-or-15",
+      "what": "orchestrator_callbacks_received_total{result=\"duplicate\"} rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+1"
+    },
+    {
+      "id": "M-or-16",
+      "what": "orchestrator_callbacks_received_total{result=\"rejected_signature\"} rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+1"
+    },
+    {
+      "id": "M-or-17",
+      "what": "orchestrator_callbacks_received_total{result=\"rejected_timestamp\"} rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+1"
+    },
+    {
+      "id": "M-or-18",
+      "what": "orchestrator_reconciler_checks_total{outcome=\"confirmed\"} >= 1 at s5",
+      "result": "PASS",
+      "seen": "1"
+    },
+    {
+      "id": "M-or-19",
+      "what": "orchestrator_reconciler_checks_total{outcome=\"error\"} rises (s1 -> s4)",
+      "result": "PASS",
+      "seen": "+2"
+    },
+    {
+      "id": "M-or-20",
+      "what": "orchestrator_payment_attempts_stuck_unknown >= 1 at s4",
+      "result": "PASS",
+      "seen": "1"
+    },
+    {
+      "id": "M-or-21",
+      "what": "orchestrator_reconcile_budget_exhausted_total >= 1 at s4",
+      "result": "PASS",
+      "seen": "1"
+    },
+    {
+      "id": "M-or-22",
+      "what": "orchestrator_expiry_cancellations_total >= 1 at s2",
+      "result": "PASS",
+      "seen": "1"
+    },
+    {
+      "id": "M-or-23",
+      "what": "orchestrator_db_pool_connections{state=\"max\"} >= 1 at s6",
+      "result": "PASS",
+      "seen": "10"
+    },
+    {
+      "id": "M-or-24",
+      "what": "go_goroutines >= 1 at s6",
+      "result": "PASS",
+      "seen": "31"
+    },
+    {
+      "id": "M-or-26",
+      "what": "orchestrator_adapter_rejected_total >= 1 at s5b",
+      "result": "PASS",
+      "seen": "1"
+    },
+    {
+      "id": "M-or-25",
+      "what": "orchestrator_payment_attempts_unknown_oldest_age_seconds >= 3 at s4",
+      "result": "PASS",
+      "seen": "15.45382"
+    },
+    {
+      "id": "M-in-1",
+      "what": "inventory_kafka_records_total{outcome=\"applied\"} rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+102"
+    },
+    {
+      "id": "M-in-2",
+      "what": "inventory_kafka_records_total{outcome=\"dlq\"} rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+1"
+    },
+    {
+      "id": "M-in-3",
+      "what": "inventory_dlq_forwards_total rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+1"
+    },
+    {
+      "id": "M-in-4",
+      "what": "inventory_outbox_unpublished >= 2 at s2",
+      "result": "PASS",
+      "seen": "4"
+    },
+    {
+      "id": "M-in-5",
+      "what": "inventory_outbox_oldest_unpublished_age_seconds >= 2 at s2",
+      "result": "PASS",
+      "seen": "9.735373"
+    },
+    {
+      "id": "M-in-6",
+      "what": "inventory_relay_publish_errors_total >= 1 at s3",
+      "result": "PASS",
+      "seen": "3"
+    },
+    {
+      "id": "M-in-7",
+      "what": "inventory_relay_leader >= 1 at s1",
+      "result": "PASS",
+      "seen": "1"
+    },
+    {
+      "id": "M-in-8",
+      "what": "hikaricp_connections >= 1 at s6",
+      "result": "PASS",
+      "seen": "10"
+    },
+    {
+      "id": "M-in-9",
+      "what": "jvm_memory_used_bytes >= 1 at s6",
+      "result": "PASS",
+      "seen": "151008048"
+    },
+    {
+      "id": "M-in-10",
+      "what": "http_server_requests_seconds_count rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+1"
+    },
+    {
+      "id": "M-pa-1",
+      "what": "payment_adapter_http_requests_total{route=\"/payments\"} rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+49"
+    },
+    {
+      "id": "M-pa-2",
+      "what": "payment_adapter_charges_total rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+51"
+    },
+    {
+      "id": "M-pa-3",
+      "what": "payment_adapter_payments_created_total{scenario=\"DELAYED_SUCCESS\"} rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+8"
+    },
+    {
+      "id": "M-pa-4",
+      "what": "payment_adapter_callbacks_delivered_total rises (s0 -> s1)",
+      "result": "PASS",
+      "seen": "+8"
+    },
+    {
+      "id": "M-pa-5",
+      "what": "payment_adapter_callbacks{status=\"DEAD\"} >= 1 at s5",
+      "result": "PASS",
+      "seen": "17"
+    },
+    {
+      "id": "M-pa-6",
+      "what": "payment_adapter_callbacks_undelivered_total >= 1 at s6",
+      "result": "PASS",
+      "seen": "1"
+    },
+    {
+      "id": "M-pa-7",
+      "what": "payment_adapter_db_pool_connections{state=\"total\"} >= 1 at s6",
+      "result": "PASS",
+      "seen": "2"
+    },
+    {
+      "id": "M-pa-8",
+      "what": "payment_adapter_process_cpu_seconds_total >= 0 at s6",
+      "result": "PASS",
+      "seen": "45.437"
+    },
+    {
+      "id": "C-gateway",
+      "what": "gateway: no label value is a UUID; series count bounded (s1 -> s6)",
+      "result": "PASS",
+      "seen": "uuidLabels=0 series s1=153 s6=195"
+    },
+    {
+      "id": "C-orchestrator",
+      "what": "orchestrator: no label value is a UUID; series count bounded (s1 -> s6)",
+      "result": "PASS",
+      "seen": "uuidLabels=0 series s1=132 s6=106"
+    },
+    {
+      "id": "C-inventory",
+      "what": "inventory: no label value is a UUID; series count bounded (s1 -> s6)",
+      "result": "PASS",
+      "seen": "uuidLabels=0 series s1=146 s6=134"
+    },
+    {
+      "id": "C-adapter",
+      "what": "adapter: no label value is a UUID; series count bounded (s1 -> s6)",
+      "result": "PASS",
+      "seen": "uuidLabels=0 series s1=150 s6=179"
+    },
+    {
+      "id": "R17",
+      "what": "metrics not reachable through the public gateway port",
+      "result": "PASS",
+      "seen": "/metrics 404, /actuator/prometheus 404"
+    },
+    {
+      "id": "X-callbacks",
+      "what": "duplicate 200, forged 401, stale 401",
+      "result": "PASS",
+      "seen": "{\"duplicate\":200,\"forged\":401,\"stale\":401}"
+    },
+    {
+      "id": "X-final",
+      "what": "every order of the run ended final (no stuck order)",
+      "result": "PASS",
+      "seen": "{\"aca1e16e-696c-4a57-b701-29c2de20ad3e\":\"CONFIRMED\",\"108c0ec9-8b18-4725-b9c6-a65c89808f94\":\"CONFIRMED\",\"95721aca-9a38-451f-94f7-bf93e6ce4a2a\":\"CANCELLED/EXPIRED\",\"14449f43-0e4c-4395-8b44-e6b875c9b743\":\"CONFIRMED\",\"bac355cc-6de5-4f7d-b74e-e378e2879a0a\":\"CONFIRMED\"}"
+    },
+    {
+      "id": "T1",
+      "what": "the correlationId of the traced order appears in gateway, orchestrator, inventory and adapter logs",
+      "result": "PASS",
+      "seen": "adapter,gateway,inventory,orchestrator"
+    },
+    {
+      "id": "T2",
+      "what": "key steps in time order: order created, gateway answered, reserved, payment initiated, adapter payment, confirmed, commit",
+      "result": "PASS",
+      "seen": "order created@2026-12-06T21:51:11.854Z | gateway answered POST /orders@2026-12-06T21:51:11.862Z | inventory reserved@2026-12-06T21:51:12.035Z | payment initiated@2026-12-06T21:51:12.390Z | payment created at the adapter@2026-12-06T21:51:12.418Z | payment confirmed (answer stored)@2026-12-06T21:51:12.444Z | inventory commit@2026-12-06T21:51:12.525Z"
+    }
+  ],
+  "notes": [],
+  "totals": {
+    "pass": 58,
+    "fail": 1
+  }
+}

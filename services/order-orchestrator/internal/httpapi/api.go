@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
+	"strings"
 	"time"
 
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/cancel"
@@ -75,6 +76,7 @@ func New(d Deps) http.Handler {
 	a := &api{Deps: d}
 
 	mux := http.NewServeMux()
+	a.mux = mux
 	mux.HandleFunc("GET /healthz", a.healthz)
 	mux.HandleFunc("GET /readyz", a.readyz)
 
@@ -117,4 +119,20 @@ func canonicalPathsOnly(next http.Handler) http.Handler {
 	})
 }
 
-type api struct{ Deps }
+type api struct {
+	Deps
+	mux *http.ServeMux // for the route template of the request metrics
+}
+
+// routeOf is the matched route TEMPLATE ("/orders/{id}"), never the concrete path, so
+// the metrics label stays low-cardinality. Unmatched paths share one value.
+func (a *api) routeOf(r *http.Request) string {
+	_, pattern := a.mux.Handler(r)
+	if _, p, ok := strings.Cut(pattern, " "); ok {
+		pattern = p
+	}
+	if pattern == "" || pattern == "/" {
+		return "unmatched"
+	}
+	return pattern
+}

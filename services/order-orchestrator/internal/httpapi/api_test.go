@@ -14,13 +14,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/cancel"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/intake"
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/metrics"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/order"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store/storetest"
+	"github.com/google/uuid"
 )
 
 // syncBuffer collects JSON log lines from concurrent handlers.
@@ -612,5 +612,40 @@ func TestInternalErrorsNeverLeak(t *testing.T) {
 				t.Errorf("readyz with DB down: %d", r.status)
 			}
 		})
+	}
+}
+
+// Task 27: the request metric is labelled with the route TEMPLATE, never the path, so an
+// order id can never become a label value (unbounded series).
+func TestRequestMetricsUseTheRouteTemplate(t *testing.T) {
+	e := newEnv(t)
+	id := uuid.NewString()
+	e.do("GET", "/orders/"+id, "", nil, "")
+	e.do("GET", "/orders/"+id+"/history", "", nil, "")
+	e.do("GET", "/no/such/"+id, "", nil, "")
+	mfs, err := metrics.Registry.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	routes := map[string]bool{}
+	for _, mf := range mfs {
+		if mf.GetName() != "orchestrator_http_requests_total" {
+			continue
+		}
+		for _, m := range mf.GetMetric() {
+			for _, l := range m.GetLabel() {
+				if strings.Contains(l.GetValue(), id) {
+					t.Fatalf("label %s=%q contains the order id", l.GetName(), l.GetValue())
+				}
+				if l.GetName() == "route" {
+					routes[l.GetValue()] = true
+				}
+			}
+		}
+	}
+	for _, want := range []string{"/orders/{id}", "/orders/{id}/history", "unmatched"} {
+		if !routes[want] {
+			t.Errorf("no series with route=%q (have %v)", want, routes)
+		}
 	}
 }

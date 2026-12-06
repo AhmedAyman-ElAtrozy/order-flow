@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/twmb/franz-go/pkg/kgo"
-
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/metrics"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/order"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/saga"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store"
+	"github.com/twmb/franz-go/pkg/kgo"
 )
 
 // EventStore is what the consumer needs from the store.
@@ -144,6 +144,7 @@ func (c *Consumer) handle(ctx context.Context, r *kgo.Record) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		metrics.KafkaRecords.WithLabelValues("retry").Inc()
 		wait := backoff(c.cfg.RetryInitial, c.cfg.RetryMax, attempt)
 		log.WarnContext(ctx, "transient failure, will retry (offset NOT committed)", "attempt", attempt, "retryIn", wait.String(), "err", err)
 		select {
@@ -162,12 +163,15 @@ func (c *Consumer) processOnce(ctx context.Context, log *slog.Logger, r *kgo.Rec
 			return err // DLQ not acknowledged: do NOT commit, retry
 		}
 		log.WarnContext(ctx, "poison record sent to DLQ", "reason", poison.Reason, "error", poison.Msg)
+		metrics.DLQForwards.Inc()
+		metrics.KafkaRecords.WithLabelValues("dlq").Inc()
 		return nil
 	}
 	log = log.With("eventId", env.EventID, "type", env.Type)
 	if !env.Known() {
 		// Contract rule: skip, commit, write nothing (not even the inbox).
 		log.WarnContext(ctx, "unknown event skipped", "version", env.Version)
+		metrics.KafkaRecords.WithLabelValues("skipped").Inc()
 		return nil
 	}
 
@@ -190,6 +194,7 @@ func (c *Consumer) processOnce(ctx context.Context, log *slog.Logger, r *kgo.Rec
 	if err != nil {
 		return err
 	}
+	metrics.KafkaRecords.WithLabelValues(recordOutcome(res)).Inc()
 	switch res {
 	case store.EventApplied:
 		log.InfoContext(ctx, "inventory result applied", "from", out.History.From, "to", out.History.To, "reason", out.History.Reason)
@@ -245,4 +250,17 @@ func backoff(initial, max time.Duration, attempt int) time.Duration {
 		d = max
 	}
 	return d
+}
+
+// recordOutcome maps a store result to the metric's outcome label: a late or stale result
+// is "skipped" (nothing changed), an unknown order is "applied" (recorded and committed).
+func recordOutcome(r store.EventResult) string {
+	switch r {
+	case store.EventDuplicate:
+		return "duplicate"
+	case store.EventIgnored:
+		return "skipped"
+	default:
+		return "applied"
+	}
 }

@@ -253,7 +253,7 @@ function F3 {
     Start-All
     $data = New-RunData
     $t = @{ alice = (Login 'alice'); bob = (Login 'bob') }; $sam = Login 'sam'
-    $failOpen0 = @(Select-String -Path (Join-Path $script:RunDir 'gateway.log') -Pattern 'rate_limit_fail_open' -SimpleMatch).Count
+    $failOpen0 = @(Select-String -Path (Svc-Log 'gateway') -Pattern 'rate_limit_fail_open' -SimpleMatch).Count
     $pids0 = Pids
     $script:reads = @{}
     $burst = New-Burst $data $t 30 { 'S' } @{ 10 = { Invoke-Compose @('stop', 'redis') } }
@@ -261,7 +261,7 @@ function F3 {
     foreach ($o in $burst.made) { $r = Invoke-Http 'GET' "$GW/orders/$($o.id)" $t[$o.user] @{} ''; $script:reads["$($r.Status)"] = 1 + [int]$script:reads["$($r.Status)"] }
     Invoke-Compose @('start', 'redis')
     $idle = Wait-Idle $data.prefix
-    $failOpen = @(Select-String -Path (Join-Path $script:RunDir 'gateway.log') -Pattern 'rate_limit_fail_open' -SimpleMatch).Count - $failOpen0
+    $failOpen = @(Select-String -Path (Svc-Log 'gateway') -Pattern 'rate_limit_fail_open' -SimpleMatch).Count - $failOpen0
     $same = ($pids0 -eq (Pids))
     $readsOk = ($script:reads.Keys | Where-Object { $_ -ne '200' }).Count -eq 0
     $ev = [ordered]@{ gatewayAnswers = (Codes $burst.codes); statusReadsWhileRedisDown = (Codes $script:reads); failOpenWarnings = $failOpen; samePids = $same; created = $burst.made.Count }
@@ -353,7 +353,7 @@ SELECT (SELECT count(*) FROM (SELECT msg_key FROM orders.outbox WHERE event_type
        (SELECT count(*) FROM (SELECT order_id FROM orders.order_history WHERE "trigger" IN ('PaymentInitiated','PaymentConfirmed') AND order_id IN (SELECT order_id FROM so) GROUP BY order_id, "trigger" HAVING count(*) > 1) x),
        (SELECT count(*) FROM (SELECT p.order_id FROM payments.payments p WHERE p.order_id IN (SELECT order_id FROM so) GROUP BY p.order_id HAVING count(*) > 1) x);
 "@)[0] -split '\|'
-    $o2log = Join-Path $script:RunDir 'orchestrator2.log'
+    $o2log = Svc-Log 'orchestrator2'
     $o2lines = if (Test-Path $o2log) { @(Get-Content $o2log).Count } else { 0 }
     $ev = [ordered]@{ orchestrators = 2; inventories = $(if ($twoInv) { 2 } else { 1 }); freeMemoryMBBeforeStart = $free
         secondInventory = $(if ($twoInv) { 'started' } else { "not run: free memory $free MB < $SecondInventoryMinFreeMB MB" })

@@ -30,6 +30,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/metrics"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/paymentclient"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store"
 )
@@ -216,6 +217,7 @@ func (w *Worker) callAndApply(ctx context.Context, a store.PaymentAttempt, log *
 	ans := classify(status, cerr)
 	switch {
 	case ans.Alert != "":
+		metrics.AdapterRejected.Inc()
 		log.ErrorContext(ctx, "payment adapter rejected the request (a bug or misconfiguration, never a decline): attempt UNKNOWN", "err", cerr)
 	case ans.Kind == store.AnswerUnknown:
 		log.WarnContext(ctx, "payment outcome unknown (timeout, connection error or 5xx): attempt UNKNOWN, never FAILED", "err", cerr)
@@ -226,6 +228,9 @@ func (w *Worker) callAndApply(ctx context.Context, a store.PaymentAttempt, log *
 		return err
 	}
 	log.InfoContext(ctx, "payment answer stored", "answer", kindName(ans.Kind), "applied", applied)
+	if applied && (ans.Kind == store.AnswerConfirmed || ans.Kind == store.AnswerFailed) {
+		metrics.PaymentOutcomes.WithLabelValues(kindName(ans.Kind), "answer").Inc()
+	}
 	return nil
 }
 

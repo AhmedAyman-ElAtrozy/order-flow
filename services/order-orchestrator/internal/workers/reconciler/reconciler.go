@@ -24,8 +24,10 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"strings"
 	"time"
 
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/metrics"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/order"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/paymentclient"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store"
@@ -154,16 +156,21 @@ func (r *Reconciler) Check(ctx context.Context, a store.PaymentAttempt) (payment
 			return "", err
 		}
 		log.WarnContext(ctx, "adapter has no payment for the attempt (GET 404): POST it again with the same attemptId", "requeued", requeued)
+		metrics.ReconcilerChecks.WithLabelValues("not_found").Inc()
 		return PaymentNotFound, nil
 	case errors.As(gerr, &rej):
+		metrics.ReconcilerChecks.WithLabelValues("error").Inc()
+		metrics.AdapterRejected.Inc()
 		log.ErrorContext(ctx, "adapter rejected the reconciliation GET (a bug or misconfiguration): keep UNKNOWN, back off", "err", gerr)
 		return "", fmt.Errorf("%w: %v", ErrAdapterUnavailable, gerr)
 	case gerr != nil:
+		metrics.ReconcilerChecks.WithLabelValues("error").Inc()
 		log.WarnContext(ctx, "reconciliation GET failed (timeout, connection error or 5xx): keep waiting, back off", "err", gerr)
 		return "", fmt.Errorf("%w: %v", ErrAdapterUnavailable, gerr)
 	}
 	if p.OrderID != a.OrderID || p.AmountMinor != a.AmountMinor || p.Currency != a.Currency {
 		log.ErrorContext(ctx, "adapter payment does not match the attempt (order, amount or currency): not applied")
+		metrics.ReconcilerChecks.WithLabelValues("error").Inc()
 		return "", fmt.Errorf("%w: payment does not match the attempt", ErrAdapterUnavailable)
 	}
 	switch p.Status {
@@ -173,9 +180,14 @@ func (r *Reconciler) Check(ctx context.Context, a store.PaymentAttempt) (payment
 			return "", err
 		}
 		log.InfoContext(ctx, "payment outcome found by reconciliation", "outcome", p.Status, "result", res)
+		metrics.ReconcilerChecks.WithLabelValues(strings.ToLower(string(p.Status))).Inc()
+		if res == store.SettleApplied {
+			metrics.PaymentOutcomes.WithLabelValues(string(p.Status), "reconcile").Inc()
+		}
 		return string(p.Status), nil
 	default:
 		log.InfoContext(ctx, "payment still PENDING at the adapter: keep waiting")
+		metrics.ReconcilerChecks.WithLabelValues("pending").Inc()
 		return PaymentPending, nil
 	}
 }

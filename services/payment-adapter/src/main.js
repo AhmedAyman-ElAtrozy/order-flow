@@ -8,6 +8,7 @@ const { PaymentService } = require('./paymentService');
 const { DelayedOutcomeWorker } = require('./scenarios/delayedOutcomeWorker');
 const { CallbackDispatcher } = require('./webhooks/dispatcher');
 const { createApp } = require('./app');
+const { watchPool, startMetricsServer } = require('./metrics');
 
 // start: config, pool, migrations (as payments_svc), the durable worker, then HTTP.
 // Exported so tests can run the real server in-process on port 0.
@@ -25,6 +26,8 @@ async function start(env = process.env) {
   });
   const dispatcher = new CallbackDispatcher({ pool, logger, ...config.callbacks });
   const app = createApp({ config, service, logger });
+  watchPool(pool);
+  const metricsServer = startMetricsServer(config.metrics.host, config.metrics.port);
   const server = await new Promise((resolve, reject) => {
     const s = app.listen(config.http.port, config.http.host, () => resolve(s));
     s.on('error', reject);
@@ -41,6 +44,7 @@ async function start(env = process.env) {
 
   async function stop() {
     await new Promise((resolve) => server.close(() => resolve()));
+    if (metricsServer) await new Promise((resolve) => metricsServer.close(() => resolve()));
     await worker.stop();
     await dispatcher.stop();
     await pool.end();

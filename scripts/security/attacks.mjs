@@ -310,7 +310,7 @@ async function phaseMain() {
   await sleep(1500);
   const logHits = [];
   for (const f of ['gateway.log', 'orchestrator.log', 'gateway.err.log', 'orchestrator.err.log']) {
-    const p = join(ROOT, '.run', f);
+    const p = join(ROOT, '.run', 'logs', f);
     if (!existsSync(p)) continue;
     const t = readFileSync(p, 'utf8');
     if (t.includes(marker)) logHits.push(`${f}:marker`);

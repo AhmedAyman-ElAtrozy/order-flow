@@ -60,7 +60,7 @@ describe('logging: no secret, password or token is ever logged', () => {
       .split('\n')
       .filter((l) => l.trim())
       .map((l) => JSON.parse(l) as Record<string, unknown>)
-      .filter((l) => l.msg === 'request');
+      .filter((l) => l.message === 'request');
     expect(requestLines).toHaveLength(6);
     for (const l of requestLines) {
       expect(l.correlationId).toMatch(UUID_RE);

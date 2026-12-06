@@ -35,9 +35,9 @@ const patterns = [
   ['signature/token header value', /(x-of-signature|x-service-token)["']?\s*[:=]\s*["']?[^"',\s}]{8,}/i],
   ['injection marker', /INJECTED-[0-9a-f]{8}/],
 ];
-// Services that log JSON lines (Inventory moves to JSON in Task 27; until then it is checked
-// for secrets only).
-const jsonServices = /^(gateway|orchestrator|payment)/;
+// Services that log JSON lines: all four since Task 27 (Inventory uses Spring Boot structured
+// logging).
+const jsonServices = /^(gateway|orchestrator|payment|inventory)/;
 
 const files = [];
 for (const d of dirs) {

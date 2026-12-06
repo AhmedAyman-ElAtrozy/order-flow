@@ -100,6 +100,7 @@ func Start(t testing.TB, extraEnv ...string) *Adapter {
 		// test callback receivers are httptest servers on 127.0.0.1 with random ports
 		// (the adapter only accepts allowlisted callbackUrl origins, Task 25)
 		"PAYMENT_CALLBACK_ALLOWED_ORIGINS=http://127.0.0.1:*",
+		"METRICS_PORT=0", // several test adapters run at once
 	)
 	cmd.Env = append(cmd.Env, extraEnv...)
 	stdout, err := cmd.StdoutPipe()

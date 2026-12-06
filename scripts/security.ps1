@@ -114,7 +114,7 @@ if ($E2eLogs) {
     $e2eLogs = Join-Path $script:RunDir 'logs\e2e-for-scan'
     New-Item -ItemType Directory -Force -Path $e2eLogs | Out-Null
     foreach ($n in @('gateway', 'orchestrator', 'inventory', 'payment')) {
-        foreach ($s in @('log', 'err.log')) { $f = Join-Path $script:RunDir "$n.$s"; if (Test-Path $f) { Copy-Item $f (Join-Path $e2eLogs "$n.$s") -Force } }
+        foreach ($s in @('log', 'err.log')) { $f = Svc-Log $n $s; if (Test-Path $f) { Copy-Item $f (Join-Path $e2eLogs "$n.$s") -Force } }
     }
     & node (Join-Path $PSScriptRoot 'security\scan-logs.mjs') --dir $e2eLogs --out (Join-Path $Raw 'scan-logs-e2e-run.json')
     if ($LASTEXITCODE -ne 0) { $failed++ }

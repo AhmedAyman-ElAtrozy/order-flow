@@ -1,0 +1,3 @@
+Checking /r.yml
+  SUCCESS: 12 rules found
+

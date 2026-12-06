@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 import type { DbConfig } from './config';
 import { logger } from './logger';
+import { watchPool } from './metrics';
 
 export const DB_POOL = Symbol('DB_POOL');
 
@@ -30,6 +31,7 @@ export function createPool(db: DbConfig): Pool {
   pool.on('error', (err: Error) => {
     logger.warn({ event: 'db_idle_client_error', err: err.message }, 'idle database connection lost; it will be replaced');
   });
+  watchPool(pool);
   return pool;
 }
 

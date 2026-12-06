@@ -42,8 +42,8 @@ describe('logging: correlationId and orderId on every line', () => {
     const res = await request(app.getHttpServer()).get(`/orders/${ORDER_ID}`).set('Authorization', `Bearer ${token}`);
     const cid = res.headers['x-correlation-id'];
 
-    const mine = parsed().filter((l) => ['upstream_call', 'upstream_error'].includes(l.event as string) || l.msg === 'request');
-    expect(mine.map((l) => l.event ?? l.msg)).toEqual(['upstream_error', 'upstream_call', 'request']);
+    const mine = parsed().filter((l) => ['upstream_call', 'upstream_error'].includes(l.event as string) || l.message === 'request');
+    expect(mine.map((l) => l.event ?? l.message)).toEqual(['upstream_error', 'upstream_call', 'request']);
     for (const l of mine) {
       expect(l.correlationId).toBe(cid);
       expect(l.orderId).toBe(ORDER_ID);
@@ -59,7 +59,7 @@ describe('logging: correlationId and orderId on every line', () => {
       .set('Idempotency-Key', 'log-test')
       .send({ items: [{ sku: 'SKU-A1', quantity: 1, unitPriceMinor: 100 }], currency: 'EGP' });
     expect(res.status).toBe(201);
-    const reqLine = parsed().find((l) => l.msg === 'request');
+    const reqLine = parsed().find((l) => l.message === 'request');
     expect(reqLine?.correlationId).toBe(res.headers['x-correlation-id']);
     expect(reqLine?.orderId).toBe(ORDER_ID);
     expect(reqLine?.status).toBe(201);

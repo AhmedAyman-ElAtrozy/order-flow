@@ -33,6 +33,7 @@ function testEnv(extra = {}) {
     PAYMENT_CALLBACK_INTERVAL_MS: '50',
     // test receivers listen on 127.0.0.1 with a random port
     PAYMENT_CALLBACK_ALLOWED_ORIGINS: 'http://127.0.0.1:*',
+    METRICS_PORT: '0', // many adapters run at once in tests; metrics.test.js turns it on
     PAYMENT_ENABLE_TEST_API: 'true',
     PAYMENT_DELAYED_OUTCOME_MS: '400',
     PAYMENT_TIMEOUT_DELAY_MS: '3500',

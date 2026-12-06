@@ -1,0 +1,23 @@
+# Optional local Prometheus (Task 27). NOT started by default: it is behind the
+# "observability" profile and needs about 6 GB of free memory on the dev machine.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.observability.yml --profile observability up -d prometheus
+#
+# It scrapes the four services' internal metrics listeners on the host (dev mode runs them
+# on the host, bound to 127.0.0.1, so Prometheus reaches them via host.docker.internal) and
+# loads ops/alerts.yml. Published on 127.0.0.1 only.
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: ["observability"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=2d
+    volumes:
+      - ./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./ops/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    mem_limit: 512m

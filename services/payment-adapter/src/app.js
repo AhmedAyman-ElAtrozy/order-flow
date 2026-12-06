@@ -4,6 +4,7 @@ const express = require('express');
 const { correlation, requestLog } = require('./middleware/correlation');
 const { serviceAuth } = require('./middleware/serviceAuth');
 const { sendError } = require('./middleware/errors');
+const { requestMetrics } = require('./metrics');
 const { paymentsRouter } = require('./routes/payments');
 const { adminRouter } = require('./routes/admin');
 
@@ -19,6 +20,7 @@ function createApp({ config, service, logger }) {
   app.set('etag', false);
   app.use(correlation(logger));
   app.use(requestLog());
+  app.use(requestMetrics()); // route template + status class, after the response
   app.use(serviceAuth(config.serviceToken));
   app.use(express.json({ limit: '64kb', strict: true }));
   // body-parser errors (bad JSON, too large) become the contract's 400, not an HTML page

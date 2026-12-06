@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/events"
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/metrics"
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/order"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-
-	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/events"
-	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/order"
 )
 
 // errKeyTaken aborts the CreateOrder transaction when the idempotency key is
@@ -329,6 +329,7 @@ func insertHistory(ctx context.Context, tx pgx.Tx, orderID string, h order.Histo
 	if err != nil {
 		return fmt.Errorf("insert order history: %w", err)
 	}
+	metrics.Transitions.WithLabelValues(string(h.To)).Inc()
 	return nil
 }
 

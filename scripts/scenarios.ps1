@@ -162,7 +162,7 @@ function Read-Topic([string]$topic, [switch]$Headers) {
 }
 
 function Count-LogLines([string]$name, [string]$pattern) {
-    $f = Join-Path $script:RunDir "$name.log"
+    $f = Svc-Log $name
     if (-not (Test-Path $f)) { return 0 }
     return @(Select-String -Path $f -Pattern $pattern -SimpleMatch).Count
 }

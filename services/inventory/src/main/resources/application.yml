@@ -3,6 +3,8 @@
 #
 #   INVENTORY_HTTP_ADDRESS   default 0.0.0.0 (compose network; dev.ps1 run-inventory uses 127.0.0.1)
 #   INVENTORY_HTTP_PORT      default 8081
+#   INVENTORY_METRICS_HOST   default 127.0.0.1 (actuator: health, metrics, /actuator/prometheus; Task 27)
+#   INVENTORY_METRICS_PORT   default 9103 (its own port, never the API port; rule 17)
 #   INVENTORY_DB_HOST        default 127.0.0.1 (in compose: postgres)
 #   INVENTORY_DB_PORT        default 5433      (dev host port; in compose: 5432)
 #   INVENTORY_DB_NAME        default orderflow
@@ -35,6 +37,9 @@ server:
 spring:
   application:
     name: inventory
+  main:
+    # stdout carries JSON log lines only (Task 27): no ASCII-art banner
+    banner-mode: "off"
   datasource:
     url: jdbc:postgresql://${INVENTORY_DB_HOST:127.0.0.1}:${INVENTORY_DB_PORT:5433}/${INVENTORY_DB_NAME:orderflow}?ApplicationName=inventory
     username: ${INVENTORY_DB_USER:inventory_svc}
@@ -71,19 +76,39 @@ inventory:
     send-timeout-ms: ${INVENTORY_RELAY_SEND_TIMEOUT_MS:30000}
 
 logging:
-  pattern:
-    # Every line written while handling a record carries the order and the flow (MDC).
-    level: "%5p [orderId=%X{orderId:--} correlationId=%X{correlationId:--}]"
+  # Task 27 (ADR-043): one JSON object per line on stdout, Spring Boot's built-in structured
+  # logging (logstash layout), renamed to the field names all four services share:
+  # timestamp, level, service, message; correlationId and orderId come from the MDC.
+  structured:
+    format:
+      console: logstash
+    json:
+      rename:
+        "[@timestamp]": timestamp
+      exclude: "@version,level_value"
+      add:
+        service: inventory
+      # timestamp in UTC with milliseconds, like the other services (Task 27 finding)
+      customizer: com.orderflow.inventory.UtcLogTimestamps
   level:
     # The Kafka client logs its full config at INFO on every (re)connect.
     org.apache.kafka: WARN
 
 management:
+  # Task 27 (ADR-043): actuator (health, metrics, Prometheus) on its OWN port, bound to
+  # 127.0.0.1 by default: never the API port, never published (rule 17).
+  server:
+    port: ${INVENTORY_METRICS_PORT:9103}
+    address: ${INVENTORY_METRICS_HOST:127.0.0.1}
+  metrics:
+    tags:
+      service: inventory
   endpoints:
     web:
       exposure:
         # metrics: the relay's poison counter and oldest-unpublished-age gauge (ADR-031).
-        include: health,metrics
+        # prometheus: /actuator/prometheus, the text format (Task 27).
+        include: health,metrics,prometheus
   endpoint:
     health:
       show-details: never

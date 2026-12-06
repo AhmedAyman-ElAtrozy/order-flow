@@ -813,3 +813,50 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
 - **F6 runs a second Inventory only with at least 6 GB free.** Otherwise only the two Orchestrators run, and the raw file says so with the measured free memory. The second instances are `orchestrator2` (127.0.0.1:8090) and `inventory2` (8091) in the PID-file harness: the same programs, the same database and consumer groups.
 - **The harness lowers `PAYMENT_RECONCILE_MAX_BACKOFF` to 60 s** (default 5 min), so attempts left UNKNOWN by an outage are re-checked within a minute of the recovery. This changes when a check happens, not what is checked.
 - **Raw results are committed** (`docs/faults/raw/<scenario>-run<N>.json`: evidence numbers, statuses, invariant numbers). `docs/reviews/week-5-faults.md` is generated from them by `scripts/faults-report.mjs`.
+
+## ADR-043: Observability: common JSON log fields, Prometheus on internal listeners, low-cardinality labels
+
+- **Date:** 2026-12-06 (Task 27)
+- **One log shape in all four services**, JSON on stdout. The fields `timestamp` (ISO-8601 UTC), `level`, `service`, `message`, plus `correlationId` and `orderId` when known.
+  - Go: `slog.JSONHandler` with a `ReplaceAttr` that renames `time` and `msg` and lowercases the level.
+  - Gateway and adapter: pino with `messageKey: 'message'` and a `timestamp` function.
+  - Inventory: Spring Boot's **built-in structured logging** (`logging.structured.format.console: logstash`), no extra encoder dependency. `@timestamp` is renamed to `timestamp`, `@version` and `level_value` are excluded, and `service: inventory` is added. `orderId` and `correlationId` come from the MDC the listener already sets. The startup banner is off so stdout is JSON only.
+  - Inventory's level stays upper case (`INFO`, the logstash layout); the other three write lower case. `scripts/trace-order.ps1` lowercases it for display.
+- **Harness:** service stdout goes to `.run/logs/<service>.log`. `scripts/trace-order.ps1 <orderId|correlationId>` merges the four files by time. For an orderId it also follows every correlationId that appeared with it.
+- **Metrics on a separate listener, never the public port (rule 17)**, bound to `127.0.0.1` by default:
+
+  | Service | Endpoint | Library |
+  |---|---|---|
+  | gateway | `127.0.0.1:9101/metrics` | `prom-client` 15.1.3 |
+  | orchestrator | `127.0.0.1:9102/metrics` | `prometheus/client_golang` v1.25.0, own registry |
+  | inventory | management port `127.0.0.1:9103`, path `/actuator/prometheus` | Micrometer, `micrometer-registry-prometheus` from the Boot BOM |
+  | adapter | `127.0.0.1:9104/metrics` | `prom-client` 15.1.3 |
+
+  - The Java path stays `/actuator/prometheus` because remapping it to `/metrics` would collide with the actuator's own `metrics` endpoint.
+  - Moving the actuator to the management port moved Inventory's `/actuator/health` too. The API port (8081) has no actuator any more, and the harness's readiness URL changed.
+  - `METRICS_PORT=0` turns a Node or Go listener off; the tests that start many adapters at once use it.
+- **Labels are low-cardinality only:** route **template** (Go `ServeMux` pattern, Express `req.route.path`), method (unknown methods become `OTHER`), status class, outcome, status, scenario, bucket. Never an id, user, path or SKU. The test scrapes after 51 orders and fails on any UUID-shaped label value or on series growth.
+- **Database-shaped gauges are read at scrape time:** outbox backlog and oldest age, open payment attempts by status, stuck-UNKNOWN count and age, adapter callbacks by status. They are exact and cost one indexed query per scrape. A failed query drops the sample and sets `*_metrics_db_up 0` instead of serving a stale value.
+- **Where counters are counted:**
+  - Outcome counters (`payment_outcomes`, adapter `charges`) are counted **after** the transaction commits, so a rollback never counts.
+  - `orchestrator_order_transitions_total` is counted where the history row is written, inside the transaction. It can over-count if that transaction later rolls back, which needs a database error after the insert. This is stated in its help text.
+  - Inventory's Spring meters keep their standard names (`http_server_requests_seconds`, `hikaricp_*`, `jvm_*`) with a `service="inventory"` tag; our own meters are prefixed `inventory_`.
+- **New knobs**, all documented env vars:
+  - `METRICS_STUCK_UNKNOWN_AFTER` (Orchestrator, 5m);
+  - `PAYMENT_CALLBACK_ALERT_AFTER_TRIES` (adapter, 10; it was a hard-coded 10).
+- **New metric `orchestrator_adapter_rejected_total`** for the ADAPTER_REJECTED alert (an adapter 4xx on a POST or a GET). Reconciler errors alone could not tell a misconfiguration from an outage.
+- **Alerts** are in `ops/alerts.yml`; the runbook (`docs/runbook.md`) explains each one. The optional `docker-compose.observability.yml` (Prometheus, profile `observability`) is not started by default.
+
+## ADR-044: Each outbox relay send has its own deadline; a timeout retries the same row
+
+- **Date:** 2026-12-06 (Task 27 finding)
+- **Problem:** the Orchestrator's relay called franz-go's `ProduceSync` with the relay's long-lived context. With every broker down, franz-go neither enforced `RecordDeliveryTimeout` nor failed the buffered record when a context deadline passed. The send blocked for the whole outage: no log line, `orchestrator_relay_publish_errors_total` never moved, and the `RelayPublishErrors` alert could never fire.
+  - The live observability run showed it with a 30 s context deadline already in place: the row created during the Kafka outage waited 52 s, and the log had no `publish failed` line (`docs/observability/runs/2026-12-06-run3/outbox-kafka-down-order.txt`).
+  - Inventory already bounded its send (`INVENTORY_RELAY_SEND_TIMEOUT_MS`).
+- **Decision:** `KafkaPublisher.Publish` hands the record to the client asynchronously and waits for the ack **or** a 30 s deadline (`DefaultSendTimeout`, the same as `RecordDeliveryTimeout`). At the deadline it returns `context.DeadlineExceeded`.
+- **What a timeout does to the row:** nothing.
+  - The row keeps `published_at NULL`. It is not skipped, not marked and not set aside.
+  - The relay logs `publish failed, will retry the same row`, counts the error, waits `RetryBackoff` and sends the **same** row again. Rows behind it wait (rule 7).
+  - Test: `TestTimedOutSendLeavesTheRowUnpublishedAndRetriesIt` (`internal/relay/relay_timeout_test.go`), against the dev Postgres and Kafka.
+- **Trade-off, accepted:** the abandoned record may still reach the broker after the deadline, so Kafka can hold that event twice. Both copies are in the same partition and in the original order, ahead of the next row. Consumers drop the second copy by `eventId` (rule 3). The relay was already at-least-once (ADR-020).
+- **Not in this change:** a row that times out forever still blocks the rows behind it. Quarantine is Task 28.

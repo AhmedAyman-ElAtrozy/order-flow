@@ -1,0 +1,134 @@
+==> observability: free memory 2556 MB
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+==> build inventory jar (JDK 21)
+==> build orchestrator (-tags testhooks: the crash hook is compiled in, OFF unless its env var is set)
+==> payment adapter dependencies (npm ci; plain JavaScript, no build step)
+==> build gateway
+    started inventory pid 35988
+    started payment pid 29728
+    started orchestrator pid 28772
+{"level":"info","timestamp":"2026-12-06T21:50:38.562Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 25832
+==> observability phase traffic
+phase traffic done
+trace 7e769076-6e25-4201-b657-dd0699a3074d : 14 lines from api-identity, inventory, order-orchestrator, payment-adapter
+2026-12-06T21:51:11.854Z  order-orchestrator info  order created  
+2026-12-06T21:51:11.855Z  order-orchestrator info  http request  method=POST path=/orders status=201
+2026-12-06T21:51:11.860Z  api-identity       info  order service call  event=upstream_call method=POST path=/orders status=201
+2026-12-06T21:51:11.862Z  api-identity       info  request  method=POST path=/orders status=201
+2026-12-06T21:51:12.029Z  inventory          info  stock reserved orderId=7e769076-6e25-4201-b657-dd0699a3074d correlationId=141d47a0-9c85-428f-97d4-c3f4856986f4 lines=1  logger_name=com.orderflow.inventory.domain.ReserveStockHandler
+2026-12-06T21:51:12.035Z  inventory          info  handled eventId=39b27e77-d186-417b-9b28-6c57679717b8 outcome=RESERVED partition=2 offset=3058  logger_name=com.orderflow.inventory.messaging.in.OrdersEventListener
+2026-12-06T21:51:12.079Z  order-orchestrator info  inventory result applied  from=PENDING to=STOCK_RESERVED
+2026-12-06T21:51:12.390Z  order-orchestrator info  payment initiated (INITIATING committed, order PAYMENT_PENDING)  
+2026-12-06T21:51:12.409Z  payment-adapter    info  payment scenario chosen  event=scenario_chosen
+2026-12-06T21:51:12.418Z  payment-adapter    info  payment created  event=payment_created status=CONFIRMED
+2026-12-06T21:51:12.419Z  payment-adapter    info  request  event=http_request method=POST path=/payments status=200
+2026-12-06T21:51:12.444Z  order-orchestrator info  payment answer stored  answer=CONFIRMED
+2026-12-06T21:51:12.523Z  inventory          info  reservation committed orderId=7e769076-6e25-4201-b657-dd0699a3074d correlationId=141d47a0-9c85-428f-97d4-c3f4856986f4  logger_name=com.orderflow.inventory.domain.CommitReservationHandler
+2026-12-06T21:51:12.525Z  inventory          info  handled eventId=26cb8b12-62b1-48d6-9873-ba8705027125 outcome=COMMITTED partition=2 offset=3059  logger_name=com.orderflow.inventory.messaging.in.OrdersEventListener
+    killed inventory pid 35988
+==> observability phase inventory-down
+phase inventory-down done
+    started inventory pid 1868
+==> observability phase relay-stopped
+phase relay-stopped done
+    killed inventory pid 1868
+    started inventory pid 23140
+==> observability phase kafka-down
+phase kafka-down done
+    killed payment pid 29728
+==> observability phase adapter-down
+phase adapter-down done
+    started payment pid 38936
+==> observability phase adapter-back
+phase adapter-back done
+==> observability phase redis-down
+phase redis-down done
+    killed orchestrator pid 28772
+    started orchestrator pid 38668
+==> observability phase dead-callback
+phase dead-callback done
+    killed orchestrator pid 38668
+    started orchestrator pid 19808
+==> observability phase rejected
+phase rejected done
+    killed orchestrator pid 19808
+    started orchestrator pid 9748
+==> observability phase undelivered
+phase undelivered done
+    killed orchestrator pid 9748
+    started orchestrator pid 28040
+==> observability phase final
+PASS M-gw-1       gateway_http_requests_total rises (s0 -> s1)  [+58]
+PASS M-gw-2       gateway_http_request_duration_seconds_count rises (s0 -> s1)  [+58]
+PASS M-gw-3       gateway_rate_limit_rejections_total{bucket="login"} rises (s0 -> s1)  [+2]
+PASS M-gw-4       gateway_rate_limit_fail_open_total rises (s0 -> s6)  [+3]
+PASS M-gw-5       gateway_db_pool_connections{state="total"} >= 1 at s6  [1]
+PASS M-gw-6       gateway_process_cpu_seconds_total >= 0 at s6  [3.1870000000000003]
+PASS M-or-1       orchestrator_http_requests_total{route="/orders"} rises (s0 -> s1)  [+51]
+PASS M-or-2       orchestrator_http_request_duration_seconds_count rises (s0 -> s1)  [+62]
+PASS M-or-3       orchestrator_orders_created_total rises (s0 -> s1)  [+51]
+PASS M-or-4       orchestrator_order_transitions_total{to="CONFIRMED"} rises (s0 -> s1)  [+51]
+PASS M-or-5       orchestrator_outbox_unpublished >= 1 at s3  [2]
+PASS M-or-6       orchestrator_outbox_oldest_unpublished_age_seconds >= 5 at s3  [40.075119]
+FAIL M-or-7       orchestrator_relay_publish_errors_total rises (s1 -> s3)  [+0]
+PASS M-or-8       orchestrator_relay_leader >= 1 at s1  [1]
+PASS M-or-9       orchestrator_kafka_records_total{outcome="applied"} rises (s0 -> s1)  [+51]
+PASS M-or-10      orchestrator_kafka_records_total{outcome="dlq"} rises (s0 -> s1)  [+1]
+PASS M-or-11      orchestrator_dlq_forwards_total rises (s0 -> s1)  [+1]
+PASS M-or-12      orchestrator_payment_attempts_open{status="UNKNOWN"} >= 1 at s4  [1]
+PASS M-or-13      orchestrator_payment_outcomes_total{status="CONFIRMED"} rises (s0 -> s1)  [+51]
+PASS M-or-14      orchestrator_callbacks_received_total{result="applied"} rises (s0 -> s1)  [+8]
+PASS M-or-15      orchestrator_callbacks_received_total{result="duplicate"} rises (s0 -> s1)  [+1]
+PASS M-or-16      orchestrator_callbacks_received_total{result="rejected_signature"} rises (s0 -> s1)  [+1]
+PASS M-or-17      orchestrator_callbacks_received_total{result="rejected_timestamp"} rises (s0 -> s1)  [+1]
+PASS M-or-18      orchestrator_reconciler_checks_total{outcome="confirmed"} >= 1 at s5  [1]
+PASS M-or-19      orchestrator_reconciler_checks_total{outcome="error"} rises (s1 -> s4)  [+2]
+PASS M-or-20      orchestrator_payment_attempts_stuck_unknown >= 1 at s4  [1]
+PASS M-or-21      orchestrator_reconcile_budget_exhausted_total >= 1 at s4  [1]
+PASS M-or-22      orchestrator_expiry_cancellations_total >= 1 at s2  [1]
+PASS M-or-23      orchestrator_db_pool_connections{state="max"} >= 1 at s6  [10]
+PASS M-or-24      go_goroutines >= 1 at s6  [31]
+PASS M-or-26      orchestrator_adapter_rejected_total >= 1 at s5b  [1]
+PASS M-or-25      orchestrator_payment_attempts_unknown_oldest_age_seconds >= 3 at s4  [15.45382]
+PASS M-in-1       inventory_kafka_records_total{outcome="applied"} rises (s0 -> s1)  [+102]
+PASS M-in-2       inventory_kafka_records_total{outcome="dlq"} rises (s0 -> s1)  [+1]
+PASS M-in-3       inventory_dlq_forwards_total rises (s0 -> s1)  [+1]
+PASS M-in-4       inventory_outbox_unpublished >= 2 at s2  [4]
+PASS M-in-5       inventory_outbox_oldest_unpublished_age_seconds >= 2 at s2  [9.735373]
+PASS M-in-6       inventory_relay_publish_errors_total >= 1 at s3  [3]
+PASS M-in-7       inventory_relay_leader >= 1 at s1  [1]
+PASS M-in-8       hikaricp_connections >= 1 at s6  [10]
+PASS M-in-9       jvm_memory_used_bytes >= 1 at s6  [151008048]
+PASS M-in-10      http_server_requests_seconds_count rises (s0 -> s1)  [+1]
+PASS M-pa-1       payment_adapter_http_requests_total{route="/payments"} rises (s0 -> s1)  [+49]
+PASS M-pa-2       payment_adapter_charges_total rises (s0 -> s1)  [+51]
+PASS M-pa-3       payment_adapter_payments_created_total{scenario="DELAYED_SUCCESS"} rises (s0 -> s1)  [+8]
+PASS M-pa-4       payment_adapter_callbacks_delivered_total rises (s0 -> s1)  [+8]
+PASS M-pa-5       payment_adapter_callbacks{status="DEAD"} >= 1 at s5  [17]
+PASS M-pa-6       payment_adapter_callbacks_undelivered_total >= 1 at s6  [1]
+PASS M-pa-7       payment_adapter_db_pool_connections{state="total"} >= 1 at s6  [2]
+PASS M-pa-8       payment_adapter_process_cpu_seconds_total >= 0 at s6  [45.437]
+PASS C-gateway    gateway: no label value is a UUID; series count bounded (s1 -> s6)  [uuidLabels=0 series s1=153 s6=195]
+PASS C-orchestrator orchestrator: no label value is a UUID; series count bounded (s1 -> s6)  [uuidLabels=0 series s1=132 s6=106]
+PASS C-inventory  inventory: no label value is a UUID; series count bounded (s1 -> s6)  [uuidLabels=0 series s1=146 s6=134]
+PASS C-adapter    adapter: no label value is a UUID; series count bounded (s1 -> s6)  [uuidLabels=0 series s1=150 s6=179]
+PASS R17          metrics not reachable through the public gateway port  [/metrics 404, /actuator/prometheus 404]
+PASS X-callbacks  duplicate 200, forged 401, stale 401  [{"duplicate":200,"forged":401,"stale":401}]
+PASS X-final      every order of the run ended final (no stuck order)  [{"aca1e16e-696c-4a57-b701-29c2de20ad3e":"CONFIRMED","108c0ec9-8b18-4725-b9c6-a65c89808f94":"CONFIRMED","95721aca-9a38-451f-94f7-bf93e6ce4a2a":"CANCELLED/EXPIRED","14449f43-0e4c-4395-8b44-e6b875c9b743":"CONFIRMED","bac355cc-6de5-4f7d-b74e-e378e2879a0a":"CONFIRMED"}]
+metrics checks: 56 PASS, 1 FAIL
+phase final done
+    phase final: exit 1
+==> observability phase trace
+trace: 14 lines; services with the correlationId: orchestrator, gateway, inventory, adapter; steps in order: true
+phase trace done
+    killed gateway pid 25832
+    killed orchestrator pid 28040
+    killed inventory pid 23140
+    killed payment pid 38936
+log scan: 23 files, 103006 lines, 0 secret/marker hits, 0 non-JSON lines in JSON logs -> PASS
+report: 58 PASS, 1 FAIL -> docs/observability/results.md
+OBSERVABILITY: FAIL (2)

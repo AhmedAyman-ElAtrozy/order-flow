@@ -19,6 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/metrics"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -126,7 +127,8 @@ func (r *Relay) lead(ctx context.Context) error {
 		return errNotLeader
 	}
 	r.leader.Store(true)
-	defer r.leader.Store(false)
+	metrics.RelayLeader.Set(1)
+	defer func() { r.leader.Store(false); metrics.RelayLeader.Set(0) }()
 	r.log.InfoContext(ctx, "relay is leader", "lockKey", r.cfg.LockKey)
 
 	for {
@@ -137,6 +139,7 @@ func (r *Relay) lead(ctx context.Context) error {
 		var pe *publishError
 		switch {
 		case errors.As(err, &pe):
+			metrics.RelayPublishErrors.Inc()
 			// Kafka trouble: keep the lock, retry the SAME row after a pause.
 			r.log.WarnContext(ctx, "publish failed, will retry the same row",
 				"seq", pe.seq, "eventId", pe.eventID, "orderId", pe.orderID, "err", pe.err)

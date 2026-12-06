@@ -44,7 +44,7 @@ class OutboxRelayTest {
     @Autowired StockRepository stock;
     @Autowired JdbcClient jdbc;
     @Autowired PlatformTransactionManager txm;
-    @Value("${local.server.port}") int port;
+    @Value("${local.management.port}") int port; // actuator lives on the management port (Task 27)
 
     private final List<UUID> orders = new ArrayList<>();
     private final List<UUID> events = new ArrayList<>();

@@ -4,6 +4,7 @@ import type { Request } from 'express';
 import { ApiError } from '../common/api-error';
 import { AppConfig, BucketConfig, CONFIG, RateLimitConfig } from '../common/config';
 import { logger } from '../common/logger';
+import { rateLimitFailOpen, rateLimitRejections } from '../common/metrics';
 import { REDIS, type RateLimitRedis } from '../common/redis';
 import { principalOf } from './principal';
 import { IS_PUBLIC } from './public.decorator';
@@ -50,12 +51,14 @@ export class RateLimitGuard implements CanActivate {
     try {
       [allowed, retryAfterMs] = await this.redis.takeToken(key, bucket.capacity, bucket.refillPerSec / 1000, 1);
     } catch (err) {
+      rateLimitFailOpen.inc();
       this.warnFailOpen(err);
       return true;
     }
     if (allowed === 1) return true;
     const retryAfter = Math.max(1, Math.ceil(retryAfterMs / 1000));
     logger.info({ event: 'rate_limited', bucket: principal ? 'user' : 'login', retryAfter }, 'rate limited');
+    rateLimitRejections.inc({ bucket: principal ? 'user' : 'login' });
     throw new ApiError(429, 'RATE_LIMITED', 'too many requests, retry later', { 'Retry-After': String(retryAfter) });
   }
 

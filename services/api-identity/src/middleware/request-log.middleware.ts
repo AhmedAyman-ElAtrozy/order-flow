@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { logger } from '../common/logger';
+import { httpDuration, httpRequests, methodLabel, statusClass } from '../common/metrics';
 import { currentContext } from '../common/request-context';
 import { correlationIdOf } from './correlation-id.middleware';
 
@@ -23,6 +24,18 @@ export function logRequests(req: Request, res: Response, next: NextFunction): vo
     };
     if (ctx?.orderId) line.orderId = ctx.orderId;
     logger.info(line, 'request');
+    const labels = { route: routeTemplate(req), method: methodLabel(req.method), status_class: statusClass(res.statusCode) };
+    httpRequests.inc(labels);
+    httpDuration.observe(labels, durationMs / 1000);
   });
   next();
+}
+
+// routeTemplate is the matched Express route ("/orders/:id"), never the concrete path, so
+// an order id can never become a metric label. Unmatched requests share one value.
+function routeTemplate(req: Request): string {
+  const route: unknown = (req as { route?: unknown }).route;
+  const path: unknown = route && typeof route === 'object' ? (route as { path?: unknown }).path : undefined;
+  if (typeof path === 'string') return `${req.baseUrl}${path}`;
+  return 'unmatched';
 }

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/intake"
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/metrics"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/order"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store"
 )
@@ -138,6 +139,8 @@ func (a *api) createOrder(w http.ResponseWriter, r *http.Request, p Principal) {
 	msg := "order created"
 	if res.Replayed {
 		msg = "order create replayed"
+	} else {
+		metrics.OrdersCreated.Inc()
 	}
 	a.Log.InfoContext(r.Context(), msg, "orderId", res.Order.ID, "correlationId", CorrelationID(r.Context()),
 		"customerId", res.Order.CustomerID, "totalMinor", res.Order.TotalMinor, "currency", res.Order.Currency)

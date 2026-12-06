@@ -236,6 +236,19 @@ No body. Runs reconciliation for this order now: `GET /payments/{attemptId}` on 
 - The gateway forwards `Authorization` (the original JWT), `Idempotency-Key` and `X-Correlation-Id`. The Orchestrator **re-verifies the JWT itself** (RS256, rule 16) and derives `customerId` and role from it.
 - Gateway client timeout is 3 s. A timeout or connection error becomes `503 UPSTREAM_UNAVAILABLE`. An Orchestrator `500` stays `500` with the generic body. Upstream text is relayed never for 5xx or for non-orchestrator upstreams; for an Orchestrator 4xx, its `error` code and `message` are relayed.
 
+## Metrics (internal, every service)
+
+Each service serves Prometheus metrics in the text exposition format on its **own internal listener**, never on its API port. The gateway's public port has no `/metrics` (rule 17). The default bind address is `127.0.0.1` (`METRICS_HOST`; Inventory `INVENTORY_METRICS_HOST`).
+
+| Service | Default listener | Path |
+|---|---|---|
+| api-identity | `127.0.0.1:9101` (`METRICS_PORT`) | `GET /metrics` |
+| order-orchestrator | `127.0.0.1:9102` (`METRICS_PORT`) | `GET /metrics` |
+| inventory | `127.0.0.1:9103` (`INVENTORY_METRICS_PORT`, the actuator's management port; health is there too) | `GET /actuator/prometheus` |
+| payment-adapter | `127.0.0.1:9104` (`METRICS_PORT`) | `GET /metrics` |
+
+Label values are bounded: a route template, a method, a status class, an outcome. Never an orderId, attemptId, userId or SKU (Task 27, ADR-043).
+
 ## 3. Orchestrator to Payment Adapter (internal)
 
 - Base URL `http://payment-adapter:8080` (*proposed*). Every request carries `X-Service-Token: <shared secret from env>` and `X-Correlation-Id`. Wrong or missing token → `401`.

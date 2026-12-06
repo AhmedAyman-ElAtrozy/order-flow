@@ -34,8 +34,11 @@ public class OrdersEventListener {
     private final EventRouter router;
     private final DeadLetterPublisher dlq;
     private final Optional<AfterCommitHook> afterCommitHook;
+    private final ConsumerMetrics metrics;
 
-    public OrdersEventListener(EnvelopeParser parser, EventRouter router, DeadLetterPublisher dlq, Optional<AfterCommitHook> afterCommitHook) {
+    public OrdersEventListener(EnvelopeParser parser, EventRouter router, DeadLetterPublisher dlq, Optional<AfterCommitHook> afterCommitHook,
+            ConsumerMetrics metrics) {
+        this.metrics = metrics;
         this.parser = parser;
         this.router = router;
         this.dlq = dlq;
@@ -64,13 +67,17 @@ public class OrdersEventListener {
                 dlq.publish(record, poison.reason(), poison.getMessage());
                 log.warn("poison record sent to DLQ reason={} error={} topic={} partition={} offset={}",
                         poison.reason(), DeadLetterPublisher.oneLine(poison.getMessage()), record.topic(), record.partition(), record.offset());
+                metrics.deadLettered();
                 ack.acknowledge();
                 return;
             }
             if (result.routed() == EventRouter.Routed.HANDLED) {
+                metrics.handled(result.outcome());
                 log.info("handled eventId={} outcome={} partition={} offset={}", env.eventId(), result.outcome(), record.partition(), record.offset());
                 // Test-profile only: the window between the DB commit and the offset commit.
                 afterCommitHook.ifPresent(h -> h.afterCommit(env.eventId()));
+            } else {
+                metrics.skippedUnknown();
             }
             ack.acknowledge();
         } finally {

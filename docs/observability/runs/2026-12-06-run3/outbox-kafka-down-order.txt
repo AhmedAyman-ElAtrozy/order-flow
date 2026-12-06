@@ -1,0 +1,10 @@
+# Live run 3, kafka-down phase: the order created while Kafka was stopped (orderId e0439693-4de7-4c4a-9b6b-7a158c70b468)
+# query: SELECT seq, created_at, published_at, published_at - created_at FROM orders.outbox WHERE msg_key = '<orderId>' ORDER BY seq
+# run 3 had the 30 s ProduceSync deadline (3d2bbed) but not 839824c; the orchestrator log has no 'publish failed' line
+  seq  |          created_at           |         published_at          |     waited      
+-------+-------------------------------+-------------------------------+-----------------
+ 13991 | 2026-12-06 21:53:38.631388+00 | 2026-12-06 21:54:31.13602+00  | 00:00:52.504632
+ 13992 | 2026-12-06 21:53:44.987972+00 | 2026-12-06 21:54:31.149972+00 | 00:00:46.162
+(2 rows)
+
+# orchestrator log lines containing 'publish failed' in run 3: 0

@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/metrics"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/order"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store"
 )
@@ -90,6 +91,7 @@ func (w *Worker) Tick(ctx context.Context) (int, error) {
 		if expired {
 			n++
 			w.log.InfoContext(ctx, "order expired", "orderId", id, "reason", order.ReasonExpired)
+			metrics.ExpiryCancellations.Inc()
 		}
 	}
 	return n, nil

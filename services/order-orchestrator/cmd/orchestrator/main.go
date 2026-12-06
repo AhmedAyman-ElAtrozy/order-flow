@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/consumer"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/httpapi"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/intake"
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/metrics"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/paymentclient"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/relay"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store"
@@ -28,7 +30,7 @@ import (
 )
 
 func main() {
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "order-orchestrator")
+	log := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{ReplaceAttr: commonFields})).With("service", "order-orchestrator")
 	slog.SetDefault(log)
 
 	// SIGINT (Ctrl+C) or SIGTERM (docker stop) cancels ctx and starts the drain.
@@ -204,6 +206,23 @@ func run(ctx context.Context, log *slog.Logger) error {
 	}
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.ListenAndServe() }()
+
+	// Prometheus metrics on their own listener (127.0.0.1:9102 by default), never on the
+	// API port: the API is reachable by the gateway, the metrics only by a scraper (rule 17).
+	metrics.RegisterRuntime()
+	metrics.UseDB(pool, cfg.HTTP.StuckUnknownAfter, log)
+	var metricsSrv *http.Server
+	if cfg.HTTP.MetricsAddr != "" {
+		mux := http.NewServeMux()
+		mux.Handle("GET /metrics", metrics.Handler())
+		metricsSrv = &http.Server{Addr: cfg.HTTP.MetricsAddr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+		go func() {
+			if err := metricsSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				log.Error("metrics listener stopped", "addr", cfg.HTTP.MetricsAddr, "err", err)
+			}
+		}()
+		log.Info("metrics listening", "addr", cfg.HTTP.MetricsAddr)
+	}
 	log.Info("orchestrator listening", "addr", cfg.HTTP.Addr, "jwtIssuer", cfg.JWT.Issuer, "jwtAudience", cfg.JWT.Audience)
 
 	select {
@@ -219,6 +238,9 @@ func run(ctx context.Context, log *slog.Logger) error {
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		return err
+	}
+	if metricsSrv != nil {
+		_ = metricsSrv.Shutdown(shutdownCtx)
 	}
 	if err := <-serveErr; !errors.Is(err, http.ErrServerClosed) {
 		return err
@@ -252,4 +274,25 @@ func run(ctx context.Context, log *slog.Logger) error {
 	}
 	log.Info("shutdown complete")
 	return nil
+}
+
+// commonFields renames slog's built-in keys to the field names all four services share
+// (Task 27): timestamp, level (lower case), message; plus service, correlationId and
+// orderId, which the code adds itself.
+func commonFields(groups []string, a slog.Attr) slog.Attr {
+	if len(groups) > 0 {
+		return a
+	}
+	switch a.Key {
+	case slog.TimeKey:
+		a.Key = "timestamp"
+		if t, ok := a.Value.Any().(time.Time); ok {
+			a.Value = slog.StringValue(t.UTC().Format("2006-01-02T15:04:05.000Z"))
+		}
+	case slog.MessageKey:
+		a.Key = "message"
+	case slog.LevelKey:
+		a.Value = slog.StringValue(strings.ToLower(a.Value.String()))
+	}
+	return a
 }

@@ -3,7 +3,7 @@
 
   Every service is started as ONE process whose PID IS the server (built
   artifacts: inventory jar, orchestrator exe, gateway dist/), with its PID in
-  .run\<name>.pid and its output in .run\<name>.log. Kills target exactly that
+  .run\<name>.pid and its output in .run\logs\<name>.log (Task 27, Svc-Log). Kills target exactly that
   PID, after checking the process name, so a recycled PID is never killed.
   Nothing here ever kills "all java" or "all node" (ADR-035).
   Windows PowerShell 5.1 compatible, ASCII only.
@@ -12,7 +12,12 @@
 $script:Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $script:RunDir = Join-Path $script:Root '.run'
 $script:ComposeFiles = @('-f', 'docker-compose.yml', '-f', 'docker-compose.dev.yml')
-New-Item -ItemType Directory -Force -Path $script:RunDir | Out-Null
+$script:LogDir = Join-Path $script:RunDir 'logs'
+New-Item -ItemType Directory -Force -Path $script:RunDir, $script:LogDir | Out-Null
+
+# Svc-Log: where a service's stdout goes (Task 27): .run\logs\<name>.log. scripts\trace-order.ps1
+# merges these files; scenario archives (.run\logs\<scenario>-run<N>\) are subfolders.
+function Svc-Log([string]$name, [string]$suffix = 'log') { Join-Path $script:LogDir "$name.$suffix" }
 
 function Read-DotEnvFile([string]$path) {
     $values = @{}
@@ -41,14 +46,15 @@ function Find-Jdk21 {
 }
 
 $script:Services = @{
-    'inventory'    = @{ Process = 'java'; Ready = 'http://127.0.0.1:8081/actuator/health' }
+    # Task 27: the actuator (health, metrics) is on Inventory's management port, 9103.
+    'inventory'    = @{ Process = 'java'; Ready = 'http://127.0.0.1:9103/actuator/health' }
     'orchestrator' = @{ Process = 'orchestrator'; Ready = 'http://127.0.0.1:8080/readyz' }
     'gateway'      = @{ Process = 'node'; Ready = 'http://127.0.0.1:3000/orders/00000000-0000-4000-8000-000000000000' }
     # Task 20: the payment adapter. Any HTTP answer (401 without a token) means it is up.
     'payment'      = @{ Process = 'node'; Ready = 'http://127.0.0.1:8083/payments/00000000-0000-4000-8000-000000000000' }
     # Task 26 (F6): second instances on other ports, same database and consumer groups.
     'orchestrator2' = @{ Process = 'orchestrator'; Ready = 'http://127.0.0.1:8090/readyz' }
-    'inventory2'    = @{ Process = 'java'; Ready = 'http://127.0.0.1:8091/actuator/health' }
+    'inventory2'    = @{ Process = 'java'; Ready = 'http://127.0.0.1:9113/actuator/health' }
 }
 
 function Pid-File([string]$name) { Join-Path $script:RunDir "$name.pid" }
@@ -165,8 +171,8 @@ function Start-Svc([string]$name, [hashtable]$extraEnv = @{}, [string[]]$props =
         }
         default { throw "unknown service $name" }
     }
-    if ($name -eq 'orchestrator2') { $envVars['ORCHESTRATOR_HTTP_ADDR'] = '127.0.0.1:8090' }
-    if ($name -eq 'inventory2') { $envVars['INVENTORY_HTTP_PORT'] = '8091' }
+    if ($name -eq 'orchestrator2') { $envVars['ORCHESTRATOR_HTTP_ADDR'] = '127.0.0.1:8090'; $envVars['METRICS_PORT'] = '9112' }
+    if ($name -eq 'inventory2') { $envVars['INVENTORY_HTTP_PORT'] = '8091'; $envVars['INVENTORY_METRICS_PORT'] = '9113' }
     foreach ($k in $extraEnv.Keys) { $envVars[$k] = $extraEnv[$k] }
 
     $saved = @{}
@@ -179,12 +185,12 @@ function Start-Svc([string]$name, [hashtable]$extraEnv = @{}, [string[]]$props =
             # Users table + synthetic users, as identity_svc (idempotent).
             $seed = Start-Process -FilePath 'node' -ArgumentList 'dist/users/seed.cli.js' -WorkingDirectory $dir -NoNewWindow -PassThru -Wait
         }
-        $log = Join-Path $script:RunDir "$name.log"
+        $log = Svc-Log $name
         # Keep the previous process's logs: when $script:LogArchiveDir is set (scenarios set
         # it to .run\logs\<scenario>-run<N>), copy them there before the restart overwrites them.
         if ($script:LogArchiveDir) { Save-SvcLogs $name }
         $params = @{ FilePath = $file; WorkingDirectory = $dir; NoNewWindow = $true; PassThru = $true
-                     RedirectStandardOutput = $log; RedirectStandardError = (Join-Path $script:RunDir "$name.err.log") }
+                     RedirectStandardOutput = $log; RedirectStandardError = (Svc-Log $name 'err.log') }
         if ($args2.Count -gt 0) { $params['ArgumentList'] = $args2 }
         $p = Start-Process @params
         $null = $p.Handle
@@ -196,7 +202,7 @@ function Start-Svc([string]$name, [hashtable]$extraEnv = @{}, [string[]]$props =
     if ($NoWait) { return $p }
     $deadline = (Get-Date).AddSeconds($readySeconds)
     while ((Get-Date) -lt $deadline) {
-        if ($p.HasExited) { throw "$name exited during startup (code $($p.ExitCode)); see .run\$name.log" }
+        if ($p.HasExited) { throw "$name exited during startup (code $($p.ExitCode)); see .run\logs\$name.log" }
         try { Invoke-WebRequest -Uri $script:Services[$name].Ready -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop | Out-Null; return $p }
         catch [System.Net.WebException] { if ($_.Exception.Response -and ($name -eq 'gateway' -or $name -eq 'payment')) { return $p } }
         catch { }
@@ -212,7 +218,7 @@ function Save-SvcLogs([string]$name) {
     New-Item -ItemType Directory -Force -Path $script:LogArchiveDir | Out-Null
     $stamp = (Get-Date).ToString('HHmmss-fff')
     foreach ($suffix in @('log', 'err.log')) {
-        $src = Join-Path $script:RunDir "$name.$suffix"
+        $src = Svc-Log $name $suffix
         if ((Test-Path $src) -and (Get-Item $src).Length -gt 0) {
             Copy-Item $src (Join-Path $script:LogArchiveDir "$name-$stamp.$suffix") -ErrorAction SilentlyContinue
         }

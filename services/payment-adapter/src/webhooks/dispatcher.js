@@ -1,6 +1,7 @@
 'use strict';
 
 const { signedHeaders } = require('./signer');
+const metrics = require('../metrics');
 
 // CallbackDispatcher delivers the durable payments.callbacks rows (Task 21).
 //
@@ -128,6 +129,7 @@ class CallbackDispatcher {
         [row.provider_event_id],
       );
       log.info({ event: 'callback_delivered', try: row.tries }, 'callback delivered');
+      metrics.callbacksDelivered.inc();
       return;
     }
     if (status === 400 || status === 401) {
@@ -146,6 +148,7 @@ class CallbackDispatcher {
       [row.provider_event_id, status || null, error ? error.slice(0, 300) : `HTTP ${status}`, wait],
     );
     if (row.tries === this.alertAfterTries) {
+      metrics.callbacksUndelivered.inc();
       this.undeliveredAlerts++;
       log.error(
         { event: 'callback_undelivered', try: row.tries, status, err: error, undeliveredAlerts: this.undeliveredAlerts },

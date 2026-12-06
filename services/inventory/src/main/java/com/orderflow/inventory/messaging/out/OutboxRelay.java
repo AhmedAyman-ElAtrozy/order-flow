@@ -131,6 +131,7 @@ public class OutboxRelay implements Runnable {
                 throw new NotLeaderException();
             }
             leader = true;
+            metrics.leader(true);
             log.info("relay {} is leader lockKey={} backendPid={}", name, cfg.lockKey(), backendPid);
             try {
                 while (running) {
@@ -141,6 +142,7 @@ public class OutboxRelay implements Runnable {
                 }
             } finally {
                 leader = false;
+                metrics.leader(false);
                 // Closing the connection (try-with-resources) releases the session lock; this is
                 // only a courtesy for a still-healthy session.
                 try (PreparedStatement ps = conn.prepareStatement("SELECT pg_advisory_unlock(?)")) {
@@ -220,6 +222,7 @@ public class OutboxRelay implements Runnable {
     }
 
     private void onSendFailure(Row row, Exception e) throws InterruptedException {
+        metrics.publishError();
         if (row.seq() == failingSeq) {
             consecutiveFailures++;
         } else {

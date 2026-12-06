@@ -27,6 +27,7 @@
   .\scripts\dev.ps1 demo-e2e               # the Week 4 story in five scenarios (E1, E3, E5, E7, E8)
   .\scripts\dev.ps1 security               # Task 25: attacks A-F against the real services, then secret/log/dependency scans (G)
   .\scripts\dev.ps1 faults F1              # Task 26: one fault scenario (F1-F7) across the four services, with invariants
+  .\scripts\dev.ps1 observability          # Task 27: metrics exist and move, trace one order, log hygiene, promtool
 
   If script execution is blocked:
   powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 up
@@ -34,7 +35,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory', 'demo-saga', 'demo-confirm-release', 'test-payment-adapter', 'run-payment-adapter', 'demo-payment', 'e2e', 'demo-e2e', 'security', 'faults')]
+    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory', 'demo-saga', 'demo-confirm-release', 'test-payment-adapter', 'run-payment-adapter', 'demo-payment', 'e2e', 'demo-e2e', 'security', 'faults', 'observability')]
     [string]$Command,
 
     [Parameter(Position = 1)]
@@ -543,6 +544,10 @@ try {
         }
         'demo-e2e' {
             & (Join-Path $PSScriptRoot 'demo-e2e.ps1')
+            exit $LASTEXITCODE
+        }
+        'observability' {
+            & (Join-Path $PSScriptRoot 'observability.ps1')
             exit $LASTEXITCODE
         }
         'faults' {

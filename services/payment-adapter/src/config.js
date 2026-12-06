@@ -25,10 +25,13 @@
 //   PAYMENT_CALLBACK_RETRY_BASE_MS default 1000 (first back-off; doubles per try)
 //   PAYMENT_CALLBACK_MAX_BACKOFF_MS default 60000 (back-off cap; retries never stop)
 //   PAYMENT_CALLBACK_LEASE_MS    default 30000 (a claimed row is retried after this if its sender died)
+//   PAYMENT_CALLBACK_ALERT_AFTER_TRIES default 10 (ERROR log + payment_adapter_callbacks_undelivered_total once)
 //   PAYMENT_CALLBACK_ALLOWED_ORIGINS default http://order-orchestrator:8080 (comma-separated origins a
 //                                callbackUrl may point to: scheme://host:port, port may be * for tests;
 //                                anything else is 400, so the adapter never signs a callback for, or
 //                                connects to, a host nobody configured: Task 25, attack D4)
+//   METRICS_HOST                 default 127.0.0.1 (Prometheus /metrics on its own listener, Task 27)
+//   METRICS_PORT                 default 9104; 0 turns it off (tests run many adapters at once)
 //   LOG_LEVEL                    default info
 
 const { SCENARIOS } = require('./scenarios/scenarioEngine');
@@ -94,6 +97,7 @@ function loadConfig(env = process.env) {
       applicationName: str(env, 'PAYMENTS_DB_APPLICATION_NAME', 'payment-adapter'),
     },
     serviceToken: token,
+    metrics: { host: str(env, 'METRICS_HOST', '127.0.0.1'), port: int(env, 'METRICS_PORT', 9104, 0, 65535) },
     enableTestApi: bool(env, 'PAYMENT_ENABLE_TEST_API', false),
     defaultScenario,
     delayedOutcomeMs: int(env, 'PAYMENT_DELAYED_OUTCOME_MS', 3000, 0, 3600000),
@@ -106,6 +110,7 @@ function loadConfig(env = process.env) {
       retryBaseMs: int(env, 'PAYMENT_CALLBACK_RETRY_BASE_MS', 1000, 10, 600000),
       maxBackoffMs: int(env, 'PAYMENT_CALLBACK_MAX_BACKOFF_MS', 60000, 100, 3600000),
       leaseMs: int(env, 'PAYMENT_CALLBACK_LEASE_MS', 30000, 1000, 600000),
+      alertAfterTries: int(env, 'PAYMENT_CALLBACK_ALERT_AFTER_TRIES', 10, 1, 1000),
       allowedOrigins: parseOrigins(str(env, 'PAYMENT_CALLBACK_ALLOWED_ORIGINS', 'http://order-orchestrator:8080')),
     },
     worker: {

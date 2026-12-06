@@ -1,0 +1,85 @@
+# OrderFlow alert rules (Task 27). Prometheus rule format; checked with
+#   docker run --rm --entrypoint promtool -v <path>:/r.yml prom/prometheus check rules /r.yml
+# What each alert means and what to do: docs/runbook.md (the anchor is in the runbook annotation).
+# Thresholds are starting points for a dev system; they are not tuned against production traffic.
+groups:
+  - name: orderflow
+    rules:
+      - alert: OutboxOldestUnpublishedOver60s
+        expr: orchestrator_outbox_oldest_unpublished_age_seconds > 60 or inventory_outbox_oldest_unpublished_age_seconds > 60
+        for: 1m
+        labels: { severity: page }
+        annotations:
+          summary: "Outbox not draining: the oldest unpublished event is {{ $value | humanizeDuration }} old"
+          runbook: "docs/runbook.md#outbox-oldest-age-over-60-s"
+      - alert: RelayNotRunning
+        expr: (sum(orchestrator_relay_leader) or vector(0)) < 1 or (sum(inventory_relay_leader) or vector(0)) < 1
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "An outbox relay has no leader (no instance holds its advisory lock)"
+          runbook: "docs/runbook.md#a-relay-stopped"
+      - alert: RelayPublishErrors
+        expr: rate(orchestrator_relay_publish_errors_total[5m]) > 0 or rate(inventory_relay_publish_errors_total[5m]) > 0
+        for: 5m
+        labels: { severity: ticket }
+        annotations:
+          summary: "An outbox relay keeps failing to publish"
+          runbook: "docs/runbook.md#a-relay-stopped"
+      - alert: DLQGrowing
+        expr: increase(orchestrator_dlq_forwards_total[15m]) > 0 or increase(inventory_dlq_forwards_total[15m]) > 0
+        labels: { severity: ticket }
+        annotations:
+          summary: "A consumer forwarded a record to a dead-letter topic"
+          runbook: "docs/runbook.md#dlq-growth"
+      - alert: ConsumerRetriesGrowing
+        expr: rate(orchestrator_kafka_records_total{outcome="retry"}[5m]) > 0.1 or rate(inventory_kafka_records_total{outcome="retry"}[5m]) > 0.1
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "A consumer is retrying the same records (transient failure that does not clear)"
+          runbook: "docs/runbook.md#consumer-retries-growing"
+      - alert: CallbacksDead
+        expr: payment_adapter_callbacks{status="DEAD"} > 0
+        labels: { severity: ticket }
+        annotations:
+          summary: "{{ $value }} payment callbacks were rejected by the Orchestrator and will never be retried"
+          runbook: "docs/runbook.md#callbacks-dead"
+      - alert: CallbacksUndelivered
+        expr: increase(payment_adapter_callbacks_undelivered_total[15m]) > 0
+        labels: { severity: ticket }
+        annotations:
+          summary: "A payment callback is still undelivered after the alert threshold of tries"
+          runbook: "docs/runbook.md#callbacks-dead"
+      - alert: PaymentAttemptsStuckUnknown
+        expr: orchestrator_payment_attempts_stuck_unknown > 0
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $value }} payment attempts have been UNKNOWN for too long"
+          runbook: "docs/runbook.md#attempts-stuck-unknown"
+      - alert: ReconcileBudgetExhausted
+        expr: increase(orchestrator_reconcile_budget_exhausted_total[1h]) > 0
+        labels: { severity: ticket }
+        annotations:
+          summary: "An attempt used up its hourly reconciliation checks"
+          runbook: "docs/runbook.md#reconcile-budget-exhausted"
+      - alert: AdapterRejected
+        expr: increase(orchestrator_adapter_rejected_total[10m]) > 0
+        labels: { severity: page }
+        annotations:
+          summary: "The payment adapter answered 4xx: check ADAPTER_REJECTED in /admin/exceptions (usually a wrong service token)"
+          runbook: "docs/runbook.md#adapter_rejected-exceptions"
+      - alert: GatewayRedisFailOpen
+        expr: increase(gateway_rate_limit_fail_open_total[5m]) > 0
+        labels: { severity: ticket }
+        annotations:
+          summary: "Rate limiting is OFF (Redis unavailable, fail open)"
+          runbook: "docs/runbook.md#rate-limiting-failing-open"
+      - alert: Gateway5xx
+        expr: sum(rate(gateway_http_requests_total{status_class="5xx"}[5m])) / sum(rate(gateway_http_requests_total[5m])) > 0.05
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "More than 5% of public requests fail with 5xx"
+          runbook: "docs/runbook.md#gateway-5xx"

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/metrics"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -58,6 +59,7 @@ func (s *Store) ClaimCheck(ctx context.Context, scope string, maxPerHour int, ba
 			}
 			if full {
 				// Budget for this hour used up: come back when the window ends. Not given up.
+				metrics.ReconcileBudgetExhausted.Inc()
 				if _, err := tx.Exec(ctx, `
 					UPDATE payment_attempts SET next_check_at = checks_window_start + interval '1 hour' WHERE attempt_id = $1`,
 					a.AttemptID); err != nil {

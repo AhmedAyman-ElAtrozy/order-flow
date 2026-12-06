@@ -3,6 +3,7 @@
 const { createHash } = require('node:crypto');
 const { inTx } = require('./db');
 const { choose, PLAN } = require('./scenarios/scenarioEngine');
+const metrics = require('./metrics');
 
 // requestHash covers exactly the fields whose change makes a repeated attemptId a
 // conflict (contracts/http.md: orderId, amountMinor, currency). Fixed key order, so
@@ -119,6 +120,9 @@ class PaymentService {
       return existingAnswer(row.rows[0], hash);
     }
     log.info({ event: 'payment_created', attemptId: req.attemptId, status: created, charged: !!plan.charge }, 'payment created');
+    // counted after the commit, so a rolled-back transaction never counts
+    metrics.paymentsCreated.inc({ scenario: decision.scenario });
+    if (plan.charge) metrics.charges.inc();
     const holdMs = plan.holdResponse ? (decision.delayMs ?? this.config.timeoutDelayMs) : 0;
     return { kind: 'ok', status: created, holdMs };
   }

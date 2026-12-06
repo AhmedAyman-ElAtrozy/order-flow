@@ -28,7 +28,9 @@ export const logger = pino(
   {
     level: process.env.LOG_LEVEL ?? 'info',
     base: { service: 'api-identity' },
-    timestamp: pino.stdTimeFunctions.isoTime,
+    // Field names shared by all four services (Task 27): timestamp, level, service, message.
+    messageKey: 'message',
+    timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
     formatters: { level: (label) => ({ level: label }) },
     redact: { paths: REDACT, censor: '[REDACTED]' },
     mixin() {

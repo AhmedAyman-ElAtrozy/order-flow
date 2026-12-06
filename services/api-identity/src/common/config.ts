@@ -3,6 +3,8 @@
 //
 //   GATEWAY_HTTP_HOST       default 0.0.0.0 (compose network; dev.ps1 run-gateway uses 127.0.0.1)
 //   GATEWAY_HTTP_PORT       default 3000
+//   METRICS_HOST            default 127.0.0.1 (Prometheus /metrics on its own listener, Task 27)
+//   METRICS_PORT            default 9101; 0 turns it off. Never the public port (rule 17)
 //   IDENTITY_DB_HOST        default 127.0.0.1 (in compose: postgres)
 //   IDENTITY_DB_PORT        default 5433      (dev host port; in compose: 5432)
 //   IDENTITY_DB_NAME        default orderflow
@@ -69,6 +71,7 @@ export interface RedisConfig {
 
 export interface AppConfig {
   http: { host: string; port: number };
+  metrics: { host: string; port: number };
   db: DbConfig;
   jwt: JwtConfig;
   orchestrator: OrchestratorConfig;
@@ -131,6 +134,10 @@ export function loadConfig(env: Env = process.env): AppConfig {
     http: {
       host: str('GATEWAY_HTTP_HOST', '0.0.0.0'),
       port: int('GATEWAY_HTTP_PORT', 3000, 1, 65535),
+    },
+    metrics: {
+      host: str('METRICS_HOST', '127.0.0.1'),
+      port: int('METRICS_PORT', 9101, 0, 65535),
     },
     db: {
       host: str('IDENTITY_DB_HOST', '127.0.0.1'),

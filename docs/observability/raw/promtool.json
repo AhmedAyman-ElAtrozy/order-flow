@@ -1,0 +1,6 @@
+{
+    "gateway":  "not run: free memory 2440 MB",
+    "orchestrator":  "not run: free memory 2441 MB",
+    "inventory":  "not run: free memory 2435 MB",
+    "adapter":  "not run: free memory 2431 MB"
+}

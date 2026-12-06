@@ -20,7 +20,7 @@ func TestDefaults(t *testing.T) {
 	if cfg.DB != want {
 		t.Fatalf("got %+v, want %+v", cfg.DB, want)
 	}
-	if cfg.HTTP != (HTTP{Addr: ":8080", ShutdownTimeout: 10 * time.Second}) {
+	if cfg.HTTP != (HTTP{Addr: ":8080", ShutdownTimeout: 10 * time.Second, MetricsAddr: "127.0.0.1:9102", StuckUnknownAfter: 5 * time.Minute}) {
 		t.Errorf("http defaults %+v", cfg.HTTP)
 	}
 	wantJWT := JWT{PublicKeyPath: "keys/public.pem", Issuer: "orderflow-api-identity", Audience: "orderflow", Leeway: 30 * time.Second}
@@ -119,5 +119,30 @@ func TestCallbackSecretRequired(t *testing.T) {
 		if !errors.Is(err, ErrMissing) || !strings.Contains(err.Error(), "PAYMENT_CALLBACK_SECRET") {
 			t.Errorf("secret %q: err = %v", sec, err)
 		}
+	}
+}
+
+func TestMetricsListenerSettings(t *testing.T) {
+	base := map[string]string{"ORDERS_DB_PASSWORD": "x", "PAYMENT_SERVICE_TOKEN": testToken, "PAYMENT_CALLBACK_SECRET": testSecret}
+	with := func(k, v string) map[string]string {
+		m := map[string]string{k: v}
+		for bk, bv := range base {
+			m[bk] = bv
+		}
+		return m
+	}
+	cfg, err := LoadFrom(lookupFrom(with("METRICS_PORT", "0")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.HTTP.MetricsAddr != "" {
+		t.Errorf("METRICS_PORT=0 must turn the listener off, got %q", cfg.HTTP.MetricsAddr)
+	}
+	cfg, err = LoadFrom(lookupFrom(with("METRICS_STUCK_UNKNOWN_AFTER", "3s")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.HTTP.StuckUnknownAfter != 3*time.Second {
+		t.Errorf("stuck after %v", cfg.HTTP.StuckUnknownAfter)
 	}
 }
