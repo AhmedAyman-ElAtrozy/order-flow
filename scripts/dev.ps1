@@ -25,6 +25,7 @@
   .\scripts\dev.ps1 demo-payment           # payment happy and fail paths through the gateway (all four services running)
   .\scripts\dev.ps1 e2e                    # E1-E11 across the four services; starts and stops them itself (Task 24)
   .\scripts\dev.ps1 demo-e2e               # the Week 4 story in five scenarios (E1, E3, E5, E7, E8)
+  .\scripts\dev.ps1 security               # Task 25: attacks A-F against the real services, then secret/log/dependency scans (G)
 
   If script execution is blocked:
   powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 up
@@ -32,7 +33,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory', 'demo-saga', 'demo-confirm-release', 'test-payment-adapter', 'run-payment-adapter', 'demo-payment', 'e2e', 'demo-e2e')]
+    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory', 'demo-saga', 'demo-confirm-release', 'test-payment-adapter', 'run-payment-adapter', 'demo-payment', 'e2e', 'demo-e2e', 'security')]
     [string]$Command,
 
     [Parameter(Position = 1)]
@@ -432,7 +433,7 @@ function Invoke-TestPaymentAdapter {
 function Invoke-RunPaymentAdapter {
     Ensure-PaymentDeps
     # Loopback only; 8083 because the Orchestrator holds 8080 on the host.
-    $vars = @{ 'PAYMENT_HTTP_HOST' = '127.0.0.1'; 'PAYMENT_HTTP_PORT' = '8083' }
+    $vars = @{ 'PAYMENT_HTTP_HOST' = '127.0.0.1'; 'PAYMENT_HTTP_PORT' = '8083'; 'PAYMENT_CALLBACK_ALLOWED_ORIGINS' = 'http://127.0.0.1:8080' }
     if ($TestApi) { $vars['PAYMENT_ENABLE_TEST_API'] = 'true' }
     $saved = Set-PaymentEnv $vars
     Push-Location $PaymentDir
@@ -541,6 +542,10 @@ try {
         }
         'demo-e2e' {
             & (Join-Path $PSScriptRoot 'demo-e2e.ps1')
+            exit $LASTEXITCODE
+        }
+        'security' {
+            & (Join-Path $PSScriptRoot 'security.ps1')
             exit $LASTEXITCODE
         }
         'demo-payment' {

@@ -109,3 +109,40 @@ describe('POST /payments validation (400, nothing created)', () => {
     assertErrorShape(r, 400, 'VALIDATION_FAILED');
   });
 });
+
+// Task 25 (attack D4): the adapter connects to callbackUrl and hands it a correctly signed
+// callback, so only configured origins are accepted (the tests allow http://127.0.0.1:*).
+describe('POST /payments callbackUrl must be on an allowed origin (400, nothing created)', () => {
+  const urls = {
+    'another host': 'http://evil.example:9/hook',
+    'cloud metadata address': 'http://169.254.169.254/latest/meta-data',
+    'allowed host, other scheme': 'https://127.0.0.1:9/internal/payment-callbacks',
+    'allowed host with user:password': 'http://user:pw@127.0.0.1:9/internal/payment-callbacks',
+    'localhost spelled differently': 'http://localhost:9/internal/payment-callbacks',
+    'allowed host as a subdomain prefix': 'http://127.0.0.1.evil.example:9/x',
+  };
+  for (const [name, callbackUrl] of Object.entries(urls)) {
+    it(name, async () => {
+      const req = paymentRequest({ callbackUrl });
+      const r = await call(on.url, 'POST', '/payments', { body: req });
+      assertErrorShape(r, 400, 'VALIDATION_FAILED');
+      assert.match(r.body.message, /origin is not allowed|http\(s\) URL/);
+      const g = await call(on.url, 'GET', `/payments/${req.attemptId}`);
+      assert.equal(g.status, 404, 'nothing was created');
+    });
+  }
+  it('an allowed origin is accepted', async () => {
+    const r = await call(on.url, 'POST', '/payments', { body: paymentRequest() });
+    assert.equal(r.status, 200);
+  });
+  it('a malformed or empty allowlist fails startup', () => {
+    const { parseOrigins } = require('../src/config');
+    for (const bad of ['', '*', 'http://a', 'http://a:8080/path', 'ftp://a:21', 'http://a:8080, nope']) {
+      assert.throws(() => parseOrigins(bad), /PAYMENT_CALLBACK_ALLOWED_ORIGINS/, bad);
+    }
+    assert.deepEqual(parseOrigins('http://Order-Orchestrator:8080, http://127.0.0.1:*'), [
+      { protocol: 'http:', hostname: 'order-orchestrator', port: '8080' },
+      { protocol: 'http:', hostname: '127.0.0.1', port: '*' },
+    ]);
+  });
+});

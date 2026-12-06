@@ -1,0 +1,764 @@
+=== Symbol Results ===
+
+Vulnerability #1: GO-2026-6859
+    HTTP/1 server crash due to MaxBytesReader header race in net/http
+  More info: https://pkg.go.dev/vuln/GO-2026-6859
+  Standard library
+    Found in: net/http@go1.26.5
+    Fixed in: net/http@go1.26.11
+    Example traces found:
+      #1: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close, which eventually calls http.CanonicalHeaderKey
+      #2: internal/paymentclient/adaptertest/adaptertest.go:216:36: adaptertest.Adapter.SendCallback calls http.Client.Do
+      #3: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.http2responseWriter.WriteHeader, which eventually calls http.Header.Del
+      #4: internal/callback/callback.go:90:20: callback.Handler.ServeHTTP calls http.Header.Get
+      #5: internal/paymentclient/adaptertest/adaptertest.go:214:16: adaptertest.Adapter.SendCallback calls http.Header.Set
+      #6: internal/paymentclient/adaptertest/adaptertest.go:213:27: adaptertest.Adapter.SendCallback calls http.NewRequest
+      #7: internal/paymentclient/client.go:139:41: paymentclient.Client.do calls http.NewRequestWithContext
+      #8: internal/httpapi/api.go:80:12: httpapi.New calls http.ServeMux.Handle
+      #9: internal/httpapi/api.go:77:16: httpapi.New calls http.ServeMux.HandleFunc
+      #10: cmd/orchestrator/main.go:206:44: orchestrator.run calls http.Server.ListenAndServe
+      #11: internal/paymentclient/adaptertest/adaptertest.go:275:27: adaptertest.Record calls httptest.NewServer, which eventually calls http.Server.Serve
+      #12: cmd/orchestrator/main.go:220:24: orchestrator.run calls http.Server.Shutdown
+      #13: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.body.Close
+      #14: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.body.Read
+      #15: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.bodyEOFSignal.Close
+      #16: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.bodyEOFSignal.Read
+      #17: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.bodyLocked.Read
+      #18: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.bufioFlushWriter.Write
+      #19: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.cancelTimerBody.Close
+      #20: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.cancelTimerBody.Read
+      #21: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close, which eventually calls http.checkConnErrorWriter.Write
+      #22: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close, which eventually calls http.chunkWriter.Write
+      #23: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.connReader.Read
+      #24: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close, which eventually calls http.expectContinueReader.Close
+      #25: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.expectContinueReader.Read
+      #26: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.gzipReader.Close
+      #27: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.gzipReader.Read
+      #28: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.loggingConn.Read
+      #29: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close, which eventually calls http.loggingConn.Write
+      #30: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.maxBytesReader.Read
+      #31: internal/store/storetest/storetest.go:44:9: storetest.Pool calls sync.Once.Do, which eventually calls http.onceCloseListener.Close
+      #32: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.persistConn.Read
+      #33: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.persistConnWriter.ReadFrom
+      #34: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close, which eventually calls http.persistConnWriter.Write
+      #35: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close, which eventually calls http.readTrackingBody.Close
+      #36: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readTrackingBody.Read
+      #37: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readWriteCloserBody.Read
+      #38: internal/httpapi/middleware.go:82:31: httpapi.statusRecorder.Write calls http.response.Write
+      #39: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.response.WriteHeader
+      #40: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.transportReadFromServerError.Error
+
+Vulnerability #2: GO-2026-6809
+    Distrust compromised intermediate certificates in crypto/x509
+  More info: https://pkg.go.dev/vuln/GO-2026-6809
+  Standard library
+    Found in: crypto/x509@go1.26.5
+    Fixed in: crypto/x509@go1.26.10
+    Example traces found:
+      #1: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls x509.Certificate.Verify
+
+Vulnerability #3: GO-2026-6617
+    HTTP/2 server crash due to HPACK encoder race in net/http
+  More info: https://pkg.go.dev/vuln/GO-2026-6617
+  Standard library
+    Found in: net/http@go1.26.5
+    Fixed in: net/http@go1.26.9
+    Example traces found:
+      #1: internal/paymentclient/adaptertest/adaptertest.go:107:21: adaptertest.Start calls exec.Cmd.Start, which eventually calls http.CanonicalHeaderKey
+      #2: internal/paymentclient/adaptertest/adaptertest.go:107:21: adaptertest.Start calls exec.Cmd.Start, which eventually calls http.CanonicalHeaderKey
+      #3: internal/paymentclient/adaptertest/adaptertest.go:216:36: adaptertest.Adapter.SendCallback calls http.Client.Do
+      #4: internal/paymentclient/adaptertest/adaptertest.go:216:36: adaptertest.Adapter.SendCallback calls http.Client.Do
+      #5: internal/paymentclient/adaptertest/adaptertest.go:107:21: adaptertest.Start calls exec.Cmd.Start, which eventually calls http.Header.Del
+      #6: internal/paymentclient/adaptertest/adaptertest.go:107:21: adaptertest.Start calls exec.Cmd.Start, which eventually calls http.Header.Del
+      #7: internal/callback/callback.go:90:20: callback.Handler.ServeHTTP calls http.Header.Get
+      #8: internal/callback/callback.go:90:20: callback.Handler.ServeHTTP calls http.Header.Get
+      #9: internal/paymentclient/adaptertest/adaptertest.go:214:16: adaptertest.Adapter.SendCallback calls http.Header.Set
+      #10: internal/paymentclient/adaptertest/adaptertest.go:214:16: adaptertest.Adapter.SendCallback calls http.Header.Set
+      #11: internal/paymentclient/adaptertest/adaptertest.go:213:27: adaptertest.Adapter.SendCallback calls http.NewRequest
+      #12: internal/paymentclient/adaptertest/adaptertest.go:213:27: adaptertest.Adapter.SendCallback calls http.NewRequest
+      #13: internal/paymentclient/client.go:139:41: paymentclient.Client.do calls http.NewRequestWithContext
+      #14: internal/paymentclient/client.go:139:41: paymentclient.Client.do calls http.NewRequestWithContext
+      #15: internal/httpapi/api.go:80:12: httpapi.New calls http.ServeMux.Handle
+      #16: internal/httpapi/api.go:80:12: httpapi.New calls http.ServeMux.Handle
+      #17: internal/httpapi/api.go:77:16: httpapi.New calls http.ServeMux.HandleFunc
+      #18: internal/httpapi/api.go:77:16: httpapi.New calls http.ServeMux.HandleFunc
+      #19: cmd/orchestrator/main.go:206:44: orchestrator.run calls http.Server.ListenAndServe
+      #20: cmd/orchestrator/main.go:206:44: orchestrator.run calls http.Server.ListenAndServe
+      #21: internal/paymentclient/adaptertest/adaptertest.go:275:27: adaptertest.Record calls httptest.NewServer, which eventually calls http.Server.Serve
+      #22: internal/paymentclient/adaptertest/adaptertest.go:275:27: adaptertest.Record calls httptest.NewServer, which eventually calls http.Server.Serve
+      #23: cmd/orchestrator/main.go:220:24: orchestrator.run calls http.Server.Shutdown
+      #24: cmd/orchestrator/main.go:220:24: orchestrator.run calls http.Server.Shutdown
+      #25: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.body.Close
+      #26: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.body.Close
+      #27: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.body.Read
+      #28: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.body.Read
+      #29: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.bodyEOFSignal.Close
+      #30: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.bodyEOFSignal.Close
+      #31: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.bodyEOFSignal.Read
+      #32: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.bodyEOFSignal.Read
+      #33: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.bodyLocked.Read
+      #34: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.bodyLocked.Read
+      #35: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.bufioFlushWriter.Write
+      #36: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.bufioFlushWriter.Write
+      #37: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.cancelTimerBody.Close
+      #38: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.cancelTimerBody.Close
+      #39: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.cancelTimerBody.Read
+      #40: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.cancelTimerBody.Read
+      #41: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.checkConnErrorWriter.Write
+      #42: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.checkConnErrorWriter.Write
+      #43: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.chunkWriter.Write
+      #44: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.chunkWriter.Write
+      #45: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.connReader.Read
+      #46: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.connReader.Read
+      #47: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.expectContinueReader.Read
+      #48: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.expectContinueReader.Read
+      #49: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.gzipReader.Close
+      #50: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.gzipReader.Close
+      #51: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.gzipReader.Read
+      #52: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.gzipReader.Read
+      #53: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2ConnectionError.Error
+      #54: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2ConnectionError.Error
+      #55: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2ErrCode.String
+      #56: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2ErrCode.String
+      #57: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameHeader.String
+      #58: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameHeader.String
+      #59: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameType.String
+      #60: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameType.String
+      #61: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameWriteRequest.String
+      #62: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameWriteRequest.String
+      #63: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2GoAwayError.Error
+      #64: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2GoAwayError.Error
+      #65: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2Setting.String
+      #66: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2Setting.String
+      #67: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2SettingID.String
+      #68: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2SettingID.String
+      #69: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2StreamError.Error
+      #70: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2StreamError.Error
+      #71: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2bufferedWriterTimeoutWriter.Write
+      #72: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2bufferedWriterTimeoutWriter.Write
+      #73: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2chunkWriter.Write
+      #74: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2chunkWriter.Write
+      #75: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2connError.Error
+      #76: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2connError.Error
+      #77: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2duplicatePseudoHeaderError.Error
+      #78: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2duplicatePseudoHeaderError.Error
+      #79: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2gzipReader.Close
+      #80: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2gzipReader.Close
+      #81: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2gzipReader.Read
+      #82: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2gzipReader.Read
+      #83: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2headerFieldNameError.Error
+      #84: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2headerFieldNameError.Error
+      #85: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2headerFieldValueError.Error
+      #86: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2headerFieldValueError.Error
+      #87: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2pseudoHeaderError.Error
+      #88: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2pseudoHeaderError.Error
+      #89: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2requestBody.Read
+      #90: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2requestBody.Read
+      #91: internal/httpapi/middleware.go:82:31: httpapi.statusRecorder.Write calls http.http2responseWriter.Write
+      #92: internal/httpapi/middleware.go:82:31: httpapi.statusRecorder.Write calls http.http2responseWriter.Write
+      #93: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.http2responseWriter.WriteHeader
+      #94: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.http2responseWriter.WriteHeader
+      #95: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.http2responseWriter.WriteString
+      #96: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.http2responseWriter.WriteString
+      #97: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2stickyErrWriter.Write
+      #98: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2stickyErrWriter.Write
+      #99: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close
+      #100: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close
+      #101: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2transportResponseBody.Read
+      #102: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2transportResponseBody.Read
+      #103: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2writeData.String
+      #104: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2writeData.String
+      #105: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.loggingConn.Read
+      #106: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.loggingConn.Read
+      #107: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.loggingConn.Write
+      #108: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.loggingConn.Write
+      #109: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.maxBytesReader.Read
+      #110: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.maxBytesReader.Read
+      #111: internal/store/storetest/storetest.go:44:9: storetest.Pool calls sync.Once.Do, which eventually calls http.onceCloseListener.Close
+      #112: internal/store/storetest/storetest.go:44:9: storetest.Pool calls sync.Once.Do, which eventually calls http.onceCloseListener.Close
+      #113: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.persistConn.Read
+      #114: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.persistConn.Read
+      #115: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.persistConnWriter.ReadFrom
+      #116: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.persistConnWriter.ReadFrom
+      #117: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.persistConnWriter.Write
+      #118: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.persistConnWriter.Write
+      #119: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readTrackingBody.Read
+      #120: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readTrackingBody.Read
+      #121: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readWriteCloserBody.Read
+      #122: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readWriteCloserBody.Read
+      #123: internal/httpapi/middleware.go:82:31: httpapi.statusRecorder.Write calls http.response.Write
+      #124: internal/httpapi/middleware.go:82:31: httpapi.statusRecorder.Write calls http.response.Write
+      #125: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.response.WriteHeader
+      #126: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.response.WriteHeader
+      #127: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.transportReadFromServerError.Error
+      #128: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.transportReadFromServerError.Error
+
+Vulnerability #4: GO-2026-6613
+    HTTP/1 server connection desynchronization after 2xx CONNECT response in
+    net/http
+  More info: https://pkg.go.dev/vuln/GO-2026-6613
+  Standard library
+    Found in: net/http@go1.26.5
+    Fixed in: net/http@go1.26.9
+    Example traces found:
+      #1: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close, which eventually calls http.CanonicalHeaderKey
+      #2: internal/paymentclient/adaptertest/adaptertest.go:216:36: adaptertest.Adapter.SendCallback calls http.Client.Do
+      #3: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.http2responseWriter.WriteHeader, which eventually calls http.Header.Del
+      #4: internal/callback/callback.go:90:20: callback.Handler.ServeHTTP calls http.Header.Get
+      #5: internal/paymentclient/adaptertest/adaptertest.go:214:16: adaptertest.Adapter.SendCallback calls http.Header.Set
+      #6: internal/paymentclient/adaptertest/adaptertest.go:213:27: adaptertest.Adapter.SendCallback calls http.NewRequest
+      #7: internal/paymentclient/client.go:139:41: paymentclient.Client.do calls http.NewRequestWithContext
+      #8: internal/httpapi/api.go:80:12: httpapi.New calls http.ServeMux.Handle
+      #9: internal/httpapi/api.go:77:16: httpapi.New calls http.ServeMux.HandleFunc
+      #10: cmd/orchestrator/main.go:206:44: orchestrator.run calls http.Server.ListenAndServe
+      #11: internal/paymentclient/adaptertest/adaptertest.go:275:27: adaptertest.Record calls httptest.NewServer, which eventually calls http.Server.Serve
+      #12: cmd/orchestrator/main.go:220:24: orchestrator.run calls http.Server.Shutdown
+      #13: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.body.Close
+      #14: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.body.Read
+      #15: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.bodyEOFSignal.Close
+      #16: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.bodyEOFSignal.Read
+      #17: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.bodyLocked.Read
+      #18: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.bufioFlushWriter.Write
+      #19: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.cancelTimerBody.Close
+      #20: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.cancelTimerBody.Read
+      #21: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close, which eventually calls http.checkConnErrorWriter.Write
+      #22: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close, which eventually calls http.chunkWriter.Write
+      #23: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.connReader.Read
+      #24: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close, which eventually calls http.expectContinueReader.Close
+      #25: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.expectContinueReader.Read
+      #26: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.gzipReader.Close
+      #27: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.gzipReader.Read
+      #28: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.loggingConn.Read
+      #29: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close, which eventually calls http.loggingConn.Write
+      #30: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.maxBytesReader.Read
+      #31: internal/store/storetest/storetest.go:44:9: storetest.Pool calls sync.Once.Do, which eventually calls http.onceCloseListener.Close
+      #32: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.persistConn.Read
+      #33: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.persistConnWriter.ReadFrom
+      #34: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close, which eventually calls http.persistConnWriter.Write
+      #35: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close, which eventually calls http.readTrackingBody.Close
+      #36: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readTrackingBody.Read
+      #37: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readWriteCloserBody.Read
+      #38: internal/httpapi/middleware.go:82:31: httpapi.statusRecorder.Write calls http.response.Write
+      #39: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.response.WriteHeader
+      #40: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.transportReadFromServerError.Error
+
+Vulnerability #5: GO-2026-6612
+    Double flow control refund on HTTP/2 server streams in net/http
+  More info: https://pkg.go.dev/vuln/GO-2026-6612
+  Standard library
+    Found in: net/http@go1.26.5
+    Fixed in: net/http@go1.26.9
+    Example traces found:
+      #1: internal/paymentclient/adaptertest/adaptertest.go:107:21: adaptertest.Start calls exec.Cmd.Start, which eventually calls http.CanonicalHeaderKey
+      #2: internal/paymentclient/adaptertest/adaptertest.go:107:21: adaptertest.Start calls exec.Cmd.Start, which eventually calls http.CanonicalHeaderKey
+      #3: internal/paymentclient/adaptertest/adaptertest.go:216:36: adaptertest.Adapter.SendCallback calls http.Client.Do
+      #4: internal/paymentclient/adaptertest/adaptertest.go:216:36: adaptertest.Adapter.SendCallback calls http.Client.Do
+      #5: internal/paymentclient/adaptertest/adaptertest.go:107:21: adaptertest.Start calls exec.Cmd.Start, which eventually calls http.Header.Del
+      #6: internal/paymentclient/adaptertest/adaptertest.go:107:21: adaptertest.Start calls exec.Cmd.Start, which eventually calls http.Header.Del
+      #7: internal/callback/callback.go:90:20: callback.Handler.ServeHTTP calls http.Header.Get
+      #8: internal/callback/callback.go:90:20: callback.Handler.ServeHTTP calls http.Header.Get
+      #9: internal/paymentclient/adaptertest/adaptertest.go:214:16: adaptertest.Adapter.SendCallback calls http.Header.Set
+      #10: internal/paymentclient/adaptertest/adaptertest.go:214:16: adaptertest.Adapter.SendCallback calls http.Header.Set
+      #11: internal/paymentclient/adaptertest/adaptertest.go:213:27: adaptertest.Adapter.SendCallback calls http.NewRequest
+      #12: internal/paymentclient/adaptertest/adaptertest.go:213:27: adaptertest.Adapter.SendCallback calls http.NewRequest
+      #13: internal/paymentclient/client.go:139:41: paymentclient.Client.do calls http.NewRequestWithContext
+      #14: internal/paymentclient/client.go:139:41: paymentclient.Client.do calls http.NewRequestWithContext
+      #15: internal/httpapi/api.go:80:12: httpapi.New calls http.ServeMux.Handle
+      #16: internal/httpapi/api.go:80:12: httpapi.New calls http.ServeMux.Handle
+      #17: internal/httpapi/api.go:77:16: httpapi.New calls http.ServeMux.HandleFunc
+      #18: internal/httpapi/api.go:77:16: httpapi.New calls http.ServeMux.HandleFunc
+      #19: cmd/orchestrator/main.go:206:44: orchestrator.run calls http.Server.ListenAndServe
+      #20: cmd/orchestrator/main.go:206:44: orchestrator.run calls http.Server.ListenAndServe
+      #21: internal/paymentclient/adaptertest/adaptertest.go:275:27: adaptertest.Record calls httptest.NewServer, which eventually calls http.Server.Serve
+      #22: internal/paymentclient/adaptertest/adaptertest.go:275:27: adaptertest.Record calls httptest.NewServer, which eventually calls http.Server.Serve
+      #23: cmd/orchestrator/main.go:220:24: orchestrator.run calls http.Server.Shutdown
+      #24: cmd/orchestrator/main.go:220:24: orchestrator.run calls http.Server.Shutdown
+      #25: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.body.Close
+      #26: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.body.Close
+      #27: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.body.Read
+      #28: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.body.Read
+      #29: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.bodyEOFSignal.Close
+      #30: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.bodyEOFSignal.Close
+      #31: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.bodyEOFSignal.Read
+      #32: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.bodyEOFSignal.Read
+      #33: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.bodyLocked.Read
+      #34: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.bodyLocked.Read
+      #35: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.bufioFlushWriter.Write
+      #36: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.bufioFlushWriter.Write
+      #37: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.cancelTimerBody.Close
+      #38: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.cancelTimerBody.Close
+      #39: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.cancelTimerBody.Read
+      #40: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.cancelTimerBody.Read
+      #41: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.checkConnErrorWriter.Write
+      #42: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.checkConnErrorWriter.Write
+      #43: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.chunkWriter.Write
+      #44: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.chunkWriter.Write
+      #45: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.connReader.Read
+      #46: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.connReader.Read
+      #47: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.expectContinueReader.Read
+      #48: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.expectContinueReader.Read
+      #49: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.gzipReader.Close
+      #50: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.gzipReader.Close
+      #51: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.gzipReader.Read
+      #52: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.gzipReader.Read
+      #53: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2ConnectionError.Error
+      #54: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2ConnectionError.Error
+      #55: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2ErrCode.String
+      #56: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2ErrCode.String
+      #57: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameHeader.String
+      #58: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameHeader.String
+      #59: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameType.String
+      #60: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameType.String
+      #61: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameWriteRequest.String
+      #62: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameWriteRequest.String
+      #63: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2GoAwayError.Error
+      #64: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2GoAwayError.Error
+      #65: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2Setting.String
+      #66: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2Setting.String
+      #67: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2SettingID.String
+      #68: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2SettingID.String
+      #69: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2StreamError.Error
+      #70: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2StreamError.Error
+      #71: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2bufferedWriterTimeoutWriter.Write
+      #72: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2bufferedWriterTimeoutWriter.Write
+      #73: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2chunkWriter.Write
+      #74: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2chunkWriter.Write
+      #75: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2connError.Error
+      #76: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2connError.Error
+      #77: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2duplicatePseudoHeaderError.Error
+      #78: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2duplicatePseudoHeaderError.Error
+      #79: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2gzipReader.Close
+      #80: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2gzipReader.Close
+      #81: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2gzipReader.Read
+      #82: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2gzipReader.Read
+      #83: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2headerFieldNameError.Error
+      #84: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2headerFieldNameError.Error
+      #85: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2headerFieldValueError.Error
+      #86: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2headerFieldValueError.Error
+      #87: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2pseudoHeaderError.Error
+      #88: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2pseudoHeaderError.Error
+      #89: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2requestBody.Read
+      #90: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2requestBody.Read
+      #91: internal/httpapi/middleware.go:82:31: httpapi.statusRecorder.Write calls http.http2responseWriter.Write
+      #92: internal/httpapi/middleware.go:82:31: httpapi.statusRecorder.Write calls http.http2responseWriter.Write
+      #93: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.http2responseWriter.WriteHeader
+      #94: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.http2responseWriter.WriteHeader
+      #95: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.http2responseWriter.WriteString
+      #96: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.http2responseWriter.WriteString
+      #97: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2stickyErrWriter.Write
+      #98: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2stickyErrWriter.Write
+      #99: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close
+      #100: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close
+      #101: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2transportResponseBody.Read
+      #102: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2transportResponseBody.Read
+      #103: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2writeData.String
+      #104: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2writeData.String
+      #105: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.loggingConn.Read
+      #106: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.loggingConn.Read
+      #107: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.loggingConn.Write
+      #108: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.loggingConn.Write
+      #109: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.maxBytesReader.Read
+      #110: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.maxBytesReader.Read
+      #111: internal/store/storetest/storetest.go:44:9: storetest.Pool calls sync.Once.Do, which eventually calls http.onceCloseListener.Close
+      #112: internal/store/storetest/storetest.go:44:9: storetest.Pool calls sync.Once.Do, which eventually calls http.onceCloseListener.Close
+      #113: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.persistConn.Read
+      #114: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.persistConn.Read
+      #115: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.persistConnWriter.ReadFrom
+      #116: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.persistConnWriter.ReadFrom
+      #117: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.persistConnWriter.Write
+      #118: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.persistConnWriter.Write
+      #119: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readTrackingBody.Read
+      #120: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readTrackingBody.Read
+      #121: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readWriteCloserBody.Read
+      #122: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readWriteCloserBody.Read
+      #123: internal/httpapi/middleware.go:82:31: httpapi.statusRecorder.Write calls http.response.Write
+      #124: internal/httpapi/middleware.go:82:31: httpapi.statusRecorder.Write calls http.response.Write
+      #125: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.response.WriteHeader
+      #126: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.response.WriteHeader
+      #127: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.transportReadFromServerError.Error
+      #128: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.transportReadFromServerError.Error
+
+Vulnerability #6: GO-2026-6611
+    Excessive CPU consumption from repeated initial window changes in net/http
+  More info: https://pkg.go.dev/vuln/GO-2026-6611
+  Standard library
+    Found in: net/http@go1.26.5
+    Fixed in: net/http@go1.26.9
+    Example traces found:
+      #1: internal/paymentclient/adaptertest/adaptertest.go:107:21: adaptertest.Start calls exec.Cmd.Start, which eventually calls http.CanonicalHeaderKey
+      #2: internal/paymentclient/adaptertest/adaptertest.go:107:21: adaptertest.Start calls exec.Cmd.Start, which eventually calls http.CanonicalHeaderKey
+      #3: internal/paymentclient/adaptertest/adaptertest.go:216:36: adaptertest.Adapter.SendCallback calls http.Client.Do
+      #4: internal/paymentclient/adaptertest/adaptertest.go:216:36: adaptertest.Adapter.SendCallback calls http.Client.Do
+      #5: internal/paymentclient/adaptertest/adaptertest.go:107:21: adaptertest.Start calls exec.Cmd.Start, which eventually calls http.Header.Del
+      #6: internal/paymentclient/adaptertest/adaptertest.go:107:21: adaptertest.Start calls exec.Cmd.Start, which eventually calls http.Header.Del
+      #7: internal/callback/callback.go:90:20: callback.Handler.ServeHTTP calls http.Header.Get
+      #8: internal/callback/callback.go:90:20: callback.Handler.ServeHTTP calls http.Header.Get
+      #9: internal/paymentclient/adaptertest/adaptertest.go:214:16: adaptertest.Adapter.SendCallback calls http.Header.Set
+      #10: internal/paymentclient/adaptertest/adaptertest.go:214:16: adaptertest.Adapter.SendCallback calls http.Header.Set
+      #11: internal/paymentclient/adaptertest/adaptertest.go:213:27: adaptertest.Adapter.SendCallback calls http.NewRequest
+      #12: internal/paymentclient/adaptertest/adaptertest.go:213:27: adaptertest.Adapter.SendCallback calls http.NewRequest
+      #13: internal/paymentclient/client.go:139:41: paymentclient.Client.do calls http.NewRequestWithContext
+      #14: internal/paymentclient/client.go:139:41: paymentclient.Client.do calls http.NewRequestWithContext
+      #15: internal/httpapi/api.go:80:12: httpapi.New calls http.ServeMux.Handle
+      #16: internal/httpapi/api.go:80:12: httpapi.New calls http.ServeMux.Handle
+      #17: internal/httpapi/api.go:77:16: httpapi.New calls http.ServeMux.HandleFunc
+      #18: internal/httpapi/api.go:77:16: httpapi.New calls http.ServeMux.HandleFunc
+      #19: cmd/orchestrator/main.go:206:44: orchestrator.run calls http.Server.ListenAndServe
+      #20: cmd/orchestrator/main.go:206:44: orchestrator.run calls http.Server.ListenAndServe
+      #21: internal/paymentclient/adaptertest/adaptertest.go:275:27: adaptertest.Record calls httptest.NewServer, which eventually calls http.Server.Serve
+      #22: internal/paymentclient/adaptertest/adaptertest.go:275:27: adaptertest.Record calls httptest.NewServer, which eventually calls http.Server.Serve
+      #23: cmd/orchestrator/main.go:220:24: orchestrator.run calls http.Server.Shutdown
+      #24: cmd/orchestrator/main.go:220:24: orchestrator.run calls http.Server.Shutdown
+      #25: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.body.Close
+      #26: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.body.Close
+      #27: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.body.Read
+      #28: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.body.Read
+      #29: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.bodyEOFSignal.Close
+      #30: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.bodyEOFSignal.Close
+      #31: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.bodyEOFSignal.Read
+      #32: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.bodyEOFSignal.Read
+      #33: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.bodyLocked.Read
+      #34: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.bodyLocked.Read
+      #35: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.bufioFlushWriter.Write
+      #36: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.bufioFlushWriter.Write
+      #37: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.cancelTimerBody.Close
+      #38: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.cancelTimerBody.Close
+      #39: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.cancelTimerBody.Read
+      #40: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.cancelTimerBody.Read
+      #41: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.checkConnErrorWriter.Write
+      #42: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.checkConnErrorWriter.Write
+      #43: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.chunkWriter.Write
+      #44: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.chunkWriter.Write
+      #45: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.connReader.Read
+      #46: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.connReader.Read
+      #47: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.expectContinueReader.Read
+      #48: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.expectContinueReader.Read
+      #49: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.gzipReader.Close
+      #50: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.gzipReader.Close
+      #51: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.gzipReader.Read
+      #52: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.gzipReader.Read
+      #53: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2ConnectionError.Error
+      #54: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2ConnectionError.Error
+      #55: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2ErrCode.String
+      #56: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2ErrCode.String
+      #57: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameHeader.String
+      #58: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameHeader.String
+      #59: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameType.String
+      #60: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameType.String
+      #61: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameWriteRequest.String
+      #62: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameWriteRequest.String
+      #63: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2GoAwayError.Error
+      #64: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2GoAwayError.Error
+      #65: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2Setting.String
+      #66: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2Setting.String
+      #67: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2SettingID.String
+      #68: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2SettingID.String
+      #69: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2StreamError.Error
+      #70: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2StreamError.Error
+      #71: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2bufferedWriterTimeoutWriter.Write
+      #72: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2bufferedWriterTimeoutWriter.Write
+      #73: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2chunkWriter.Write
+      #74: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2chunkWriter.Write
+      #75: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2connError.Error
+      #76: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2connError.Error
+      #77: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2duplicatePseudoHeaderError.Error
+      #78: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2duplicatePseudoHeaderError.Error
+      #79: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2gzipReader.Close
+      #80: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2gzipReader.Close
+      #81: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2gzipReader.Read
+      #82: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2gzipReader.Read
+      #83: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2headerFieldNameError.Error
+      #84: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2headerFieldNameError.Error
+      #85: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2headerFieldValueError.Error
+      #86: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2headerFieldValueError.Error
+      #87: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2pseudoHeaderError.Error
+      #88: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2pseudoHeaderError.Error
+      #89: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2requestBody.Read
+      #90: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2requestBody.Read
+      #91: internal/httpapi/middleware.go:82:31: httpapi.statusRecorder.Write calls http.http2responseWriter.Write
+      #92: internal/httpapi/middleware.go:82:31: httpapi.statusRecorder.Write calls http.http2responseWriter.Write
+      #93: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.http2responseWriter.WriteHeader
+      #94: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.http2responseWriter.WriteHeader
+      #95: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.http2responseWriter.WriteString
+      #96: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.http2responseWriter.WriteString
+      #97: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2stickyErrWriter.Write
+      #98: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2stickyErrWriter.Write
+      #99: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close
+      #100: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close
+      #101: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2transportResponseBody.Read
+      #102: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2transportResponseBody.Read
+      #103: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2writeData.String
+      #104: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2writeData.String
+      #105: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.loggingConn.Read
+      #106: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.loggingConn.Read
+      #107: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.loggingConn.Write
+      #108: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.loggingConn.Write
+      #109: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.maxBytesReader.Read
+      #110: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.maxBytesReader.Read
+      #111: internal/store/storetest/storetest.go:44:9: storetest.Pool calls sync.Once.Do, which eventually calls http.onceCloseListener.Close
+      #112: internal/store/storetest/storetest.go:44:9: storetest.Pool calls sync.Once.Do, which eventually calls http.onceCloseListener.Close
+      #113: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.persistConn.Read
+      #114: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.persistConn.Read
+      #115: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.persistConnWriter.ReadFrom
+      #116: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.persistConnWriter.ReadFrom
+      #117: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.persistConnWriter.Write
+      #118: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.persistConnWriter.Write
+      #119: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readTrackingBody.Read
+      #120: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readTrackingBody.Read
+      #121: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readWriteCloserBody.Read
+      #122: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readWriteCloserBody.Read
+      #123: internal/httpapi/middleware.go:82:31: httpapi.statusRecorder.Write calls http.response.Write
+      #124: internal/httpapi/middleware.go:82:31: httpapi.statusRecorder.Write calls http.response.Write
+      #125: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.response.WriteHeader
+      #126: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.response.WriteHeader
+      #127: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.transportReadFromServerError.Error
+      #128: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.transportReadFromServerError.Error
+
+Vulnerability #7: GO-2026-6610
+    HTTP/2 transport accepts malformed framing-related headers in net/http
+  More info: https://pkg.go.dev/vuln/GO-2026-6610
+  Standard library
+    Found in: net/http@go1.26.5
+    Fixed in: net/http@go1.26.9
+    Example traces found:
+      #1: internal/paymentclient/adaptertest/adaptertest.go:216:36: adaptertest.Adapter.SendCallback calls http.Client.Do
+      #2: internal/paymentclient/adaptertest/adaptertest.go:216:36: adaptertest.Adapter.SendCallback calls http.Client.Do
+      #3: internal/paymentclient/adaptertest/adaptertest.go:282:18: adaptertest.Record calls httputil.ReverseProxy.ServeHTTP, which calls http.Transport.RoundTrip
+      #4: internal/paymentclient/adaptertest/adaptertest.go:282:18: adaptertest.Record calls httputil.ReverseProxy.ServeHTTP, which calls http.Transport.RoundTrip
+
+Vulnerability #8: GO-2026-6608
+    Memory limit bypass when parsing MIME headers in net/textproto,
+    mime/multipart
+  More info: https://pkg.go.dev/vuln/GO-2026-6608
+  Standard library
+    Found in: net/textproto@go1.26.5
+    Fixed in: net/textproto@go1.26.9
+    Example traces found:
+      #1: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls textproto.Reader.ReadMIMEHeader
+
+Vulnerability #9: GO-2026-6607
+    Reject malformed ECH outer extension references in crypto/tls
+  More info: https://pkg.go.dev/vuln/GO-2026-6607
+  Standard library
+    Found in: crypto/tls@go1.26.5
+    Fixed in: crypto/tls@go1.26.9
+    Example traces found:
+      #1: cmd/orchestrator/main.go:206:44: orchestrator.run calls http.Server.ListenAndServe, which eventually calls tls.Conn.HandshakeContext
+      #2: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls tls.Conn.Read
+      #3: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close, which eventually calls tls.Conn.Write
+      #4: internal/relay/kafka.go:50:76: relay.KafkaPublisher.Ping calls kgo.Client.Ping, which eventually calls tls.Dialer.DialContext
+
+Vulnerability #10: GO-2026-6605
+    HTTP/1 client connection desynchronization after CONNECT rejection in
+    net/http
+  More info: https://pkg.go.dev/vuln/GO-2026-6605
+  Standard library
+    Found in: net/http@go1.26.5
+    Fixed in: net/http@go1.26.9
+    Example traces found:
+      #1: internal/paymentclient/adaptertest/adaptertest.go:216:36: adaptertest.Adapter.SendCallback calls http.Client.Do
+      #2: internal/paymentclient/adaptertest/adaptertest.go:282:18: adaptertest.Record calls httputil.ReverseProxy.ServeHTTP, which calls http.Transport.RoundTrip
+      #3: internal/paymentclient/adaptertest/adaptertest.go:282:18: adaptertest.Record calls httputil.ReverseProxy.ServeHTTP
+
+Vulnerability #11: GO-2026-6603
+    HTTP/2 server memory exhaustion due to Trailer headers in net/http
+  More info: https://pkg.go.dev/vuln/GO-2026-6603
+  Standard library
+    Found in: net/http@go1.26.5
+    Fixed in: net/http@go1.26.9
+    Example traces found:
+      #1: internal/paymentclient/adaptertest/adaptertest.go:107:21: adaptertest.Start calls exec.Cmd.Start, which eventually calls http.CanonicalHeaderKey
+      #2: internal/paymentclient/adaptertest/adaptertest.go:107:21: adaptertest.Start calls exec.Cmd.Start, which eventually calls http.CanonicalHeaderKey
+      #3: internal/paymentclient/adaptertest/adaptertest.go:216:36: adaptertest.Adapter.SendCallback calls http.Client.Do
+      #4: internal/paymentclient/adaptertest/adaptertest.go:216:36: adaptertest.Adapter.SendCallback calls http.Client.Do
+      #5: internal/paymentclient/adaptertest/adaptertest.go:107:21: adaptertest.Start calls exec.Cmd.Start, which eventually calls http.Header.Del
+      #6: internal/paymentclient/adaptertest/adaptertest.go:107:21: adaptertest.Start calls exec.Cmd.Start, which eventually calls http.Header.Del
+      #7: internal/callback/callback.go:90:20: callback.Handler.ServeHTTP calls http.Header.Get
+      #8: internal/callback/callback.go:90:20: callback.Handler.ServeHTTP calls http.Header.Get
+      #9: internal/paymentclient/adaptertest/adaptertest.go:214:16: adaptertest.Adapter.SendCallback calls http.Header.Set
+      #10: internal/paymentclient/adaptertest/adaptertest.go:214:16: adaptertest.Adapter.SendCallback calls http.Header.Set
+      #11: internal/paymentclient/adaptertest/adaptertest.go:213:27: adaptertest.Adapter.SendCallback calls http.NewRequest
+      #12: internal/paymentclient/adaptertest/adaptertest.go:213:27: adaptertest.Adapter.SendCallback calls http.NewRequest
+      #13: internal/paymentclient/client.go:139:41: paymentclient.Client.do calls http.NewRequestWithContext
+      #14: internal/paymentclient/client.go:139:41: paymentclient.Client.do calls http.NewRequestWithContext
+      #15: internal/httpapi/api.go:80:12: httpapi.New calls http.ServeMux.Handle
+      #16: internal/httpapi/api.go:80:12: httpapi.New calls http.ServeMux.Handle
+      #17: internal/httpapi/api.go:77:16: httpapi.New calls http.ServeMux.HandleFunc
+      #18: internal/httpapi/api.go:77:16: httpapi.New calls http.ServeMux.HandleFunc
+      #19: cmd/orchestrator/main.go:206:44: orchestrator.run calls http.Server.ListenAndServe
+      #20: cmd/orchestrator/main.go:206:44: orchestrator.run calls http.Server.ListenAndServe
+      #21: internal/paymentclient/adaptertest/adaptertest.go:275:27: adaptertest.Record calls httptest.NewServer, which eventually calls http.Server.Serve
+      #22: internal/paymentclient/adaptertest/adaptertest.go:275:27: adaptertest.Record calls httptest.NewServer, which eventually calls http.Server.Serve
+      #23: cmd/orchestrator/main.go:220:24: orchestrator.run calls http.Server.Shutdown
+      #24: cmd/orchestrator/main.go:220:24: orchestrator.run calls http.Server.Shutdown
+      #25: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.body.Close
+      #26: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.body.Close
+      #27: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.body.Read
+      #28: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.body.Read
+      #29: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.bodyEOFSignal.Close
+      #30: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.bodyEOFSignal.Close
+      #31: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.bodyEOFSignal.Read
+      #32: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.bodyEOFSignal.Read
+      #33: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.bodyLocked.Read
+      #34: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.bodyLocked.Read
+      #35: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.bufioFlushWriter.Write
+      #36: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.bufioFlushWriter.Write
+      #37: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.cancelTimerBody.Close
+      #38: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.cancelTimerBody.Close
+      #39: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.cancelTimerBody.Read
+      #40: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.cancelTimerBody.Read
+      #41: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.checkConnErrorWriter.Write
+      #42: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.checkConnErrorWriter.Write
+      #43: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.chunkWriter.Write
+      #44: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.chunkWriter.Write
+      #45: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.connReader.Read
+      #46: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.connReader.Read
+      #47: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.expectContinueReader.Read
+      #48: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.expectContinueReader.Read
+      #49: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.gzipReader.Close
+      #50: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.gzipReader.Close
+      #51: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.gzipReader.Read
+      #52: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.gzipReader.Read
+      #53: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2ConnectionError.Error
+      #54: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2ConnectionError.Error
+      #55: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2ErrCode.String
+      #56: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2ErrCode.String
+      #57: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameHeader.String
+      #58: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameHeader.String
+      #59: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameType.String
+      #60: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameType.String
+      #61: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameWriteRequest.String
+      #62: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2FrameWriteRequest.String
+      #63: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2GoAwayError.Error
+      #64: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2GoAwayError.Error
+      #65: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2Setting.String
+      #66: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2Setting.String
+      #67: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2SettingID.String
+      #68: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2SettingID.String
+      #69: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2StreamError.Error
+      #70: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2StreamError.Error
+      #71: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2bufferedWriterTimeoutWriter.Write
+      #72: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2bufferedWriterTimeoutWriter.Write
+      #73: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2chunkWriter.Write
+      #74: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2chunkWriter.Write
+      #75: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2connError.Error
+      #76: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2connError.Error
+      #77: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2duplicatePseudoHeaderError.Error
+      #78: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2duplicatePseudoHeaderError.Error
+      #79: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2gzipReader.Close
+      #80: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2gzipReader.Close
+      #81: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2gzipReader.Read
+      #82: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2gzipReader.Read
+      #83: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2headerFieldNameError.Error
+      #84: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2headerFieldNameError.Error
+      #85: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2headerFieldValueError.Error
+      #86: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2headerFieldValueError.Error
+      #87: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2pseudoHeaderError.Error
+      #88: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.http2pseudoHeaderError.Error
+      #89: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2requestBody.Read
+      #90: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2requestBody.Read
+      #91: internal/httpapi/middleware.go:82:31: httpapi.statusRecorder.Write calls http.http2responseWriter.Write
+      #92: internal/httpapi/middleware.go:82:31: httpapi.statusRecorder.Write calls http.http2responseWriter.Write
+      #93: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.http2responseWriter.WriteHeader
+      #94: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.http2responseWriter.WriteHeader
+      #95: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.http2responseWriter.WriteString
+      #96: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.http2responseWriter.WriteString
+      #97: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2stickyErrWriter.Write
+      #98: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.http2stickyErrWriter.Write
+      #99: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close
+      #100: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close
+      #101: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2transportResponseBody.Read
+      #102: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.http2transportResponseBody.Read
+      #103: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2writeData.String
+      #104: internal/relay/relay.go:170:59: relay.publishError.Error calls fmt.Sprintf, which eventually calls http.http2writeData.String
+      #105: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.loggingConn.Read
+      #106: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.loggingConn.Read
+      #107: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.loggingConn.Write
+      #108: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.loggingConn.Write
+      #109: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.maxBytesReader.Read
+      #110: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.maxBytesReader.Read
+      #111: internal/store/storetest/storetest.go:44:9: storetest.Pool calls sync.Once.Do, which eventually calls http.onceCloseListener.Close
+      #112: internal/store/storetest/storetest.go:44:9: storetest.Pool calls sync.Once.Do, which eventually calls http.onceCloseListener.Close
+      #113: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.persistConn.Read
+      #114: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls http.persistConn.Read
+      #115: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.persistConnWriter.ReadFrom
+      #116: internal/store/db.go:74:2: store.Migrate calls sql.DB.Close, which eventually calls http.persistConnWriter.ReadFrom
+      #117: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.persistConnWriter.Write
+      #118: internal/consumer/consumer.go:98:30: consumer.Consumer.Run calls kgo.Client.PollRecords, which eventually calls http.persistConnWriter.Write
+      #119: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readTrackingBody.Read
+      #120: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readTrackingBody.Read
+      #121: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readWriteCloserBody.Read
+      #122: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which calls http.readWriteCloserBody.Read
+      #123: internal/httpapi/middleware.go:82:31: httpapi.statusRecorder.Write calls http.response.Write
+      #124: internal/httpapi/middleware.go:82:31: httpapi.statusRecorder.Write calls http.response.Write
+      #125: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.response.WriteHeader
+      #126: internal/paymentclient/adaptertest/adaptertest.go:317:30: adaptertest.statusRecorder.WriteHeader calls http.response.WriteHeader
+      #127: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.transportReadFromServerError.Error
+      #128: internal/consumer/consumer.go:64:26: consumer.New calls kgo.NewClient, which eventually calls http.transportReadFromServerError.Error
+
+Vulnerability #12: GO-2026-6218
+    Avoid quadratic complexity in resolvePath in net/url
+  More info: https://pkg.go.dev/vuln/GO-2026-6218
+  Standard library
+    Found in: net/url@go1.26.5
+    Fixed in: net/url@go1.26.6
+    Example traces found:
+      #1: internal/paymentclient/adaptertest/adaptertest.go:216:36: adaptertest.Adapter.SendCallback calls http.Client.Do, which eventually calls url.URL.Parse
+
+Vulnerability #13: GO-2026-6090
+    Limit handshake messages we are willing to accept post-handshake in
+    crypto/tls
+  More info: https://pkg.go.dev/vuln/GO-2026-6090
+  Standard library
+    Found in: crypto/tls@go1.26.5
+    Fixed in: crypto/tls@go1.26.6
+    Example traces found:
+      #1: cmd/orchestrator/main.go:206:44: orchestrator.run calls http.Server.ListenAndServe, which eventually calls tls.Conn.HandshakeContext
+      #2: internal/paymentclient/adaptertest/adaptertest.go:158:21: adaptertest.Adapter.SetScenario calls io.ReadAll, which eventually calls tls.Conn.Read
+      #3: internal/paymentclient/adaptertest/adaptertest.go:220:2: adaptertest.Adapter.SendCallback calls http.http2transportResponseBody.Close, which eventually calls tls.Conn.Write
+      #4: internal/relay/kafka.go:50:76: relay.KafkaPublisher.Ping calls kgo.Client.Ping, which eventually calls tls.Dialer.DialContext
+
+Vulnerability #14: GO-2026-6089
+    Apply ReadHeaderTimeout when doing unencrypted HTTP/2 check in net/http
+  More info: https://pkg.go.dev/vuln/GO-2026-6089
+  Standard library
+    Found in: net/http@go1.26.5
+    Fixed in: net/http@go1.26.6
+    Example traces found:
+      #1: cmd/orchestrator/main.go:206:44: orchestrator.run calls http.Server.ListenAndServe
+      #2: internal/paymentclient/adaptertest/adaptertest.go:275:27: adaptertest.Record calls httptest.NewServer, which eventually calls http.Server.Serve
+
+Vulnerability #15: GO-2026-6088
+    Add recursion depth guard during decode in encoding/xml
+  More info: https://pkg.go.dev/vuln/GO-2026-6088
+  Standard library
+    Found in: encoding/xml@go1.26.5
+    Fixed in: encoding/xml@go1.26.6
+    Example traces found:
+      #1: internal/relay/relay.go:122:85: relay.Relay.lead calls pgx.connRow.Scan, which eventually calls xml.Unmarshal
+
+Vulnerability #16: GO-2026-5972
+    Enforce maximum recursion depth in encoding/asn1
+  More info: https://pkg.go.dev/vuln/GO-2026-5972
+  Standard library
+    Found in: encoding/asn1@go1.26.5
+    Fixed in: encoding/asn1@go1.26.6
+    Example traces found:
+      #1: internal/httpapi/jwt.go:71:37: httpapi.LoadPublicKey calls x509.ParsePKIXPublicKey, which calls asn1.Unmarshal
+
+Vulnerability #17: GO-2026-5026
+    Invoking failure to reject ASCII-only Punycode-encoded labels in
+    golang.org/x/net/idna
+  More info: https://pkg.go.dev/vuln/GO-2026-5026
+  Standard library
+    Found in: net/http@go1.26.5
+    Fixed in: net/http@go1.26.6
+    Example traces found:
+      #1: internal/paymentclient/adaptertest/adaptertest.go:216:36: adaptertest.Adapter.SendCallback calls http.Client.Do
+      #2: internal/paymentclient/adaptertest/adaptertest.go:282:18: adaptertest.Record calls httputil.ReverseProxy.ServeHTTP, which calls http.Transport.RoundTrip
+
+Your code is affected by 17 vulnerabilities from the Go standard library.
+This scan also found 3 vulnerabilities in packages you import and 3
+vulnerabilities in modules you require, but your code doesn't appear to call
+these vulnerabilities.
+Use '-show verbose' for more details.

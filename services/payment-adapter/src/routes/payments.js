@@ -9,8 +9,8 @@ const FIELDS = ['attemptId', 'orderId', 'amountMinor', 'currency', 'callbackUrl'
 
 // validatePaymentRequest returns [request, null] or [null, message]. Strict: exactly
 // the contract's five fields, UUID ids, a positive safe-integer amount, EGP only (the
-// one currency the system uses), and an http(s) callback URL.
-function validatePaymentRequest(body) {
+// one currency the system uses), and an http(s) callback URL on an allowed origin.
+function validatePaymentRequest(body, allowedOrigins) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return [null, 'body must be a JSON object'];
   for (const k of Object.keys(body)) if (!FIELDS.includes(k)) return [null, `unknown field ${k}`];
   for (const k of FIELDS) if (!(k in body)) return [null, `${k} is required`];
@@ -29,18 +29,30 @@ function validatePaymentRequest(body) {
     return [null, 'callbackUrl must be an http(s) URL'];
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return [null, 'callbackUrl must be an http(s) URL'];
+  if (!isAllowedOrigin(url, allowedOrigins)) return [null, 'callbackUrl origin is not allowed'];
   return [{ attemptId: attemptId.toLowerCase(), orderId: orderId.toLowerCase(), amountMinor, currency, callbackUrl }, null];
+}
+
+// isAllowedOrigin: same scheme, host and port as one configured origin, and no
+// user:password part. Without it, anyone holding the service token could make the adapter
+// connect to any host (SSRF) and hand that host a correctly signed callback.
+function isAllowedOrigin(url, allowedOrigins) {
+  if (url.username || url.password) return false;
+  const port = url.port || (url.protocol === 'https:' ? '443' : '80');
+  return allowedOrigins.some(
+    (o) => o.protocol === url.protocol && o.hostname === url.hostname.toLowerCase() && (o.port === '*' || o.port === port),
+  );
 }
 
 function hold(ms) {
   return ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
 }
 
-function paymentsRouter(service) {
+function paymentsRouter(service, config) {
   const r = express.Router();
 
   r.post('/payments', async (req, res) => {
-    const [pr, problem] = validatePaymentRequest(req.body);
+    const [pr, problem] = validatePaymentRequest(req.body, config.callbacks.allowedOrigins);
     if (problem) return sendError(res, req, 400, 'VALIDATION_FAILED', problem);
     req.orderId = pr.orderId;
     req.attemptId = pr.attemptId;

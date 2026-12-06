@@ -97,6 +97,9 @@ func Start(t testing.TB, extraEnv ...string) *Adapter {
 		"PAYMENTS_DB_PORT="+port, "LOG_LEVEL=info",
 		"PAYMENT_WORKER_INTERVAL_MS=100",
 		"PAYMENT_CALLBACK_SECRET="+CallbackSecret, "PAYMENT_CALLBACK_RETRY_BASE_MS=200", "PAYMENT_CALLBACK_INTERVAL_MS=50",
+		// test callback receivers are httptest servers on 127.0.0.1 with random ports
+		// (the adapter only accepts allowlisted callbackUrl origins, Task 25)
+		"PAYMENT_CALLBACK_ALLOWED_ORIGINS=http://127.0.0.1:*",
 	)
 	cmd.Env = append(cmd.Env, extraEnv...)
 	stdout, err := cmd.StdoutPipe()

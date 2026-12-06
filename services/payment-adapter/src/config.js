@@ -25,6 +25,10 @@
 //   PAYMENT_CALLBACK_RETRY_BASE_MS default 1000 (first back-off; doubles per try)
 //   PAYMENT_CALLBACK_MAX_BACKOFF_MS default 60000 (back-off cap; retries never stop)
 //   PAYMENT_CALLBACK_LEASE_MS    default 30000 (a claimed row is retried after this if its sender died)
+//   PAYMENT_CALLBACK_ALLOWED_ORIGINS default http://order-orchestrator:8080 (comma-separated origins a
+//                                callbackUrl may point to: scheme://host:port, port may be * for tests;
+//                                anything else is 400, so the adapter never signs a callback for, or
+//                                connects to, a host nobody configured: Task 25, attack D4)
 //   LOG_LEVEL                    default info
 
 const { SCENARIOS } = require('./scenarios/scenarioEngine');
@@ -49,6 +53,19 @@ function bool(env, name, def) {
   if (raw === 'true') return true;
   if (raw === 'false') return false;
   throw new Error(`${name} must be true or false`);
+}
+
+// parseOrigins turns "http://a:8080,http://127.0.0.1:*" into [{protocol, hostname, port}].
+// A malformed entry fails startup instead of silently allowing nothing (or everything).
+function parseOrigins(raw) {
+  const out = [];
+  for (const entry of raw.split(',').map((s) => s.trim()).filter(Boolean)) {
+    const m = /^(https?):\/\/([A-Za-z0-9.-]+):(\d{1,5}|\*)$/.exec(entry);
+    if (!m) throw new Error(`PAYMENT_CALLBACK_ALLOWED_ORIGINS: "${entry}" is not scheme://host:port (port may be *)`);
+    out.push({ protocol: `${m[1]}:`, hostname: m[2].toLowerCase(), port: m[3] });
+  }
+  if (out.length === 0) throw new Error('PAYMENT_CALLBACK_ALLOWED_ORIGINS must list at least one origin');
+  return out;
 }
 
 function loadConfig(env = process.env) {
@@ -89,6 +106,7 @@ function loadConfig(env = process.env) {
       retryBaseMs: int(env, 'PAYMENT_CALLBACK_RETRY_BASE_MS', 1000, 10, 600000),
       maxBackoffMs: int(env, 'PAYMENT_CALLBACK_MAX_BACKOFF_MS', 60000, 100, 3600000),
       leaseMs: int(env, 'PAYMENT_CALLBACK_LEASE_MS', 30000, 1000, 600000),
+      allowedOrigins: parseOrigins(str(env, 'PAYMENT_CALLBACK_ALLOWED_ORIGINS', 'http://order-orchestrator:8080')),
     },
     worker: {
       intervalMs: int(env, 'PAYMENT_WORKER_INTERVAL_MS', 500, 10, 60000),
@@ -97,4 +115,4 @@ function loadConfig(env = process.env) {
   };
 }
 
-module.exports = { loadConfig };
+module.exports = { loadConfig, parseOrigins };

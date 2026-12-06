@@ -9,6 +9,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"path"
 	"time"
 
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/cancel"
@@ -97,7 +98,23 @@ func New(d Deps) http.Handler {
 		writeError(w, r, http.StatusNotFound, codeNotFound, "no such route")
 	})
 
-	return a.withCorrelation(a.withRequestLog(a.withRecover(a.withTimeout(mux))))
+	return a.withCorrelation(a.withRequestLog(a.withRecover(a.withTimeout(canonicalPathsOnly(mux)))))
+}
+
+// canonicalPathsOnly answers 404 for a path that is not already clean ("//", "/./",
+// "/../", a trailing slash). Without it ServeMux redirects such a path with a 307, an
+// HTML body and a Location header, before any authentication: a status the contract
+// does not have, and "/orders/x/../../admin/exceptions" became a redirect to an admin
+// route (Task 25, attack A4d).
+func canonicalPathsOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		if p != "/" && (p == "" || path.Clean(p) != p) {
+			writeError(w, r, http.StatusNotFound, codeNotFound, "no such route")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 type api struct{ Deps }

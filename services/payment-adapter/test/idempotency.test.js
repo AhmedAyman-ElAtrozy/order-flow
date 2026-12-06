@@ -82,7 +82,7 @@ describe('idempotency by attemptId', () => {
   it('a different callbackUrl for the same attemptId is not a conflict (not a money field) and is ignored', async () => {
     const req = paymentRequest();
     await call(adapter.url, 'POST', '/payments', { body: req });
-    const r = await call(adapter.url, 'POST', '/payments', { body: { ...req, callbackUrl: 'http://other.example/cb' } });
+    const r = await call(adapter.url, 'POST', '/payments', { body: { ...req, callbackUrl: 'http://127.0.0.1:9/other-callback' } });
     assert.equal(r.status, 200);
     const row = await pool.query('SELECT callback_url FROM payments.payments WHERE attempt_id = $1', [req.attemptId]);
     assert.equal(row.rows[0].callback_url, req.callbackUrl);
