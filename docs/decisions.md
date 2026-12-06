@@ -802,3 +802,14 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - It is a patch release, published 2026-11-02, more than two weeks before this change, and the newest 1.26.x.
   - With it, `govulncheck` reports `No vulnerabilities found` (`G5`). The go command downloads that toolchain automatically (`GOTOOLCHAIN=auto`).
 - **Accepted, not fixed:** no Maven vulnerability scanner was run for Inventory (the NVD download does not fit in minutes); the dependency tree is listed (`G6`). Other gaps (no Kafka auth, no TLS, one JWT key, published dev ports) are in docs/security-checklist.md, "Not covered".
+
+## ADR-042: Fault injection with payments on: one scenario per run, nothing stuck, raw results
+
+- **Date:** 2026-12-06 (Task 26)
+- **A new runner, `scripts/faults.ps1`** (`dev.ps1 faults F1`), instead of more scenarios in `scenarios.ps1`. The Week 3 runner keeps the payment initiator off and its S1-S8 expectations depend on that; F1-F7 need all four services with payments on. Both share `scripts/lib/services.ps1` (PID files, logs) and `scripts/lib/invariants.ps1` (I1-I8).
+- **One scenario per invocation, services started fresh and stopped after it**, and refused below the 2.5 GB free-memory floor. On this machine a whole batch did not fit in memory.
+- **"Without data loss"**: I1-I8 PASS for the run's SKUs, plus **nothing stuck**. When idle, no order of the run is PENDING, STOCK_RESERVED, PAYMENT_PENDING or PAYMENT_UNKNOWN unless `/admin/exceptions` lists it. Idle also requires no adapter callback of the run still PENDING.
+- **F5 is scoped to the run's orders:** `published_at = NULL` on the outbox rows whose `msg_key` is one of the run's orders, in both services, as the DB admin. Resetting all rows would replay every earlier test's events without proving more. The number republished is read from the broker's end offsets (`kafka-get-offsets.sh`) before and after, and must equal the rows reset.
+- **F6 runs a second Inventory only with at least 6 GB free.** Otherwise only the two Orchestrators run, and the raw file says so with the measured free memory. The second instances are `orchestrator2` (127.0.0.1:8090) and `inventory2` (8091) in the PID-file harness: the same programs, the same database and consumer groups.
+- **The harness lowers `PAYMENT_RECONCILE_MAX_BACKOFF` to 60 s** (default 5 min), so attempts left UNKNOWN by an outage are re-checked within a minute of the recovery. This changes when a check happens, not what is checked.
+- **Raw results are committed** (`docs/faults/raw/<scenario>-run<N>.json`: evidence numbers, statuses, invariant numbers). `docs/reviews/week-5-faults.md` is generated from them by `scripts/faults-report.mjs`.
