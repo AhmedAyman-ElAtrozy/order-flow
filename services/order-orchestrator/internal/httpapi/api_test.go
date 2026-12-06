@@ -172,6 +172,37 @@ func TestMissingOrInvalidTokenIs401(t *testing.T) {
 	}
 }
 
+// Task 25 (attack F3d): a missing header, a wrong scheme and every kind of bad token
+// must give the SAME 401 body, so a caller cannot tell which check failed.
+func TestEvery401BodyIsIdentical(t *testing.T) {
+	e := newEnv(t)
+	k, other := keys(t)
+	forged := signRS256(other, map[string]string{"alg": "RS256"}, map[string]any{
+		"sub": uuid.NewString(), "role": "customer", "iss": "orderflow-api-identity", "aud": "orderflow",
+		"exp": time.Now().Add(time.Hour).Unix(),
+	})
+	expired := signRS256(k, map[string]string{"alg": "RS256"}, map[string]any{
+		"sub": uuid.NewString(), "role": "customer", "iss": "orderflow-api-identity", "aud": "orderflow",
+		"exp": time.Now().Add(-time.Hour).Unix(),
+	})
+	seen := map[string]string{}
+	for name, h := range map[string]map[string]string{
+		"no header":    nil,
+		"basic scheme": {"Authorization": "Basic YWxpY2U6eA=="},
+		"no scheme":    {"Authorization": forged},
+		"garbage":      {"Authorization": "Bearer not.a.jwt"},
+		"forged":       {"Authorization": "Bearer " + forged},
+		"expired":      {"Authorization": "Bearer " + expired},
+	} {
+		r := e.do("GET", "/orders/"+uuid.NewString(), "", h, "")
+		b := r.errBody(t)
+		seen[b.Error+"|"+b.Message] = name
+	}
+	if len(seen) != 1 {
+		t.Fatalf("401 bodies differ by cause: %v", seen)
+	}
+}
+
 func TestIdempotencyKeyMissingOrMalformedIs400(t *testing.T) {
 	e := newEnv(t)
 	_, tok := e.customer()

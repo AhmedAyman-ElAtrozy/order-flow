@@ -137,6 +137,11 @@ func (a *api) withTimeout(next http.Handler) http.Handler {
 	})
 }
 
+// msgUnauthenticated is the one 401 message, whatever failed (no header, another
+// scheme, a bad token), the same text as the gateway's. A caller cannot tell which
+// check rejected it (Task 25, attack F3d).
+const msgUnauthenticated = "missing or invalid token"
+
 // authed verifies "Authorization: Bearer <jwt>" and puts the Principal in
 // the context. Every failure is the same 401: the reason is logged, never
 // returned.
@@ -144,13 +149,14 @@ func (a *api) authed(h func(http.ResponseWriter, *http.Request, Principal)) http
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		scheme, token, ok := strings.Cut(r.Header.Get("Authorization"), " ")
 		if !ok || !strings.EqualFold(scheme, "Bearer") {
-			writeError(w, r, http.StatusUnauthorized, codeUnauthenticated, "missing bearer token")
+			a.Log.InfoContext(r.Context(), "token rejected", "reason", "no bearer token", "correlationId", CorrelationID(r.Context()))
+			writeError(w, r, http.StatusUnauthorized, codeUnauthenticated, msgUnauthenticated)
 			return
 		}
 		p, err := a.Verifier.Verify(strings.TrimSpace(token))
 		if err != nil {
 			a.Log.InfoContext(r.Context(), "token rejected", "reason", err.Error(), "correlationId", CorrelationID(r.Context()))
-			writeError(w, r, http.StatusUnauthorized, codeUnauthenticated, "invalid or expired token")
+			writeError(w, r, http.StatusUnauthorized, codeUnauthenticated, msgUnauthenticated)
 			return
 		}
 		info(r.Context()).role = p.Role
