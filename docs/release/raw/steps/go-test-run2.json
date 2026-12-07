@@ -1,0 +1,13 @@
+{
+    "name":  "go-test-run2",
+    "step":  "go-test",
+    "heavy":  false,
+    "startedAt":  "2026-12-07T22:47:53.2210344Z",
+    "freeMBBefore":  3308,
+    "minFreeMB":  2500,
+    "raw":  "go-test-run2.txt",
+    "exitCode":  0,
+    "durationS":  68.3,
+    "status":  "PASS",
+    "freeMBAfter":  3210
+}

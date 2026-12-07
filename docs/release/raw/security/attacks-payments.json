@@ -1,0 +1,481 @@
+{
+  "phase": "payments",
+  "finishedAt": "2026-12-07T21:17:26.724Z",
+  "results": [
+    {
+      "id": "D1a",
+      "phase": "payments",
+      "title": "callback without signature headers",
+      "expected": "401, nothing stored",
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D1b",
+      "phase": "payments",
+      "title": "callback signed with a wrong secret (forged)",
+      "expected": "401, nothing stored",
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D1c",
+      "phase": "payments",
+      "title": "callback correctly signed but 6 minutes old (stale)",
+      "expected": "401, nothing stored",
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D1d",
+      "phase": "payments",
+      "title": "callback correctly signed, timestamp 6 minutes in the future",
+      "expected": "401, nothing stored",
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D1e",
+      "phase": "payments",
+      "title": "signature valid for another body (status flipped after signing)",
+      "expected": "401, nothing stored",
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D1f",
+      "phase": "payments",
+      "title": "none of the rejected callbacks reached the inbox",
+      "expected": "0 inbox rows",
+      "seen": "0",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D1g",
+      "phase": "payments",
+      "title": "duplicate of the delivered callback (same providerEventId, re-signed)",
+      "expected": "200 DUPLICATE, no second effect",
+      "seen": "200 DUPLICATE",
+      "result": "PASS",
+      "evidence": "OrderConfirmed events: 1"
+    },
+    {
+      "id": "D1h",
+      "phase": "payments",
+      "title": "a correctly signed callback sent to the PUBLIC gateway",
+      "expected": "404, not forwarded",
+      "seen": "404, inbox rows 0",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D2a",
+      "phase": "payments",
+      "title": "adapter, no service token, 8 routes incl. GET",
+      "expected": "all 401",
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D2b",
+      "phase": "payments",
+      "title": "adapter, wrong service token, 8 routes incl. GET",
+      "expected": "all 401",
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D2c",
+      "phase": "payments",
+      "title": "adapter, token with one extra char, 8 routes incl. GET",
+      "expected": "all 401",
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D2d",
+      "phase": "payments",
+      "title": "adapter, token missing its last char, 8 routes incl. GET",
+      "expected": "all 401",
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D3",
+      "phase": "payments",
+      "title": "adapter admin/test API with PAYMENT_ENABLE_TEST_API off, correct token",
+      "expected": "all 404",
+      "seen": "404",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "D4",
+      "phase": "payments",
+      "title": "adapter POST /payments with a callbackUrl outside the allowed origins (5 URLs)",
+      "expected": "all 400, nothing created",
+      "seen": "400,400,400,400,400; GET -> 404",
+      "result": "PASS",
+      "evidence": ""
+    }
+  ],
+  "transportRetries": {
+    "count": 0,
+    "last": ""
+  },
+  "errorResponses": [
+    {
+      "tag": "POST 8080/internal/payment-callbacks",
+      "status": 401,
+      "text": "{\"correlationId\":\"d3f2f17e-94a7-4c02-b4c8-563766558282\",\"error\":\"UNAUTHENTICATED\",\"message\":\"invalid signature\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/internal/payment-callbacks",
+      "status": 401,
+      "text": "{\"correlationId\":\"3bc3272e-069b-49e4-a9ce-6410be5240c7\",\"error\":\"UNAUTHENTICATED\",\"message\":\"invalid signature\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/internal/payment-callbacks",
+      "status": 401,
+      "text": "{\"correlationId\":\"d24c814b-5322-44f3-9507-a97d8dd79bc1\",\"error\":\"UNAUTHENTICATED\",\"message\":\"invalid signature\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/internal/payment-callbacks",
+      "status": 401,
+      "text": "{\"correlationId\":\"ba769971-1b8a-4dc2-96f1-bd64e25cc876\",\"error\":\"UNAUTHENTICATED\",\"message\":\"invalid signature\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/internal/payment-callbacks",
+      "status": 401,
+      "text": "{\"correlationId\":\"8eb74a01-d240-41b2-a9df-e196f0731e9f\",\"error\":\"UNAUTHENTICATED\",\"message\":\"invalid signature\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/internal/payment-callbacks",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"19946629-4d10-4dcf-9607-c4aa7aabcb5a\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8083/payments",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"652646f6-17b6-4255-ac22-0f8886872f55\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/payments/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"612e1295-edba-4d4a-988e-da4def684146\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "PUT 8083/admin/scenarios/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"a7b8d6bf-d08d-493f-80e1-46b29ff6e024\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "DELETE 8083/admin/scenarios/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"0acaf143-ff0a-4624-9068-2227c9e3621d\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/admin/callbacks",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"7f070893-10d2-4cd5-b6d3-e30b26e65df3\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8083/admin/callbacks/{id}/send",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"c6c979aa-a9d8-4b83-8d80-9ab8ec78e591\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/admin/charges",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"7943a462-c8d6-4cf2-9ba6-31cd019b6fb9\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/no-such-route",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"0d115c0e-08ef-4363-b601-795eb7229d10\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8083/payments",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"26c759bd-cca5-4c98-af8e-5fca2a0e1253\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/payments/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"2937ef8a-4de8-43e6-9215-e8db959f43e5\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "PUT 8083/admin/scenarios/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"790ca50b-53d1-4d86-96c2-e5184a6478d8\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "DELETE 8083/admin/scenarios/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"148f3186-fdf0-432c-8594-9c22a5539778\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/admin/callbacks",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"2a1ed3d5-da1d-4143-a510-9f49c4f98d88\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8083/admin/callbacks/{id}/send",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"5c300a70-db51-47f2-b4c1-c44289200624\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/admin/charges",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"29955734-afb3-4a93-a224-2c354dae0ca8\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/no-such-route",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"0463df56-e5f2-4cdb-87d3-27480e1ca581\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8083/payments",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"026015d8-4347-4cee-9a79-bb224b892c62\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/payments/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"689d767f-6919-466e-a597-e5703e1ef0b0\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "PUT 8083/admin/scenarios/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"87ebc77c-4b63-40ed-b39e-24251befb2ad\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "DELETE 8083/admin/scenarios/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"26886a7f-253d-4c67-a0d5-d59df24f27d7\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/admin/callbacks",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"373b803f-e0e9-4299-9143-d11da630a85c\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8083/admin/callbacks/{id}/send",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"a100b24e-4839-431e-b3b0-963384539644\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/admin/charges",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"180fde4e-96e9-426a-be8a-ca28dde3c80a\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/no-such-route",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"589a781d-07a7-412a-bd76-307f4e00f994\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8083/payments",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"d807258c-a184-43e4-9588-c38fe57dd1e3\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/payments/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"7b0e58b2-23b6-4927-8689-5a797fe9c20c\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "PUT 8083/admin/scenarios/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"c9cf0b34-f5bc-400b-826a-d3377f01c6e5\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "DELETE 8083/admin/scenarios/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"b13db2ce-eb8d-4b28-8626-dda51038719c\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/admin/callbacks",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"5a325549-5bd6-441d-89a0-f191b58312bb\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8083/admin/callbacks/{id}/send",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"7ae303ad-6a37-4051-8aa8-8a621a4b1ed0\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/admin/charges",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"e3b4b218-f935-498d-b1b7-b88708ac7776\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/no-such-route",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid service token\",\"correlationId\":\"6c7c4794-4ae9-4dfe-a854-ad003bd445e9\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "PUT 8083/admin/scenarios/{id}",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"no such route\",\"correlationId\":\"6ab99324-6a9b-497f-8704-378947fad3b1\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "DELETE 8083/admin/scenarios/{id}",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"no such route\",\"correlationId\":\"6f17cdb9-3b2e-467f-bc27-e62afa79ce9a\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/admin/callbacks",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"no such route\",\"correlationId\":\"1dbea21e-890b-4d36-9417-b313acc48903\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8083/admin/callbacks/{id}/send",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"no such route\",\"correlationId\":\"9d86fcf5-270b-42dc-8e3d-9b7520288e6b\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/admin/charges",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"no such route\",\"correlationId\":\"76d76235-603c-4182-ae76-1fe6cff763d0\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8083/payments",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"callbackUrl origin is not allowed\",\"correlationId\":\"f0fe6c1b-1ee4-4fee-8e4a-05efb3b05234\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8083/payments",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"callbackUrl origin is not allowed\",\"correlationId\":\"89d7979c-20a8-468e-a391-853f24722dae\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8083/payments",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"callbackUrl must be an http(s) URL\",\"correlationId\":\"c28c7557-49fc-4ecb-873a-02333c85ef14\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8083/payments",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"callbackUrl must be an http(s) URL\",\"correlationId\":\"6140b957-0c4b-4c22-9698-f267c83b5b0d\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8083/payments",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"callbackUrl origin is not allowed\",\"correlationId\":\"41f2fdaa-cc52-4223-9d1e-4699c8acb67f\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8083/payments/{id}",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"no such payment\",\"correlationId\":\"e537c572-ba8a-4a39-a62a-aa035b0103cc\"}",
+      "poweredBy": null,
+      "server": null
+    }
+  ]
+}

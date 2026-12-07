@@ -1,0 +1,21 @@
+{
+    "name":  "fault-F2",
+    "step":  "fault-F2",
+    "heavy":  true,
+    "startedAt":  "2026-12-07T20:01:58.3232616Z",
+    "freeMBBefore":  4071,
+    "minFreeMB":  2500,
+    "raw":  "fault-F2.txt",
+    "exitCode":  0,
+    "durationS":  185.3,
+    "status":  "PASS",
+    "freeMBAfter":  4087,
+    "selfTests":  [
+                      {
+                          "prefix":  "SKU-F2R31-4564-",
+                          "exitCode":  1,
+                          "status":  "FAIL",
+                          "raw":  "invariants/fault-F2-SKU-F2R31-4564.txt"
+                      }
+                  ]
+}

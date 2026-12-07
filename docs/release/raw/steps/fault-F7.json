@@ -1,0 +1,21 @@
+{
+    "name":  "fault-F7",
+    "step":  "fault-F7",
+    "heavy":  true,
+    "startedAt":  "2026-12-07T20:50:35.2629812Z",
+    "freeMBBefore":  3733,
+    "minFreeMB":  2500,
+    "raw":  "fault-F7.txt",
+    "exitCode":  0,
+    "durationS":  126.6,
+    "status":  "PASS",
+    "freeMBAfter":  3675,
+    "selfTests":  [
+                      {
+                          "prefix":  "SKU-F7R31-5498-",
+                          "exitCode":  1,
+                          "status":  "FAIL",
+                          "raw":  "invariants/fault-F7-SKU-F7R31-5498.txt"
+                      }
+                  ]
+}

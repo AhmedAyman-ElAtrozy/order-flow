@@ -1,0 +1,21 @@
+{
+    "name":  "fault-F1",
+    "step":  "fault-F1",
+    "heavy":  true,
+    "startedAt":  "2026-12-07T19:50:27.3711466Z",
+    "freeMBBefore":  4224,
+    "minFreeMB":  2500,
+    "raw":  "fault-F1.txt",
+    "exitCode":  0,
+    "durationS":  307.4,
+    "status":  "PASS",
+    "freeMBAfter":  4172,
+    "selfTests":  [
+                      {
+                          "prefix":  "SKU-F1R31-127E-",
+                          "exitCode":  1,
+                          "status":  "FAIL",
+                          "raw":  "invariants/fault-F1-SKU-F1R31-127E.txt"
+                      }
+                  ]
+}

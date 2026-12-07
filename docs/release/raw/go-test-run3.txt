@@ -1,0 +1,28 @@
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/cmd/dlq	[no test files]
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/cmd/orchestrator	0.873s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/callback	38.461s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/cancel	3.448s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/config	0.120s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/consumer	60.197s
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/dlqtool	[no test files]
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/events	0.118s
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/events/contracttest	[no test files]
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/httpapi	7.330s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/intake	0.634s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/metrics	0.356s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/order	0.483s
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/paymentclient	[no test files]
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/paymentclient/adaptertest	[no test files]
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/relay	32.823s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/saga	0.288s
+-test.shuffle 1796683889838313300
+--- FAIL: TestRetentionDeletesOnlyOldPublishedOutboxRowsAndOldInboxRows (0.25s)
+    retention_test.go:85: pruned {Outbox:0 ProcessedEvents:1 CallbackInbox:1}, want >= 3 outbox (batches of 1), >= 1 of each inbox
+FAIL
+FAIL	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store	5.869s
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store/storetest	[no test files]
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/expiry	2.698s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/payment	74.471s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/reconciler	72.955s
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/retention	[no test files]
+FAIL

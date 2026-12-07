@@ -1,0 +1,30 @@
+==> F2 run 31 (free memory 4028 MB)
+    gateway not running
+    orchestrator not running
+    orchestrator2 not running
+    inventory not running
+    inventory2 not running
+    payment not running
+    started inventory pid 32208
+    started payment pid 23900
+    started orchestrator pid 15784
+{"level":"info","timestamp":"2026-12-07T20:02:08.256Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 30776
+    [PASS] I1 stock conserved  skus=5 violations=0 [initial/available+held: A=200/197+3 B=200/195+5 C=200/197+3 D=8/4+4 E=3/0+3]
+    [PASS] I2 one reservation, one answer per order  orders=20 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=20
+    [PASS] I3 outboxes drained, topic = outbox, valid envelopes  unpublished orders=0 inventory=0 topic: outboxIds=58 records=58 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=0 envelopes=58 invalid=0
+    [PASS] I4 state = history = reservation  orders=20 [reserved=0 rejected=2 cancelled=0] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0
+    [PASS] I5 inbox = distinct events handled  Order* events=38 in inventory inbox=38; Inventory* events=20 in orchestrator inbox=20; dup inbox ids (PK,sanity) inventory=0 orchestrator=0
+    [PASS] I6 confirmed = one confirmed attempt + one charge + committed  confirmed=18 violations: attemptNotOneConfirmed=0 chargesNotOne=0 reservationNotCommitted=0
+    [PASS] I7 no charge without a confirmed order  violations: cancelledWithCharge=0 chargeNotConfirmed=0; listed (charged, outcome still open)=0
+    [PASS] I8 attempts final, none INITIATING, delivered callbacks received  attempts=18 delivered callbacks=18 violations: openAttemptOnFinalOrder=0 initiating=0 deliveredNotInInbox=0 dupInboxIds(PK,sanity)=0
+    [PASS] I9 final orders with a RESERVED reservation and an unreplayed DLQ record (warning)  warnings=0 finalWithReserved=0 unreplayedDlqKeys=26
+==> F2 run 31: PASS (idle 44 s) scenarioChecks=True invariants=True nothingStuck=True
+    raw: D:\dev\order-flow\docs\faults\raw\F2-run31.json
+    killed gateway pid 30776
+    killed orchestrator pid 15784
+    orchestrator2 not running
+    killed inventory pid 32208
+    inventory2 not running
+    killed payment pid 23900
+FAULT F2: PASS

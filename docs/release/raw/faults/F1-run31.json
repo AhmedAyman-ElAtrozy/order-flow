@@ -1,0 +1,71 @@
+{
+    "scenario":  "F1",
+    "run":  31,
+    "result":  "PASS",
+    "injected":  "docker compose stop kafka at order 10 of 40; started again 120 s later",
+    "idleSeconds":  29,
+    "scenarioChecks":  true,
+    "evidence":  {
+                     "kafkaDownSeconds":  126,
+                     "gatewayAnswers":  "201 x40",
+                     "answersOtherThan201or503":  0,
+                     "outboxPeakUnpublishedOrchestrator":  31,
+                     "outboxPeakUnpublishedInventory":  0,
+                     "samePids":  true,
+                     "created":  40
+                 },
+    "statuses":  {
+                     "CONFIRMED":  33,
+                     "REJECTED_OUT_OF_STOCK/OUT_OF_STOCK":  7
+                 },
+    "nothingStuck":  {
+                         "ok":  true,
+                         "nonFinal":  0,
+                         "stuckNotPayment":  0,
+                         "paymentListed":  0,
+                         "paymentUnlisted":  0
+                     },
+    "invariants":  {
+                       "I1":  {
+                                  "ok":  true,
+                                  "numbers":  "skus=5 violations=0 [initial/available+held: A=200/177+23 B=200/177+23 C=200/192+8 D=8/0+8 E=3/0+3]"
+                              },
+                       "I2":  {
+                                  "ok":  true,
+                                  "numbers":  "orders=40 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=40"
+                              },
+                       "I3":  {
+                                  "ok":  true,
+                                  "numbers":  "unpublished orders=0 inventory=0 topic: outboxIds=113 records=114 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=1 envelopes=113 invalid=0"
+                              },
+                       "I4":  {
+                                  "ok":  true,
+                                  "numbers":  "orders=40 [reserved=0 rejected=7 cancelled=0] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0"
+                              },
+                       "I5":  {
+                                  "ok":  true,
+                                  "numbers":  "Order* events=73 in inventory inbox=73; Inventory* events=40 in orchestrator inbox=40; dup inbox ids (PK,sanity) inventory=0 orchestrator=0"
+                              },
+                       "I6":  {
+                                  "ok":  true,
+                                  "numbers":  "confirmed=33 violations: attemptNotOneConfirmed=0 chargesNotOne=0 reservationNotCommitted=0"
+                              },
+                       "I7":  {
+                                  "ok":  true,
+                                  "numbers":  "violations: cancelledWithCharge=0 chargeNotConfirmed=0; listed (charged, outcome still open)=0"
+                              },
+                       "I8":  {
+                                  "ok":  true,
+                                  "numbers":  "attempts=33 delivered callbacks=0 violations: openAttemptOnFinalOrder=0 initiating=0 deliveredNotInInbox=0 dupInboxIds(PK,sanity)=0"
+                              },
+                       "I9":  {
+                                  "ok":  true,
+                                  "numbers":  "warnings=0 finalWithReserved=0 unreplayedDlqKeys=26"
+                              }
+                   },
+    "invariantsOk":  true,
+    "prefix":  "SKU-F1R31-127E-",
+    "startedAt":  "2026-12-07T19:50:27.9319884Z",
+    "finishedAt":  "2026-12-07T19:55:33.2956826Z",
+    "freeMemoryMBAtStart":  4163
+}

@@ -1,0 +1,13 @@
+{
+    "name":  "go-gofmt",
+    "step":  "go-gofmt",
+    "heavy":  false,
+    "startedAt":  "2026-12-07T19:30:00.5476122Z",
+    "freeMBBefore":  5053,
+    "minFreeMB":  2500,
+    "raw":  "go-gofmt.txt",
+    "exitCode":  0,
+    "durationS":  0.1,
+    "status":  "PASS",
+    "freeMBAfter":  5051
+}

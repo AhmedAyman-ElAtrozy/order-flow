@@ -1,0 +1,14 @@
+==> S2 run 1 (free memory 3612 MB)
+    started inventory pid 37708
+Results: D:\dev\order-flow\.run\scenario-results-S2.md
+Write-Host : The Win32 internal error "No process is on the other end of the 
+pipe" 0xE9 occurred while getting console output buffer information. Contact 
+Microsoft Customer Support Services.
+At D:\dev\order-flow\scripts\scenarios.ps1:457 char:17
++                 Write-Host "    $result`: $msg" -ForegroundColor Red
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ResourceUnavailable: (:) [Write-Host], 
+HostException
+    + FullyQualifiedErrorId : 
+GetConsoleScreenBufferInfo,Microsoft.PowerShell.Commands.WriteHostCommand
+ 

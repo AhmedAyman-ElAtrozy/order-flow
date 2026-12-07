@@ -1,0 +1,10 @@
+{
+    "name":  "scenario-S3b",
+    "step":  "scenario-S3b",
+    "heavy":  true,
+    "startedAt":  "2026-12-07T23:33:42.2814674Z",
+    "freeMBBefore":  1734,
+    "minFreeMB":  2500,
+    "raw":  "scenario-S3b.txt",
+    "status":  "not run: memory (1734 MB free)"
+}

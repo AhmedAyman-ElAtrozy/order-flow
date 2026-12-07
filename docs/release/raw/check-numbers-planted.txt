@@ -1,0 +1,3 @@
+planted 1758.5 -> 1758.7 in a copy of the report:
+check-numbers: 178 numbers in tables, 1 WITHOUT a source in raw data:
+  line 32: 1758.7

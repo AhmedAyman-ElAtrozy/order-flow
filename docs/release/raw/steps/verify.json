@@ -1,0 +1,13 @@
+{
+    "name":  "verify",
+    "step":  "verify",
+    "heavy":  false,
+    "startedAt":  "2026-12-07T19:34:30.9722324Z",
+    "freeMBBefore":  4754,
+    "minFreeMB":  2500,
+    "raw":  "verify.txt",
+    "exitCode":  0,
+    "durationS":  36.9,
+    "status":  "PASS",
+    "freeMBAfter":  4780
+}

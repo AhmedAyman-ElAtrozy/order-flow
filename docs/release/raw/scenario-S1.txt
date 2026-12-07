@@ -1,0 +1,20 @@
+==> S1 run 1 (free memory 3749 MB)
+    started inventory pid 38812
+    started orchestrator pid 34612
+{"level":"info","timestamp":"2026-12-07T21:18:07.897Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 33052
+    consumer groups assigned after 52 s
+    killed inventory pid 38812
+    started inventory pid 31896
+    [PASS] I1 stock conserved  skus=5 violations=0 [initial/available+held: A=60/42+18 B=60/48+12 C=60/55+5 D=8/0+8 E=3/3+0]
+    [PASS] I2 one reservation, one answer per order  orders=50 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=50
+    [PASS] I3 outboxes drained, topic = outbox, valid envelopes  unpublished orders=0 inventory=0 topic: outboxIds=115 records=115 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=0 envelopes=115 invalid=0
+    [PASS] I4 state = history = reservation  orders=50 [reserved=24 rejected=18 cancelled=8] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0
+    [PASS] I5 inbox = distinct events handled  Order* events=58 in inventory inbox=58; Inventory* events=57 in orchestrator inbox=57; dup inbox ids (PK,sanity) inventory=0 orchestrator=0
+    [PASS] I6 confirmed = one confirmed attempt + one charge + committed  confirmed=0 violations: attemptNotOneConfirmed=0 chargesNotOne=0 reservationNotCommitted=0
+    [PASS] I7 no charge without a confirmed order  violations: cancelledWithCharge=0 chargeNotConfirmed=0; listed (charged, outcome still open)=0
+    [PASS] I8 attempts final, none INITIATING, delivered callbacks received  attempts=0 delivered callbacks=0 violations: openAttemptOnFinalOrder=0 initiating=0 deliveredNotInInbox=0 dupInboxIds(PK,sanity)=0
+    [PASS] I9 final orders with a RESERVED reservation and an unreplayed DLQ record (warning)  warnings=0 finalWithReserved=0 unreplayedDlqKeys=28
+==> S1 run 1: PASS (idle after 55 s) created=50 cancels=[200 x8]
+Results: D:\dev\order-flow\.run\scenario-results-S1.md
+SCENARIOS: PASS

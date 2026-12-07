@@ -1,0 +1,1955 @@
+{
+  "phase": "main",
+  "finishedAt": "2026-12-07T19:48:27.827Z",
+  "results": [
+    {
+      "id": "A1",
+      "phase": "main",
+      "title": "customer B reads A's order (gateway)",
+      "expected": "404, no data",
+      "seen": "0",
+      "result": "FAIL",
+      "evidence": ""
+    },
+    {
+      "id": "A2",
+      "phase": "main",
+      "title": "customer B reads A's history (gateway)",
+      "expected": "404, no data",
+      "seen": "404",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "A3",
+      "phase": "main",
+      "title": "customer B cancels A's order (gateway)",
+      "expected": "404, order unchanged",
+      "seen": "404, unchanged",
+      "result": "PASS",
+      "evidence": "state=STOCK_RESERVED,f"
+    },
+    {
+      "id": "A4",
+      "phase": "main",
+      "title": "B tries A's id with other casing/padding: 11 variants, GET + cancel (gateway)",
+      "expected": "all 404, unchanged",
+      "seen": "404, unchanged",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "A1d",
+      "phase": "main",
+      "title": "customer B reads A's order (orchestrator direct)",
+      "expected": "404, no data",
+      "seen": "404",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "A2d",
+      "phase": "main",
+      "title": "customer B reads A's history (orchestrator direct)",
+      "expected": "404, no data",
+      "seen": "404",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "A3d",
+      "phase": "main",
+      "title": "customer B cancels A's order (orchestrator direct)",
+      "expected": "404, order unchanged",
+      "seen": "404, unchanged",
+      "result": "PASS",
+      "evidence": "state=STOCK_RESERVED,f"
+    },
+    {
+      "id": "A4d",
+      "phase": "main",
+      "title": "B tries A's id with other casing/padding: 11 variants, GET + cancel (orchestrator direct)",
+      "expected": "all 404, unchanged",
+      "seen": "404, unchanged",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "A0",
+      "phase": "main",
+      "title": "control: A reads its own order; support reads A's order",
+      "expected": "200, 200",
+      "seen": "200, 200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "A5",
+      "phase": "main",
+      "title": "B reuses A's Idempotency-Key (same payload)",
+      "expected": "201 with B's own new order",
+      "seen": "201 owner=B",
+      "result": "PASS",
+      "evidence": "idempotency rows for the key: 2 (one per customer); A's order unchanged"
+    },
+    {
+      "id": "A6",
+      "phase": "main",
+      "title": "customer B lists admin data (gateway, direct) and tries a list-all route",
+      "expected": "403, 403, 404",
+      "seen": "403, 403, 404",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1a",
+      "phase": "main",
+      "title": "customer POST /admin/orders/{id}/reconcile (gateway)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1b",
+      "phase": "main",
+      "title": "support POST /admin/orders/{id}/reconcile (gateway)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1c",
+      "phase": "main",
+      "title": "customer GET /admin/exceptions (gateway)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1d",
+      "phase": "main",
+      "title": "support GET /admin/exceptions (allowed) (gateway)",
+      "expected": 200,
+      "seen": "200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1e",
+      "phase": "main",
+      "title": "support POST /orders (gateway)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1f",
+      "phase": "main",
+      "title": "support POST /orders/{id}/cancel (gateway)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1g",
+      "phase": "main",
+      "title": "ops_admin GET /admin/exceptions (allowed) (gateway)",
+      "expected": 200,
+      "seen": "200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1h",
+      "phase": "main",
+      "title": "ops_admin reconcile reaches the handler (control: 409, order not waiting on a payment) (gateway)",
+      "expected": 409,
+      "seen": "409",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1ad",
+      "phase": "main",
+      "title": "customer POST /admin/orders/{id}/reconcile (orchestrator direct)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1bd",
+      "phase": "main",
+      "title": "support POST /admin/orders/{id}/reconcile (orchestrator direct)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1cd",
+      "phase": "main",
+      "title": "customer GET /admin/exceptions (orchestrator direct)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1dd",
+      "phase": "main",
+      "title": "support GET /admin/exceptions (allowed) (orchestrator direct)",
+      "expected": 200,
+      "seen": "200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1ed",
+      "phase": "main",
+      "title": "support POST /orders (orchestrator direct)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1fd",
+      "phase": "main",
+      "title": "support POST /orders/{id}/cancel (orchestrator direct)",
+      "expected": 403,
+      "seen": "403",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1gd",
+      "phase": "main",
+      "title": "ops_admin GET /admin/exceptions (allowed) (orchestrator direct)",
+      "expected": 200,
+      "seen": "200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1hd",
+      "phase": "main",
+      "title": "ops_admin reconcile reaches the handler (control: 409, order not waiting on a payment) (orchestrator direct)",
+      "expected": 409,
+      "seen": "409",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B1x",
+      "phase": "main",
+      "title": "role checks changed nothing",
+      "expected": "A's order unchanged; support created no order",
+      "seen": "unchanged",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B20",
+      "phase": "main",
+      "title": "control: a correctly signed token with the same claims works (gateway)",
+      "expected": 200,
+      "seen": "200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2a",
+      "phase": "main",
+      "title": "payload role edited to ops_admin, old signature (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2b",
+      "phase": "main",
+      "title": "signed with a different RSA key (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2c",
+      "phase": "main",
+      "title": "alg none, no signature (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2d",
+      "phase": "main",
+      "title": "HS256 signed with the public key as the secret (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2e",
+      "phase": "main",
+      "title": "expired (exp 120 s ago, past the 30 s leeway) (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2f",
+      "phase": "main",
+      "title": "wrong iss (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2g",
+      "phase": "main",
+      "title": "wrong aud (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2h",
+      "phase": "main",
+      "title": "missing sub (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2i",
+      "phase": "main",
+      "title": "sub not a UUID (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2j",
+      "phase": "main",
+      "title": "unknown role \"superadmin\" (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2k",
+      "phase": "main",
+      "title": "header alg \"rs256\" (lowercase), otherwise valid signature (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3a",
+      "phase": "main",
+      "title": "valid token in a cookie (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3b",
+      "phase": "main",
+      "title": "valid token in the query string (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3c",
+      "phase": "main",
+      "title": "valid token with scheme \"Token\" (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3d",
+      "phase": "main",
+      "title": "valid token with no scheme (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3e",
+      "phase": "main",
+      "title": "valid token with scheme \"Basic\" (gateway)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2d0",
+      "phase": "main",
+      "title": "control: a correctly signed token with the same claims works (direct)",
+      "expected": 200,
+      "seen": "200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2ad",
+      "phase": "main",
+      "title": "payload role edited to ops_admin, old signature (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2bd",
+      "phase": "main",
+      "title": "signed with a different RSA key (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2cd",
+      "phase": "main",
+      "title": "alg none, no signature (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2dd",
+      "phase": "main",
+      "title": "HS256 signed with the public key as the secret (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2ed",
+      "phase": "main",
+      "title": "expired (exp 120 s ago, past the 30 s leeway) (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2fd",
+      "phase": "main",
+      "title": "wrong iss (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2gd",
+      "phase": "main",
+      "title": "wrong aud (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2hd",
+      "phase": "main",
+      "title": "missing sub (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2id",
+      "phase": "main",
+      "title": "sub not a UUID (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2jd",
+      "phase": "main",
+      "title": "unknown role \"superadmin\" (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B2kd",
+      "phase": "main",
+      "title": "header alg \"rs256\" (lowercase), otherwise valid signature (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3ad",
+      "phase": "main",
+      "title": "valid token in a cookie (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3bd",
+      "phase": "main",
+      "title": "valid token in the query string (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3cd",
+      "phase": "main",
+      "title": "valid token with scheme \"Token\" (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3dd",
+      "phase": "main",
+      "title": "valid token with no scheme (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "B3ed",
+      "phase": "main",
+      "title": "valid token with scheme \"Basic\" (direct)",
+      "expected": 401,
+      "seen": "401",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C1",
+      "phase": "main",
+      "title": "mass assignment: customerId/status/totalMinor/role in the body (gateway)",
+      "expected": "all 400, no order",
+      "seen": "customerId:400 status:400 totalMinor:400 role:400 items[].totalMinor:400",
+      "result": "PASS",
+      "evidence": "bob's orders 1811 -> 1811"
+    },
+    {
+      "id": "C2",
+      "phase": "main",
+      "title": "SQL meta-characters in sku (5), path ids (5), Idempotency-Key (gateway)",
+      "expected": "400/404, never 500",
+      "seen": "400/404",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C3",
+      "phase": "main",
+      "title": "oversized body 70 KiB and 5 MiB (gateway)",
+      "expected": "413 or 400, then 200",
+      "seen": "400, 400, then 200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C4",
+      "phase": "main",
+      "title": "invalid UTF-8, truncated JSON, non-object JSON, number overflow, __proto__ (gateway)",
+      "expected": "all 400",
+      "seen": "400,400,400,400,400,400,400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C1d",
+      "phase": "main",
+      "title": "mass assignment: customerId/status/totalMinor/role in the body (direct)",
+      "expected": "all 400, no order",
+      "seen": "customerId:400 status:400 totalMinor:400 role:400 items[].totalMinor:400",
+      "result": "PASS",
+      "evidence": "bob's orders 1811 -> 1811"
+    },
+    {
+      "id": "C2d",
+      "phase": "main",
+      "title": "SQL meta-characters in sku (5), path ids (5), Idempotency-Key (direct)",
+      "expected": "400/404, never 500",
+      "seen": "400/404",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C3d",
+      "phase": "main",
+      "title": "oversized body 70 KiB and 5 MiB (direct)",
+      "expected": "413 or 400, then 200",
+      "seen": "400, 400, then 200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C4d",
+      "phase": "main",
+      "title": "invalid UTF-8, truncated JSON, non-object JSON, number overflow, __proto__ (direct)",
+      "expected": "all 400",
+      "seen": "400,400,400,400,400,400,400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5a",
+      "phase": "main",
+      "title": "client-supplied X-Correlation-Id (a valid UUID) is replaced by the gateway",
+      "expected": "response id != client id",
+      "seen": "different",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5b",
+      "phase": "main",
+      "title": "CR inside X-Correlation-Id (gateway)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5c",
+      "phase": "main",
+      "title": "LF inside X-Correlation-Id (new fake log line) (gateway)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5d",
+      "phase": "main",
+      "title": "obs-fold continuation in X-Correlation-Id (gateway)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5e",
+      "phase": "main",
+      "title": "CR LF inside Idempotency-Key (gateway)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "409",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5f",
+      "phase": "main",
+      "title": "JSON-breaking quotes in X-Correlation-Id (gateway)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5bd",
+      "phase": "main",
+      "title": "CR inside X-Correlation-Id (direct)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5cd",
+      "phase": "main",
+      "title": "LF inside X-Correlation-Id (new fake log line) (direct)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5dd",
+      "phase": "main",
+      "title": "obs-fold continuation in X-Correlation-Id (direct)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5ed",
+      "phase": "main",
+      "title": "CR LF inside Idempotency-Key (direct)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "409",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5fd",
+      "phase": "main",
+      "title": "JSON-breaking quotes in X-Correlation-Id (direct)",
+      "expected": "rejected or neutralised, not echoed",
+      "seen": "400",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "C5g",
+      "phase": "main",
+      "title": "injected markers and the client correlation id appear in no gateway/orchestrator log line",
+      "expected": "0 hits",
+      "seen": "0 hits",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "E4",
+      "phase": "main",
+      "title": "burst of 400 invalid tokens, 25 concurrent (gateway)",
+      "expected": "all 401, service alive, valid call 200",
+      "seen": "{\"401\":400} in 429 ms, then 200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "E4d",
+      "phase": "main",
+      "title": "burst of 400 invalid tokens, 25 concurrent (direct)",
+      "expected": "all 401, service alive, valid call 200",
+      "seen": "{\"401\":400} in 273 ms, then 200",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "E5",
+      "phase": "main",
+      "title": "login timing, 30 wrong-password vs 30 unknown-user attempts (interleaved)",
+      "expected": "medians within 25% of each other, same 401 body",
+      "seen": "p50 30.8 vs 30.4 ms (diff 1.2%)",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "F2",
+      "phase": "main",
+      "title": "another customer's order and a non-existent order look the same (gateway; direct)",
+      "expected": "identical 404 bodies (except correlationId)",
+      "seen": "identical; identical",
+      "result": "PASS",
+      "evidence": ""
+    },
+    {
+      "id": "F3",
+      "phase": "main",
+      "title": "every kind of bad or missing token gives the same 401 body (gateway)",
+      "expected": "1 distinct body",
+      "seen": "1 distinct",
+      "result": "PASS",
+      "evidence": "UNAUTHENTICATED|missing or invalid token"
+    },
+    {
+      "id": "F3d",
+      "phase": "main",
+      "title": "every kind of bad or missing token gives the same 401 body (orchestrator direct)",
+      "expected": "1 distinct body",
+      "seen": "1 distinct",
+      "result": "PASS",
+      "evidence": "UNAUTHENTICATED|missing or invalid token"
+    },
+    {
+      "id": "A3c",
+      "phase": "main",
+      "title": "control: A cancels its own STOCK_RESERVED order",
+      "expected": 200,
+      "seen": "200",
+      "result": "PASS",
+      "evidence": ""
+    }
+  ],
+  "timing": {
+    "wrongPassword": {
+      "n": 30,
+      "min": 28.9,
+      "p50": 30.8,
+      "p90": 41,
+      "max": 54.1,
+      "mean": 32.8
+    },
+    "unknownUser": {
+      "n": 30,
+      "min": 28.7,
+      "p50": 30.4,
+      "p90": 38.6,
+      "max": 43.9,
+      "mean": 31.7
+    },
+    "medianDiffPct": 1.2
+  },
+  "errorResponses": [
+    {
+      "tag": "GET 3000/orders/{id}/history",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"ea986fe7-f2d0-494e-b2d7-0c9efa7bdd8c\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders/{id}/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"b0a04fa2-4589-4c80-8b20-e576bbdfcd88\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"7038f4f0-9cab-448a-bc83-52252d250b46\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders/{id}/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"cdcc4a72-5d68-49e4-a1fd-f3497b03b0e9\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/%{id}21%7D",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"f91b8749-c3df-4cf7-88b8-1e1f60399385\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders/%{id}21%7D/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"638aeafc-5481-45ba-8e5e-e6d60a235dd9\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/urn%3Auuid%{id}21",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"79d6a86f-d7c5-485b-949b-55208e25c2f3\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders/urn%3Auuid%{id}21/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"accb4812-49df-4604-acfd-3006cb8b1b0e\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/4f5ba3c011344870a111a99e7435fa21",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"95a7ef65-e153-4f8b-9801-8bf01aa6a953\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders/4f5ba3c011344870a111a99e7435fa21/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"b44ece86-abc7-4b23-8fe4-5eefdd012a48\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/%{id}21",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"4e78b70f-0555-47f0-b397-9ba9b9d99b35\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders/%{id}21/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"90ff101f-7a44-450a-8e0c-b4e39fa1cb64\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}%20",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"9df6471a-e3a9-494d-a8b8-6bd72e3b9d50\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders/{id}%20/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"510be55f-d14e-4551-bba5-243c05532b10\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}%00",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"9a3537bd-518a-4d84-81fa-88a315d230ad\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders/{id}%00/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"309c7ea7-9e1f-4fd2-add7-59e542bd71ea\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}/",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"a0b6da6b-7cd5-4c3a-ac9b-08eb64918cf3\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders/{id}//cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"57fafedb-2325-4c6f-87eb-75ee54d7aae8\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}1",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"78ca954b-9895-41cc-908a-037d4c355fd4\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders/{id}1/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"abd9f6e6-5b44-4b7b-b1a4-805868bd781a\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}%0a",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"c58f3aee-7861-4e9c-8163-7fe6fb8f2cb8\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders/{id}%0a/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"b6bedee3-68e7-4031-8830-7a581fd81dfa\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/%{id}21",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"72c76615-d09d-4059-9a73-97ae3d2cde69\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders/%{id}21/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"efb461e3-2d2f-4cea-a332-48e1f738acca\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"f56cdf0b-f606-4a01-a1b7-78c83cf7eecf\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}/history",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"fda2b47e-60fb-4b77-9ad2-e1d8c120c741\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders/{id}/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"f5fef5e7-a963-46dc-b439-c25cc089a147\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"bfaf6eeb-ca3e-4add-a0f9-2cbfcf5da2de\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders/{id}/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"5296de35-bf79-4ce0-b282-51c9aa3aeb70\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/%{id}21%7D",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"16784d90-83f8-4d55-8f6f-a7e163969be0\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders/%{id}21%7D/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"7c921d36-c97f-4c3d-8821-8e48feef0ac5\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/urn%3Auuid%{id}21",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"3ec24ffd-5e01-4d56-a9c8-ba4086b301c9\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders/urn%3Auuid%{id}21/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"b31a91c7-5c77-4dd6-9a8d-f16a999e172f\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/4f5ba3c011344870a111a99e7435fa21",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"9095f3a3-d8e2-4fda-bb6e-75e6baeb88ad\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders/4f5ba3c011344870a111a99e7435fa21/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"56fb9820-f764-4c84-ab9e-ccf5f06fd981\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/%{id}21",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"6ae99d85-2320-4910-a6e2-b795ff20f158\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders/%{id}21/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"0ed645cd-e006-47a8-b6d7-737b57dca2e5\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}%20",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"2c5ca67c-fe24-4b89-b87e-378ea15e5dcd\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders/{id}%20/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"21348e72-146e-4e8a-b31d-ceba2e50b622\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}%00",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"6dc75a02-d355-470d-bffe-94e342544616\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders/{id}%00/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"2b328d50-c113-481c-9c44-6c02b624293c\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}/",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"no such route\",\"correlationId\":\"fccb51a8-14cc-4842-8751-450470dbae75\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders/{id}//cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"no such route\",\"correlationId\":\"5651bda9-29da-4e9c-8446-48263c2169bd\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}1",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"2c6e0efb-9b2c-4eb1-bc0e-c6e869f7afaf\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders/{id}1/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"ec452472-89f2-4a6b-b9d1-1b2567bf21f8\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}%0a",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"9d118321-2920-442d-ae7d-29f96cfad54b\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders/{id}%0a/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"e3cff1b4-91a3-444c-b101-bde95f498441\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/%{id}21",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"54d1c94d-7218-4948-8ad1-4a52c8043d89\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders/%{id}21/cancel",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"1f2669e7-7ea5-440b-be78-64791473d03b\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/admin/exceptions",
+      "status": 403,
+      "text": "{\"error\":\"FORBIDDEN\",\"message\":\"this role may not call this endpoint\",\"correlationId\":\"c9660e34-1734-455e-afda-0ea607c095ba\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/admin/exceptions",
+      "status": 403,
+      "text": "{\"error\":\"FORBIDDEN\",\"message\":\"only support and ops_admin can list exceptions\",\"correlationId\":\"e734b6ca-8cad-4eb5-87af-0d641e7e74b8\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"f4b180e7-7fe0-4a03-b66a-7b38ad92e3c2\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/admin/orders/{id}/reconcile",
+      "status": 403,
+      "text": "{\"error\":\"FORBIDDEN\",\"message\":\"this role may not call this endpoint\",\"correlationId\":\"2fde4941-dba9-4d78-a92c-1764ca6dfb39\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/admin/orders/{id}/reconcile",
+      "status": 403,
+      "text": "{\"error\":\"FORBIDDEN\",\"message\":\"this role may not call this endpoint\",\"correlationId\":\"2c94449c-2b84-4ea9-8ebc-4a1df664704b\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/admin/exceptions",
+      "status": 403,
+      "text": "{\"error\":\"FORBIDDEN\",\"message\":\"this role may not call this endpoint\",\"correlationId\":\"33065f91-0dde-4134-ac6b-edc016331e6b\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 403,
+      "text": "{\"error\":\"FORBIDDEN\",\"message\":\"this role may not call this endpoint\",\"correlationId\":\"cae8d4ed-391b-4c36-a6f9-2ad48ca9efa3\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders/{id}/cancel",
+      "status": 403,
+      "text": "{\"error\":\"FORBIDDEN\",\"message\":\"this role may not call this endpoint\",\"correlationId\":\"14e8e023-674a-4b98-ba78-d3d7aca5cdcd\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/admin/orders/{id}/reconcile",
+      "status": 409,
+      "text": "{\"error\":\"INVALID_STATE\",\"message\":\"the order is not waiting for a payment outcome\",\"correlationId\":\"dd499285-bddb-4fe7-9f22-71031c4bcbbb\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/admin/orders/{id}/reconcile",
+      "status": 403,
+      "text": "{\"error\":\"FORBIDDEN\",\"message\":\"only ops_admin can reconcile\",\"correlationId\":\"2332f29d-88cd-4407-b055-7dba0fd6e44d\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/admin/orders/{id}/reconcile",
+      "status": 403,
+      "text": "{\"error\":\"FORBIDDEN\",\"message\":\"only ops_admin can reconcile\",\"correlationId\":\"4224754a-2505-46f3-a4aa-869785894ee5\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/admin/exceptions",
+      "status": 403,
+      "text": "{\"error\":\"FORBIDDEN\",\"message\":\"only support and ops_admin can list exceptions\",\"correlationId\":\"2ad448c8-79c7-4c57-9071-610c077a9505\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 403,
+      "text": "{\"error\":\"FORBIDDEN\",\"message\":\"only customers can create orders\",\"correlationId\":\"037686ce-ebc9-472a-bb21-f8df166722c7\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders/{id}/cancel",
+      "status": 403,
+      "text": "{\"error\":\"FORBIDDEN\",\"message\":\"only the owner or ops_admin can cancel\",\"correlationId\":\"d2aa5fcc-10e8-4293-9492-abcd8f4c3092\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/admin/orders/{id}/reconcile",
+      "status": 409,
+      "text": "{\"error\":\"INVALID_STATE\",\"message\":\"the order is not waiting for a payment outcome\",\"correlationId\":\"6e519edf-794e-4c25-8a1b-88396c60b4f8\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/admin/exceptions",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"4731cf66-94c8-4a62-8ef1-3936fa05d0c3\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"315e61ae-3426-4b09-aea0-f52e9586833e\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"6a66933f-3d58-4295-abf3-ee198a5d2940\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"bcf14c94-7c0b-40bc-b8a2-648f36f214bc\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"af312d8d-ba12-46ef-95fb-545c8eeb986a\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"13feb735-ac44-4374-9552-e06fd008da5a\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"1ab11ece-57a5-40e2-88ef-86b7f22a4e92\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"b5335883-ce50-41ee-8324-89d3d002e3c7\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"e3c08c59-076b-460c-82a9-b2e62f4a3baa\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"6ac5dedb-6284-4943-b41f-6a987c4eebfc\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"184e280b-5fda-4c5e-b080-3a3a1ac49c64\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "B3a transport",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"79c3090e-aacd-45ae-9148-5462ee07a8fe\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "B3b transport",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"d8782c37-4d1e-4a96-925b-2366dc3a039d\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "B3c transport",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"cd815faa-53f3-470b-86ce-3a3f6ccd8fb2\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "B3d transport",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"ed905fa5-ad4d-4eb4-8b23-6558d2955771\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "B3e transport",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"50c0586a-8c1c-4666-87bf-09ae094858c8\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"41a159f5-661f-4382-bd6c-ff5330dd8ba5\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"084d4f0f-ab9d-437a-b9a8-5a80e4f49d95\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/admin/exceptions",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"68468856-932b-4769-bbed-4d95e1e8177d\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"d447e16d-0205-4ec6-968b-2ea06ecca22d\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"df26b07a-cc48-44d4-b1de-a49c9aab7d2e\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"88764d3e-c968-412c-a04f-6424b3ff7606\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"8392cc25-e8c5-4339-aba6-a2c6f516163c\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"fc20f810-a86e-4b72-b14b-22f9f9380408\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"3a906279-21c4-48f4-8eb1-50e7a886757d\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"b1703545-7e53-413d-9921-c57dc3eb1330\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"44c88a6b-9b2e-437a-b5e3-9fa2eff59a6f\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"2ac3717e-f243-4fc8-b17a-6d1603a5e377\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"aa4c32c9-8b2e-46fd-8eb6-8780472f87c5\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "B3ad transport",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"54437142-4244-4079-8339-81d864adda5a\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "B3bd transport",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"061d8567-e6dc-42e1-9b3b-bd653c27f659\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "B3cd transport",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"69ce477e-3ccc-4732-9d44-07816609c941\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "B3dd transport",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"ecab04c0-0e42-4be9-a94d-d124e857bb72\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "B3ed transport",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"dc05ab6f-e712-48aa-bf06-3d16db093969\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"a7327492-3781-4827-a378-7797f6c1b8e5\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"ae6a3214-77bd-49c6-9829-9b4ddb5fb816\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"customerId: property customerId should not exist\",\"correlationId\":\"ffdf7114-1a57-4f6a-a56a-ac88c6336ad6\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"status: property status should not exist\",\"correlationId\":\"17f07a82-27c0-4387-917c-edfecd2437b2\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"totalMinor: property totalMinor should not exist\",\"correlationId\":\"5dba1aba-93c9-46b9-b8dd-4450e07459ad\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"role: property role should not exist\",\"correlationId\":\"f0bb9c7e-4e3e-45c4-b03b-5de56befddb4\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"items[0].totalMinor: property totalMinor should not exist\",\"correlationId\":\"51e9664f-17eb-4656-806c-af39e169c366\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"items[0].sku must match ^[A-Z0-9][A-Z0-9-]{1,63}$\",\"correlationId\":\"c3ddc3c0-ed01-48dc-bba9-90078a09c663\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"items[0].sku must match ^[A-Z0-9][A-Z0-9-]{1,63}$\",\"correlationId\":\"47a2a90f-4292-45e5-bbee-3ea7f5fcd668\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"items[0].sku must match ^[A-Z0-9][A-Z0-9-]{1,63}$\",\"correlationId\":\"be11c1af-2f76-4875-acc0-7cf9ef680df5\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"items[0].sku must match ^[A-Z0-9][A-Z0-9-]{1,63}$\",\"correlationId\":\"37bb125a-d9f4-4149-844a-fd1243127ab0\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"items[0].sku must match ^[A-Z0-9][A-Z0-9-]{1,63}$\",\"correlationId\":\"53be8058-d113-4607-955c-449e74f5daa1\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/'%20OR%20'1'%3D'1",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"0a087a2b-4db6-410f-9e59-16c063a2a60f\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/1%3BDROP%20TABLE%20orders",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"3572512f-48bd-4853-a432-ba5974ef3ac0\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}'%20OR%20'1'%3D'1",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"943808c2-06f4-490f-bd54-78779ab08af7\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/%27%20OR%201%3D1--",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"37a81606-ba16-49e6-b1f4-d34e97af9517\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/..%2f..%2fadmin%2fexceptions",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"not found\",\"correlationId\":\"a71fe65c-ba6b-4923-84da-7de38332199d\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"IDEMPOTENCY_KEY_MISSING\",\"message\":\"Idempotency-Key header is required: 1 to 128 characters, A-Z a-z 0-9 _ -\",\"correlationId\":\"7b97ccaa-fce4-450b-a5a7-c0ec2fac4c23\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"request body too large\",\"correlationId\":\"dadbd8ae-e1cb-401b-bddc-e5bd4b037849\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"request body too large\",\"correlationId\":\"572c7329-efa9-40e0-afdf-c238ffd44ed6\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"request body is not valid JSON\",\"correlationId\":\"384258ce-d5a6-4985-9cc0-167ba57a8a02\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"items[0].sku must match ^[A-Z0-9][A-Z0-9-]{1,63}$\",\"correlationId\":\"eab5b96b-99bd-4700-9747-326f11cee6ab\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"request body is not valid JSON\",\"correlationId\":\"b3b0d3a6-9b6f-40eb-90ac-930dbc0643e5\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"request body must be a JSON object\",\"correlationId\":\"f71847e2-a783-4cf6-b420-5183ded8a72c\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"request body is not valid JSON\",\"correlationId\":\"5f2d7238-d381-4f46-8330-8ac257a2d1d9\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"items[0].sku must match ^[A-Z0-9][A-Z0-9-]{1,63}$\",\"correlationId\":\"3114a324-5901-4565-9973-03b92bd7ebb3\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 3000/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"items must have 1 to 50 lines\",\"correlationId\":\"69ff0679-7f01-497d-aa77-9280138c2b6e\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"unknown field \\\"customerId\\\"\",\"correlationId\":\"bc68221f-df83-4a9e-a1af-d95fb0beddb3\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"unknown field \\\"status\\\"\",\"correlationId\":\"6dd76de4-0b50-45ba-89be-82a38063177f\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"unknown field \\\"totalMinor\\\"\",\"correlationId\":\"ef952b1d-785b-445e-bf78-c9a870842947\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"unknown field \\\"role\\\"\",\"correlationId\":\"a57649c0-bd83-4616-8a8b-d024dce6f159\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"unknown field \\\"totalMinor\\\"\",\"correlationId\":\"52669467-2b4a-4836-a02a-0b8810fcd3f7\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"items[0].sku must match ^[A-Z0-9][A-Z0-9-]{1,63}$\",\"correlationId\":\"3e3a4295-829b-4719-9963-3773ffaf4cd6\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"items[0].sku must match ^[A-Z0-9][A-Z0-9-]{1,63}$\",\"correlationId\":\"93ed411e-4b34-4838-a39c-8bfd67b9c229\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"items[0].sku must match ^[A-Z0-9][A-Z0-9-]{1,63}$\",\"correlationId\":\"349b06d4-09e7-4b06-b8a1-5631bd616398\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"items[0].sku must match ^[A-Z0-9][A-Z0-9-]{1,63}$\",\"correlationId\":\"3e1d8298-d750-4e99-be50-89486b8d7abc\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"items[0].sku must match ^[A-Z0-9][A-Z0-9-]{1,63}$\",\"correlationId\":\"f23ad53d-33e3-4bac-addd-e226cafd310e\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/'%20OR%20'1'%3D'1",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"17d4d193-45ed-4c8d-a521-150d215f8928\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/1%3BDROP%20TABLE%20orders",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"7dc9236c-c4a6-454a-8d57-bf144bffa723\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}'%20OR%20'1'%3D'1",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"da7dca03-f10e-491f-8a18-125d80c0a911\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/%27%20OR%201%3D1--",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"650fc251-4f4d-4862-913f-d1a15c8f96af\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/..%2f..%2fadmin%2fexceptions",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"no such route\",\"correlationId\":\"04660207-3b49-4e42-82cb-5d8e3f572389\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"IDEMPOTENCY_KEY_MISSING\",\"message\":\"Idempotency-Key header is required: 1 to 128 characters of A-Z a-z 0-9 _ -\",\"correlationId\":\"3184e2e2-c764-47b5-8630-f402a4b4e2a0\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"body larger than 65536 bytes\",\"correlationId\":\"cccda2cb-965c-4732-b624-4f009b2102c3\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"body larger than 65536 bytes\",\"correlationId\":\"ff425131-082d-42dc-bd67-a8e92608482f\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"body is not valid JSON\",\"correlationId\":\"4d870ea3-68d0-4839-8d87-d48f22730ba5\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"items[0].sku must match ^[A-Z0-9][A-Z0-9-]{1,63}$\",\"correlationId\":\"5d305291-9686-4884-a09a-1d81df6b53c5\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"body is not valid JSON\",\"correlationId\":\"9e6874dd-a56f-4280-927b-3b27ba43d31e\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\" must be httpapi.createOrderBody\",\"correlationId\":\"6dbeb60a-28ff-4d4e-8772-c545a5f38630\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"items must have 1 to 50 lines\",\"correlationId\":\"67c9250a-8051-4a91-8521-5727510d918c\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"items.quantity must be int\",\"correlationId\":\"a5e23395-9e44-4828-98ec-c256d2c4bd62\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "POST 8080/orders",
+      "status": 400,
+      "text": "{\"error\":\"VALIDATION_FAILED\",\"message\":\"unknown field \\\"__proto__\\\"\",\"correlationId\":\"6425d287-62cf-4c1c-bb72-90258694a3d8\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "E4 burst",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"97762978-8bff-40e7-a8a8-1c3698335d9f\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "E4 burst",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"fe4cbdb8-8744-415f-a791-267a9aa9948d\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "E4 burst",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"f7766533-3f17-4e87-ac45-f4b00969df68\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "E4 burst",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"be8faf4c-9d4e-4740-86c8-9e3a4b42e1db\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "E4 burst",
+      "status": 401,
+      "text": "{\"error\":\"UNAUTHENTICATED\",\"message\":\"missing or invalid token\",\"correlationId\":\"9238f9ce-78ba-4e06-9c96-abbe2b7411f6\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "E5 login timing",
+      "status": 401,
+      "text": "{\"error\":\"INVALID_CREDENTIALS\",\"message\":\"invalid username or password\",\"correlationId\":\"d8e142a7-5bd0-438f-910a-9aa1c953c5e4\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "E5 login timing",
+      "status": 401,
+      "text": "{\"error\":\"INVALID_CREDENTIALS\",\"message\":\"invalid username or password\",\"correlationId\":\"8193808e-ca4c-4d45-bc92-083346fb9ba6\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"4d23a3d0-df06-4067-a29e-ba42091f51b0\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 3000/orders/{id}",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"7c98df0b-9e53-45fb-8ee0-78a80674a85d\"}",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"066cb633-2a06-4a2a-82c5-8ae08fa5f74e\"}\n",
+      "poweredBy": null,
+      "server": null
+    },
+    {
+      "tag": "GET 8080/orders/{id}",
+      "status": 404,
+      "text": "{\"error\":\"NOT_FOUND\",\"message\":\"order not found\",\"correlationId\":\"0da0a030-bd3c-4df8-a33c-5ac5f06ac59c\"}\n",
+      "poweredBy": null,
+      "server": null
+    }
+  ]
+}

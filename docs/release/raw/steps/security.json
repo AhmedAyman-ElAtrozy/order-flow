@@ -1,0 +1,13 @@
+{
+    "name":  "security",
+    "step":  "security",
+    "heavy":  true,
+    "startedAt":  "2026-12-07T21:15:03.9382058Z",
+    "freeMBBefore":  3548,
+    "minFreeMB":  2500,
+    "raw":  "security.txt",
+    "exitCode":  0,
+    "durationS":  174.2,
+    "status":  "PASS",
+    "freeMBAfter":  3805
+}

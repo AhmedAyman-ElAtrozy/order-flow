@@ -1,0 +1,13 @@
+{
+    "name":  "scenarios-build",
+    "step":  "scenarios-build",
+    "heavy":  false,
+    "startedAt":  "2026-12-07T20:59:03.0229309Z",
+    "freeMBBefore":  3793,
+    "minFreeMB":  2500,
+    "raw":  "scenarios-build.txt",
+    "exitCode":  0,
+    "durationS":  35.8,
+    "status":  "PASS",
+    "freeMBAfter":  3797
+}

@@ -1,0 +1,13 @@
+{
+    "name":  "go-vet",
+    "step":  "go-vet",
+    "heavy":  false,
+    "startedAt":  "2026-12-07T19:30:01.0182174Z",
+    "freeMBBefore":  5050,
+    "minFreeMB":  2500,
+    "raw":  "go-vet.txt",
+    "exitCode":  0,
+    "durationS":  1.5,
+    "status":  "PASS",
+    "freeMBAfter":  4997
+}

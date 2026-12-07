@@ -1,0 +1,51 @@
+node: v20.19.2
+go version go1.26.11 linux/amd64
+go: downloading github.com/google/uuid v1.6.0
+go: downloading github.com/twmb/franz-go v1.22.3
+go: downloading github.com/jackc/pgx/v5 v5.13.0
+go: downloading github.com/twmb/franz-go/pkg/kadm v1.20.0
+go: downloading github.com/pressly/goose/v3 v3.30.1
+go: downloading github.com/prometheus/client_golang v1.25.0
+go: downloading github.com/prometheus/client_model v0.6.3
+go: downloading github.com/beorn7/perks v1.0.1
+go: downloading github.com/prometheus/common v0.72.0
+go: downloading github.com/prometheus/procfs v0.23.0
+go: downloading github.com/cespare/xxhash/v2 v2.3.0
+go: downloading google.golang.org/protobuf v1.36.12
+go: downloading github.com/jackc/puddle/v2 v2.2.3
+go: downloading github.com/jackc/pgpassfile v1.0.0
+go: downloading github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761
+go: downloading golang.org/x/text v0.44.0
+go: downloading github.com/sethvargo/go-retry v0.5.0
+go: downloading go.uber.org/multierr v1.11.0
+go: downloading github.com/mfridman/interpolate v0.2.0
+go: downloading golang.org/x/sync v0.25.0
+go: downloading github.com/twmb/franz-go/pkg/kmsg v1.15.1
+go: downloading github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822
+go: downloading github.com/klauspost/compress v1.20.4
+go: downloading github.com/pierrec/lz4/v4 v4.1.33
+go: downloading golang.org/x/sys v0.50.0
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/cmd/dlq	[no test files]
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/cmd/orchestrator	1.251s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/callback	18.934s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/cancel	2.982s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/config	1.029s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/consumer	55.715s
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/dlqtool	[no test files]
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/events	1.041s
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/events/contracttest	[no test files]
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/httpapi	10.392s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/intake	1.348s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/metrics	1.179s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/order	1.996s
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/paymentclient	[no test files]
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/paymentclient/adaptertest	[no test files]
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/relay	14.967s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/saga	1.040s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store	5.884s
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store/storetest	[no test files]
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/expiry	3.219s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/payment	73.936s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/reconciler	59.562s
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/retention	[no test files]
+race summary: packages ok=16 FAIL lines=0 DATA RACE reports=0

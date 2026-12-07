@@ -1,0 +1,1 @@
+check-numbers: 178 numbers in the tables of docs/release/regression-report.md, all found in docs/release/raw -> PASS

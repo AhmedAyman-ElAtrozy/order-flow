@@ -1,0 +1,13 @@
+{
+    "name":  "go-race",
+    "step":  "go-race",
+    "heavy":  true,
+    "startedAt":  "2026-12-07T22:33:08.4177466Z",
+    "freeMBBefore":  3667,
+    "minFreeMB":  2500,
+    "raw":  "go-race.txt",
+    "exitCode":  0,
+    "durationS":  195.1,
+    "status":  "PASS",
+    "freeMBAfter":  2128
+}

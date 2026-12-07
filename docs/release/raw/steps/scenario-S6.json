@@ -1,0 +1,10 @@
+{
+    "name":  "scenario-S6",
+    "step":  "scenario-S6",
+    "heavy":  true,
+    "startedAt":  "2026-12-07T23:33:42.8633501Z",
+    "freeMBBefore":  1687,
+    "minFreeMB":  2500,
+    "raw":  "scenario-S6.txt",
+    "status":  "not run: memory (1687 MB free)"
+}

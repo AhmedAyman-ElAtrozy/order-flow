@@ -1,0 +1,13 @@
+{
+    "name":  "inventory",
+    "step":  "inventory",
+    "heavy":  false,
+    "startedAt":  "2026-12-07T19:32:29.4209771Z",
+    "freeMBBefore":  4812,
+    "minFreeMB":  2500,
+    "raw":  "inventory.txt",
+    "exitCode":  0,
+    "durationS":  119.8,
+    "status":  "PASS",
+    "freeMBAfter":  4731
+}

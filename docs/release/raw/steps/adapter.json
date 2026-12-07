@@ -1,0 +1,13 @@
+{
+    "name":  "adapter",
+    "step":  "adapter",
+    "heavy":  false,
+    "startedAt":  "2026-12-07T19:31:30.5616414Z",
+    "freeMBBefore":  4866,
+    "minFreeMB":  2500,
+    "raw":  "adapter.txt",
+    "exitCode":  0,
+    "durationS":  58.5,
+    "status":  "PASS",
+    "freeMBAfter":  4816
+}

@@ -1,0 +1,21 @@
+{
+    "name":  "fault-F5",
+    "step":  "fault-F5",
+    "heavy":  true,
+    "startedAt":  "2026-12-07T20:31:23.3274233Z",
+    "freeMBBefore":  3909,
+    "minFreeMB":  2500,
+    "raw":  "fault-F5.txt",
+    "exitCode":  0,
+    "durationS":  171.9,
+    "status":  "PASS",
+    "freeMBAfter":  3874,
+    "selfTests":  [
+                      {
+                          "prefix":  "SKU-F5R31-ECDA-",
+                          "exitCode":  1,
+                          "status":  "FAIL",
+                          "raw":  "invariants/fault-F5-SKU-F5R31-ECDA.txt"
+                      }
+                  ]
+}

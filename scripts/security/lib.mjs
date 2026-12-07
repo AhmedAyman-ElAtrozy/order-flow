@@ -59,6 +59,10 @@ export function sql1(env, query) {
 // Every response with status >= 400 seen by http(), for the leakage checks.
 export const errorResponses = [];
 
+// Connection errors that mean "the pooled socket was already closed", counted when retried.
+const STALE_SOCKET = new Set(['ECONNRESET', 'UND_ERR_SOCKET', 'EPIPE']);
+export const transportRetries = { count: 0, last: '' };
+
 export async function http(method, url, { token, headers = {}, body, rawBody, tag } = {}) {
   const h = { ...headers };
   if (token) h.authorization = `Bearer ${token}`;
@@ -67,10 +71,22 @@ export async function http(method, url, { token, headers = {}, body, rawBody, ta
   else if (body !== undefined) b = JSON.stringify(body);
   if (b !== undefined && !Object.keys(h).some((k) => k.toLowerCase() === 'content-type')) h['content-type'] = 'application/json';
   let res;
-  try {
-    res = await fetch(url, { method, headers: h, body: b, redirect: 'manual', signal: AbortSignal.timeout(15000) });
-  } catch (err) {
-    return { status: 0, text: String(err?.cause?.code ?? err?.message ?? err), json: null, headers: new Headers() };
+  for (let attempt = 1; ; attempt++) {
+    try {
+      res = await fetch(url, { method, headers: h, body: b, redirect: 'manual', signal: AbortSignal.timeout(15000) });
+      break;
+    } catch (err) {
+      const code = String(err?.cause?.code ?? err?.code ?? '');
+      // Task 31: a reused keep-alive socket that the server closed at its idle timeout fails
+      // BEFORE any response byte (the server never sees the request). Retry that once; a
+      // refused connection (a real outage) or a timeout is never retried.
+      if (attempt === 1 && STALE_SOCKET.has(code)) {
+        transportRetries.count++;
+        transportRetries.last = `${method} ${url}: ${code}`;
+        continue;
+      }
+      return { status: 0, text: `${code || ''} ${err?.cause?.message ?? err?.message ?? err}`.trim(), json: null, headers: new Headers() };
+    }
   }
   const text = await res.text();
   let json = null;

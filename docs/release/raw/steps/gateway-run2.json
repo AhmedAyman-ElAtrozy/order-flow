@@ -1,0 +1,13 @@
+{
+    "name":  "gateway-run2",
+    "step":  "gateway",
+    "heavy":  false,
+    "startedAt":  "2026-12-07T22:49:02.0411401Z",
+    "freeMBBefore":  3284,
+    "minFreeMB":  2500,
+    "raw":  "gateway-run2.txt",
+    "exitCode":  0,
+    "durationS":  31.3,
+    "status":  "PASS",
+    "freeMBAfter":  3318
+}

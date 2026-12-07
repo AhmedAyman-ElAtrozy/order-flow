@@ -565,3 +565,44 @@ func TestInventoryReleasedIsAHistoryEntryOnlyOnce(t *testing.T) {
 		t.Errorf("a PENDING order got an InventoryReleased row")
 	}
 }
+
+// Task 31 (week-5-retry-dlq risk, ADR-048 replay-safety rule): once the inbox row of an applied
+// event has been PRUNED, a replay of that event is no longer a duplicate for the inbox; the
+// guarded transition must still make it a no-op (the order has moved on).
+func TestReplayAfterTheInboxRowWasPrunedChangesNothing(t *testing.T) {
+	p := storetest.Pool(t)
+	st := store.New(p)
+	k := newKafka(t)
+	o := newPendingOrder(t, p, st)
+	e1 := uuid.NewString()
+	cleanupEvents(t, p, e1)
+	rec := newRecording(st)
+
+	first := k.send(o, reserved(e1, o))
+	startConsumer(t, k, rec, nil)
+	waitFor(t, "first delivery committed", 30*time.Second, func() bool { return k.committed() == first+1 })
+	if s, _ := status(t, p, o); s != "STOCK_RESERVED" {
+		t.Fatalf("status = %s, want STOCK_RESERVED", s)
+	}
+
+	// Age only this row past any other row in the shared database, then run the real prune.
+	if _, err := p.Exec(context.Background(), `UPDATE processed_events SET processed_at = '2000-01-01T00:00:00Z' WHERE event_id = $1`, e1); err != nil {
+		t.Fatal(err)
+	}
+	n, err := st.PruneProcessedEvents(context.Background(), time.Since(time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC)), 10)
+	if err != nil || n != 1 || inInbox(t, p, e1) {
+		t.Fatalf("prune: n=%d err=%v stillInInbox=%v, want exactly this row pruned", n, err, inInbox(t, p, e1))
+	}
+
+	replay := k.send(o, reserved(e1, o)) // the same event, replayed after its inbox row is gone
+	waitFor(t, "replay committed", 30*time.Second, func() bool { return k.committed() == replay+1 })
+	if got := rec.results(e1); len(got) != 2 || got[0] != store.EventApplied || got[1] != store.EventIgnored {
+		t.Errorf("e1 results = %v, want [APPLIED IGNORED]: the guarded transition, not the inbox, stops the replay", got)
+	}
+	if s, _ := status(t, p, o); s != "STOCK_RESERVED" {
+		t.Errorf("status after replay = %s, want STOCK_RESERVED", s)
+	}
+	if h := historyRows(t, p, o, "InventoryReserved"); h != 1 {
+		t.Errorf("InventoryReserved history rows = %d, want 1", h)
+	}
+}

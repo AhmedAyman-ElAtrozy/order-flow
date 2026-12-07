@@ -1,0 +1,21 @@
+{
+    "name":  "fault-F4",
+    "step":  "fault-F4",
+    "heavy":  true,
+    "startedAt":  "2026-12-07T20:19:51.4192064Z",
+    "freeMBBefore":  3894,
+    "minFreeMB":  2500,
+    "raw":  "fault-F4.txt",
+    "exitCode":  0,
+    "durationS":  288.2,
+    "status":  "PASS",
+    "freeMBAfter":  3807,
+    "selfTests":  [
+                      {
+                          "prefix":  "SKU-F4R31-9342-",
+                          "exitCode":  1,
+                          "status":  "FAIL",
+                          "raw":  "invariants/fault-F4-SKU-F4R31-9342.txt"
+                      }
+                  ]
+}

@@ -55,26 +55,49 @@ func TestRetentionDeletesOnlyOldPublishedOutboxRowsAndOldInboxRows(t *testing.T)
 	oldPublished1, oldPublished2, oldPublished3 := retOutboxRow(t, pool, st), retOutboxRow(t, pool, st), retOutboxRow(t, pool, st)
 	recentPublished, oldUnpublished, oldQuarantined := retOutboxRow(t, pool, st), retOutboxRow(t, pool, st), retOutboxRow(t, pool, st)
 	for _, id := range []string{oldPublished1, oldPublished2, oldPublished3} {
-		pool.Exec(ctx, `UPDATE outbox SET created_at = $2, published_at = $2 WHERE event_id = $1`, id, old)
+		mustExec(t, pool, 1, `UPDATE outbox SET created_at = $2, published_at = $2 WHERE event_id = $1`, id, old)
 	}
-	pool.Exec(ctx, `UPDATE outbox SET published_at = now() WHERE event_id = $1`, recentPublished)
-	pool.Exec(ctx, `UPDATE outbox SET created_at = $2 WHERE event_id = $1`, oldUnpublished, old)
-	pool.Exec(ctx, `UPDATE outbox SET created_at = $2, failure_count = 10, quarantined_at = $2 WHERE event_id = $1`, oldQuarantined, old)
+	mustExec(t, pool, 1, `UPDATE outbox SET published_at = now() WHERE event_id = $1`, recentPublished)
+	mustExec(t, pool, 1, `UPDATE outbox SET created_at = $2 WHERE event_id = $1`, oldUnpublished, old)
+	mustExec(t, pool, 1, `UPDATE outbox SET created_at = $2, failure_count = 10, quarantined_at = $2 WHERE event_id = $1`, oldQuarantined, old)
 	t.Cleanup(func() {
 		pool.Exec(context.Background(), `UPDATE outbox SET published_at = now(), quarantined_at = NULL WHERE event_id = ANY($1)`,
 			[]string{oldUnpublished, oldQuarantined}) // never leave rows for the dev relay to send
 	})
 
 	oldInbox, recentInbox := uuid.NewString(), uuid.NewString()
-	pool.Exec(ctx, `INSERT INTO processed_events (event_id, processed_at) VALUES ($1, $2), ($3, now())`, oldInbox, old, recentInbox)
+	mustExec(t, pool, 2, `INSERT INTO processed_events (event_id, processed_at) VALUES ($1, $2), ($3, now())`, oldInbox, old, recentInbox)
 	oldCb, recentCb := uuid.NewString(), uuid.NewString()
-	pool.Exec(ctx, `INSERT INTO callback_inbox (provider_event_id, attempt_id, order_id, status, result, received_at)
+	mustExec(t, pool, 2, `INSERT INTO callback_inbox (provider_event_id, attempt_id, order_id, status, result, received_at)
 		VALUES ($1, gen_random_uuid(), gen_random_uuid(), 'CONFIRMED', 'APPLIED', $2), ($3, gen_random_uuid(), gen_random_uuid(), 'CONFIRMED', 'APPLIED', now())`,
 		oldCb, old, recentCb)
 	t.Cleanup(func() {
 		pool.Exec(context.Background(), `DELETE FROM processed_events WHERE event_id = ANY($1)`, []string{oldInbox, recentInbox})
 		pool.Exec(context.Background(), `DELETE FROM callback_inbox WHERE provider_event_id = ANY($1)`, []string{oldCb, recentCb})
 	})
+
+	// Precondition (Task 31 flaky run 3 pruned 0 outbox rows): the three rows must be prunable
+	// right before the worker runs; if something else changed them, say what.
+	rows, err := pool.Query(ctx, `SELECT event_id::text, published_at, quarantined_at IS NOT NULL FROM outbox WHERE event_id = ANY($1)`,
+		[]string{oldPublished1, oldPublished2, oldPublished3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var id string
+		var pub *time.Time
+		var q bool
+		if err := rows.Scan(&id, &pub, &q); err != nil {
+			t.Fatal(err)
+		}
+		if pub == nil || time.Since(*pub) < horizon || q {
+			t.Errorf("precondition: outbox row %s is not prunable before the run: published_at=%v quarantined=%v", id, pub, q)
+		}
+	}
+	rows.Close()
+	if t.Failed() {
+		t.FailNow()
+	}
 
 	w := retention.New(st, retention.Config{Batch: 1, OutboxAfter: horizon, InboxAfter: horizon, TopicRetention: horizon / 2}, nopLog())
 	r, err := w.RunOnce(ctx)
@@ -114,3 +137,13 @@ func TestRetentionConfigKeepsTheInboxTwiceTheTopicRetention(t *testing.T) {
 }
 
 func nopLog() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
+
+// mustExec runs one setup statement and fails the test unless it changed exactly want rows.
+// (Task 31: the setup used to ignore errors, so a flaky run could not say why nothing was pruned.)
+func mustExec(t *testing.T, pool *pgxpool.Pool, want int64, sql string, args ...any) {
+	t.Helper()
+	tag, err := pool.Exec(context.Background(), sql, args...)
+	if err != nil || tag.RowsAffected() != want {
+		t.Fatalf("setup %q: %d rows, err %v (want %d rows)", sql, tag.RowsAffected(), err, want)
+	}
+}

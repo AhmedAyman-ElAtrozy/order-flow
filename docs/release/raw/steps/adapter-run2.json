@@ -1,0 +1,13 @@
+{
+    "name":  "adapter-run2",
+    "step":  "adapter",
+    "heavy":  false,
+    "startedAt":  "2026-12-07T22:49:33.6724066Z",
+    "freeMBBefore":  3321,
+    "minFreeMB":  2500,
+    "raw":  "adapter-run2.txt",
+    "exitCode":  0,
+    "durationS":  104.7,
+    "status":  "PASS",
+    "freeMBAfter":  3401
+}

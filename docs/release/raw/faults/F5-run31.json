@@ -1,0 +1,73 @@
+{
+    "scenario":  "F5",
+    "run":  31,
+    "result":  "PASS",
+    "injected":  "UPDATE outbox SET published_at = NULL for every outbox row of the run\u0027s orders, both services (admin SQL), while idle",
+    "idleSeconds":  16,
+    "scenarioChecks":  true,
+    "evidence":  {
+                     "outboxRowsResetOrchestrator":  71,
+                     "outboxRowsResetInventory":  40,
+                     "republishedOrdersTopic":  71,
+                     "republishedInventoryTopic":  40,
+                     "snapshotIdentical":  true,
+                     "snapshotBefore":  "2b5d0866d7e53523d06e86763597ec5b|c0a77502814677146913d58872baccf6|30485e151a10ff2d493db10a620434ca|87c32a0c7afa888d28a369af39d9ac64|4ad65a5bd1feb51eb6e72bd50512fe57|31|17043|29211",
+                     "snapshotAfter":  "2b5d0866d7e53523d06e86763597ec5b|c0a77502814677146913d58872baccf6|30485e151a10ff2d493db10a620434ca|87c32a0c7afa888d28a369af39d9ac64|4ad65a5bd1feb51eb6e72bd50512fe57|31|17043|29211",
+                     "idleBeforeReplaySeconds":  16,
+                     "created":  40
+                 },
+    "statuses":  {
+                     "CONFIRMED":  31,
+                     "REJECTED_OUT_OF_STOCK/OUT_OF_STOCK":  9
+                 },
+    "nothingStuck":  {
+                         "ok":  true,
+                         "nonFinal":  0,
+                         "stuckNotPayment":  0,
+                         "paymentListed":  0,
+                         "paymentUnlisted":  0
+                     },
+    "invariants":  {
+                       "I1":  {
+                                  "ok":  true,
+                                  "numbers":  "skus=5 violations=0 [initial/available+held: A=200/180+20 B=200/184+16 C=200/193+7 D=8/4+4 E=3/0+3]"
+                              },
+                       "I2":  {
+                                  "ok":  true,
+                                  "numbers":  "orders=40 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=40"
+                              },
+                       "I3":  {
+                                  "ok":  true,
+                                  "numbers":  "unpublished orders=0 inventory=0 topic: outboxIds=111 records=222 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=111 envelopes=111 invalid=0"
+                              },
+                       "I4":  {
+                                  "ok":  true,
+                                  "numbers":  "orders=40 [reserved=0 rejected=9 cancelled=0] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0"
+                              },
+                       "I5":  {
+                                  "ok":  true,
+                                  "numbers":  "Order* events=71 in inventory inbox=71; Inventory* events=40 in orchestrator inbox=40; dup inbox ids (PK,sanity) inventory=0 orchestrator=0"
+                              },
+                       "I6":  {
+                                  "ok":  true,
+                                  "numbers":  "confirmed=31 violations: attemptNotOneConfirmed=0 chargesNotOne=0 reservationNotCommitted=0"
+                              },
+                       "I7":  {
+                                  "ok":  true,
+                                  "numbers":  "violations: cancelledWithCharge=0 chargeNotConfirmed=0; listed (charged, outcome still open)=0"
+                              },
+                       "I8":  {
+                                  "ok":  true,
+                                  "numbers":  "attempts=31 delivered callbacks=0 violations: openAttemptOnFinalOrder=0 initiating=0 deliveredNotInInbox=0 dupInboxIds(PK,sanity)=0"
+                              },
+                       "I9":  {
+                                  "ok":  true,
+                                  "numbers":  "warnings=0 finalWithReserved=0 unreplayedDlqKeys=26"
+                              }
+                   },
+    "invariantsOk":  true,
+    "prefix":  "SKU-F5R31-ECDA-",
+    "startedAt":  "2026-12-07T20:31:23.8828649Z",
+    "finishedAt":  "2026-12-07T20:34:13.6730463Z",
+    "freeMemoryMBAtStart":  3857
+}

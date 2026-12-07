@@ -108,7 +108,7 @@ if ($paid -eq 0) {
         finally { Invoke-AdminSql "INSERT INTO payments.charges (attempt_id, amount_minor, currency, charged_at) VALUES ('$att', $amt, '$cur', '$at');" | Out-Null }
         if ($f4 -contains 'I6') { Write-Host "    [PASS] a CONFIRMED order without its charge is caught by I6 (failing: $($f4 -join ','))" -ForegroundColor Green }
         else { Write-Host "    [FAIL] the removed charge of attempt $att was NOT caught" -ForegroundColor Red; $bad++ }
-    } else { Write-Host '    [FAIL] no charged CONFIRMED order in the run to tamper with' -ForegroundColor Red; $bad++ }
+    } else { Write-Host '    [SKIP] I6 tamper: no charged CONFIRMED order in this run' -ForegroundColor Yellow }
 
     # 5) I7: a charge appears for an order that is not CONFIRMED (a payment-failed CANCELLED order).
     $fa = (Invoke-AdminSql "SELECT pp.attempt_id || '|' || pp.amount_minor || '|' || pp.currency FROM payments.payments pp JOIN orders.orders o ON o.id = pp.order_id WHERE o.status = 'CANCELLED' AND pp.status = 'FAILED' AND o.id IN (SELECT order_id FROM orders.order_items WHERE sku LIKE '$Prefix%') LIMIT 1;")[0]
@@ -119,7 +119,7 @@ if ($paid -eq 0) {
         finally { Invoke-AdminSql "DELETE FROM payments.charges WHERE attempt_id = '$att';" | Out-Null }
         if ($f5 -contains 'I7') { Write-Host "    [PASS] money taken for a CANCELLED order is caught by I7 (failing: $($f5 -join ','))" -ForegroundColor Green }
         else { Write-Host "    [FAIL] the fake charge for attempt $att was NOT caught" -ForegroundColor Red; $bad++ }
-    } else { Write-Host '    [FAIL] no payment-failed CANCELLED order in the run to tamper with' -ForegroundColor Red; $bad++ }
+    } else { Write-Host '    [SKIP] I7 tamper: no payment-failed CANCELLED order in this run (all payments succeeded)' -ForegroundColor Yellow }
 
     # 6) I8: the attempt of a final order is put back to INITIATING.
     $fin = (Invoke-AdminSql "SELECT p.attempt_id || '|' || p.status FROM orders.payment_attempts p JOIN orders.orders o ON o.id = p.order_id WHERE o.status = 'CONFIRMED' AND o.id IN (SELECT order_id FROM orders.order_items WHERE sku LIKE '$Prefix%') LIMIT 1;")[0]
@@ -130,21 +130,28 @@ if ($paid -eq 0) {
         finally { Invoke-AdminSql "UPDATE orders.payment_attempts SET status = '$st' WHERE attempt_id = '$att';" | Out-Null }
         if ($f6 -contains 'I8') { Write-Host "    [PASS] a final order whose attempt is INITIATING again is caught by I8 (failing: $($f6 -join ','))" -ForegroundColor Green }
         else { Write-Host "    [FAIL] the reopened attempt $att was NOT caught" -ForegroundColor Red; $bad++ }
-    } else { Write-Host '    [FAIL] no CONFIRMED order with an attempt to tamper with' -ForegroundColor Red; $bad++ }
+    } else { Write-Host '    [SKIP] I8 tamper: no CONFIRMED order with an attempt in this run' -ForegroundColor Yellow }
 }
 
 # 7) I9 (Task 28, a warning): a CONFIRMED order's reservation is put back to RESERVED (what a
 # DLQ'd OrderConfirmed leaves) and that order is given as an unreplayed DLQ key: I9 must list it.
-$conf = (Invoke-AdminSql "SELECT r.order_id FROM inventory.reservations r JOIN orders.orders o ON o.id = r.order_id WHERE o.status = 'CONFIRMED' AND r.status = 'COMMITTED' AND o.id IN (SELECT order_id FROM orders.order_items WHERE sku LIKE '$Prefix%') LIMIT 1;")[0]
-if ($conf) {
+# A run without payments (the Week 3 scenarios) has no CONFIRMED order: the other final state,
+# a CANCELLED order with a RELEASED reservation, is tampered the same way (Task 31: this step
+# used to FAIL there instead of testing I9). Only a run with neither SKIPs.
+$pick = (Invoke-AdminSql "SELECT r.order_id || '|' || r.status FROM inventory.reservations r JOIN orders.orders o ON o.id = r.order_id WHERE ((o.status = 'CONFIRMED' AND r.status = 'COMMITTED') OR (o.status = 'CANCELLED' AND r.status = 'RELEASED')) AND o.id IN (SELECT order_id FROM orders.order_items WHERE sku LIKE '$Prefix%') ORDER BY (o.status = 'CONFIRMED') DESC LIMIT 1;")[0]
+$conf = $null
+if ($pick) { $conf, $resStatus = $pick -split '\|' }
+if (-not $conf) {
+    Write-Host '    [SKIP] I9 tamper: no final order (CONFIRMED + COMMITTED or CANCELLED + RELEASED) in this run' -ForegroundColor Yellow
+} else {
     Invoke-AdminSql "UPDATE inventory.reservations SET status = 'RESERVED' WHERE order_id = '$conf';" | Out-Null
     try { $r7 = Test-Invariants $Prefix $initial -Quiet -DlqKeysOverride @($conf) }
-    finally { Invoke-AdminSql "UPDATE inventory.reservations SET status = 'COMMITTED' WHERE order_id = '$conf';" | Out-Null }
+    finally { Invoke-AdminSql "UPDATE inventory.reservations SET status = '$resStatus' WHERE order_id = '$conf';" | Out-Null }
     $i9 = @($r7.Keys | Where-Object { $_ -like 'I9*' })[0]
     $n9 = $r7[$i9].numbers
     if ($n9 -match 'warnings=1 ' -and $n9 -match [regex]::Escape($conf)) { Write-Host "    [PASS] a final order left RESERVED with an unreplayed DLQ record is listed by I9 ($n9)" -ForegroundColor Green }
     else { Write-Host "    [FAIL] I9 did not list order $conf ($n9)" -ForegroundColor Red; $bad++ }
-} else { Write-Host '    [FAIL] no CONFIRMED order with a COMMITTED reservation to tamper with' -ForegroundColor Red; $bad++ }
+}
 
 $after = Failed (Test-Invariants $Prefix $initial -Quiet)
 if ($after.Count -eq 0) { Write-Host '    [PASS] data restored, all invariants pass again' -ForegroundColor Green }

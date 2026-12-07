@@ -1,0 +1,13 @@
+{
+    "name":  "contracts",
+    "step":  "contracts",
+    "heavy":  false,
+    "startedAt":  "2026-12-07T19:34:29.5698764Z",
+    "freeMBBefore":  4739,
+    "minFreeMB":  2500,
+    "raw":  "contracts.txt",
+    "exitCode":  0,
+    "durationS":  1,
+    "status":  "PASS",
+    "freeMBAfter":  4757
+}

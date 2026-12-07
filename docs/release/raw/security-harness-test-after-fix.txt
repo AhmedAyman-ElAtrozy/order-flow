@@ -1,0 +1,11 @@
+✔ a socket closed before any response is retried once and the real answer is recorded (50.0443ms)
+✔ a server that never answers still fails, with the transport error kept as text (7.3883ms)
+✔ a refused connection is not retried (nothing is listening) (3.4337ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 739.5462

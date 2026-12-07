@@ -1,0 +1,8 @@
+==> self-test of the invariant checker on SKU-S1R1-A7A4-
+    [PASS] +1 phantom unit on SKU-S1R1-A7A4-A is caught by I1 (failing: I1)
+    [PASS] a silently cancelled order still holding stock is caught by I4 (failing: I4)
+    [PASS] an outbox event_id that is not on the topic (and its ghost on the topic) is caught by I3 (failing: I3,I5)
+    [SKIP] I6-I8 tampers: no payment attempts in this run
+    [FAIL] no CONFIRMED order with a COMMITTED reservation to tamper with
+    [PASS] data restored, all invariants pass again
+SELF-TEST: FAIL (1)

@@ -1,0 +1,21 @@
+{
+    "name":  "fault-F6",
+    "step":  "fault-F6",
+    "heavy":  true,
+    "startedAt":  "2026-12-07T20:41:15.4513188Z",
+    "freeMBBefore":  3812,
+    "minFreeMB":  2500,
+    "raw":  "fault-F6.txt",
+    "exitCode":  0,
+    "durationS":  147,
+    "status":  "PASS",
+    "freeMBAfter":  3754,
+    "selfTests":  [
+                      {
+                          "prefix":  "SKU-F6R31-85E1-",
+                          "exitCode":  1,
+                          "status":  "FAIL",
+                          "raw":  "invariants/fault-F6-SKU-F6R31-85E1.txt"
+                      }
+                  ]
+}

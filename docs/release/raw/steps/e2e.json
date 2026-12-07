@@ -1,0 +1,21 @@
+{
+    "name":  "e2e",
+    "step":  "e2e",
+    "heavy":  true,
+    "startedAt":  "2026-12-07T19:35:08.2204942Z",
+    "freeMBBefore":  4767,
+    "minFreeMB":  2500,
+    "raw":  "e2e.txt",
+    "exitCode":  0,
+    "durationS":  329.9,
+    "status":  "PASS",
+    "freeMBAfter":  4187,
+    "selfTests":  [
+                      {
+                          "prefix":  "SKU-E2E-BFB4-",
+                          "exitCode":  0,
+                          "status":  "PASS",
+                          "raw":  "invariants/e2e-SKU-E2E-BFB4.txt"
+                      }
+                  ]
+}

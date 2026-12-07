@@ -22,7 +22,7 @@ import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import {
   ROOT, USERS, readDevEnv, sql, sql1, http, raw, errorResponses, rs256, hs256, unsigned,
-  devKeys, signCallback, sleep, waitFor,
+  devKeys, signCallback, sleep, waitFor, transportRetries,
 } from './lib.mjs';
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
@@ -74,6 +74,7 @@ const statusOf = (id) => sql1(env, `SELECT status FROM orders.orders WHERE id = 
 function save(extra = {}) {
   writeFileSync(join(OUT, `${PHASE}.json`), JSON.stringify({
     phase: PHASE, finishedAt: new Date().toISOString(), results, ...extra,
+    transportRetries: { ...transportRetries }, // Task 31: stale keep-alive sockets retried once (lib.mjs)
     errorResponses: errorResponses.map((e) => ({ ...e, text: e.text.slice(0, 400) })),
   }, null, 2));
 }

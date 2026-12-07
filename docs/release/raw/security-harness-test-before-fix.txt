@@ -1,0 +1,15 @@
+✖ scripts\security\lib.test.mjs (595.8777ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 603.5652
+
+✖ failing tests:
+
+test at scripts\security\lib.test.mjs:1:1
+✖ scripts\security\lib.test.mjs (595.8777ms)
+  'test failed'

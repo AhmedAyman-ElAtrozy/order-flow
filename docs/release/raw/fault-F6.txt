@@ -1,0 +1,32 @@
+==> F6 run 31 (free memory 3765 MB)
+    gateway not running
+    orchestrator not running
+    orchestrator2 not running
+    inventory not running
+    inventory2 not running
+    payment not running
+    started inventory pid 30324
+    started payment pid 34876
+    started orchestrator pid 11564
+{"level":"info","timestamp":"2026-12-07T20:41:26.456Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 30848
+    started orchestrator2 pid 3176
+    started inventory2 pid 38560
+    [PASS] I1 stock conserved  skus=5 violations=0 [initial/available+held: A=200/180+20 B=200/182+18 C=200/183+17 D=8/0+8 E=3/0+3]
+    [PASS] I2 one reservation, one answer per order  orders=60 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=60
+    [PASS] I3 outboxes drained, topic = outbox, valid envelopes  unpublished orders=0 inventory=0 topic: outboxIds=159 records=159 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=0 envelopes=159 invalid=0
+    [PASS] I4 state = history = reservation  orders=60 [reserved=0 rejected=21 cancelled=0] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0
+    [PASS] I5 inbox = distinct events handled  Order* events=99 in inventory inbox=99; Inventory* events=60 in orchestrator inbox=60; dup inbox ids (PK,sanity) inventory=0 orchestrator=0
+    [PASS] I6 confirmed = one confirmed attempt + one charge + committed  confirmed=39 violations: attemptNotOneConfirmed=0 chargesNotOne=0 reservationNotCommitted=0
+    [PASS] I7 no charge without a confirmed order  violations: cancelledWithCharge=0 chargeNotConfirmed=0; listed (charged, outcome still open)=0
+    [PASS] I8 attempts final, none INITIATING, delivered callbacks received  attempts=39 delivered callbacks=13 violations: openAttemptOnFinalOrder=0 initiating=0 deliveredNotInInbox=0 dupInboxIds(PK,sanity)=0
+    [PASS] I9 final orders with a RESERVED reservation and an unreplayed DLQ record (warning)  warnings=0 finalWithReserved=0 unreplayedDlqKeys=26
+==> F6 run 31: PASS (idle 25 s) scenarioChecks=True invariants=True nothingStuck=True
+    raw: D:\dev\order-flow\docs\faults\raw\F6-run31.json
+    killed gateway pid 30848
+    killed orchestrator pid 11564
+    killed orchestrator2 pid 3176
+    killed inventory pid 30324
+    killed inventory2 pid 38560
+    killed payment pid 34876
+FAULT F6: PASS

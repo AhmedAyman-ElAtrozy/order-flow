@@ -1,0 +1,21 @@
+{
+    "name":  "fault-F3",
+    "step":  "fault-F3",
+    "heavy":  true,
+    "startedAt":  "2026-12-07T20:11:21.8031369Z",
+    "freeMBBefore":  3903,
+    "minFreeMB":  2500,
+    "raw":  "fault-F3.txt",
+    "exitCode":  0,
+    "durationS":  107,
+    "status":  "PASS",
+    "freeMBAfter":  3935,
+    "selfTests":  [
+                      {
+                          "prefix":  "SKU-F3R31-CD14-",
+                          "exitCode":  1,
+                          "status":  "FAIL",
+                          "raw":  "invariants/fault-F3-SKU-F3R31-CD14.txt"
+                      }
+                  ]
+}

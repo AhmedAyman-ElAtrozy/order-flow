@@ -1,0 +1,10 @@
+==> self-test of the invariant checker on SKU-F4R31-9342-
+    [PASS] +1 phantom unit on SKU-F4R31-9342-A is caught by I1 (failing: I1)
+    [PASS] a silently cancelled order still holding stock is caught by I4 (failing: I4,I7)
+    [PASS] an outbox event_id that is not on the topic (and its ghost on the topic) is caught by I3 (failing: I3,I5)
+    [PASS] a CONFIRMED order without its charge is caught by I6 (failing: I6)
+    [FAIL] no payment-failed CANCELLED order in the run to tamper with
+    [PASS] a final order whose attempt is INITIATING again is caught by I8 (failing: I6,I8)
+    [PASS] a final order left RESERVED with an unreplayed DLQ record is listed by I9 (warnings=1 finalWithReserved=1 unreplayedDlqKeys=1 (DLQ keys given by the self-test) orders: a7c0886a-bed2-42b7-b617-426ee080d9d0)
+    [PASS] data restored, all invariants pass again
+SELF-TEST: FAIL (1)
