@@ -1,0 +1,1 @@
+check-numbers: 196 numbers in the tables of docs/perf/baseline-2026-12-07.md, all found in docs/perf/raw/{baseline} -> PASS

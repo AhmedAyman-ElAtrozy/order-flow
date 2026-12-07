@@ -153,9 +153,15 @@ SELECT payload::text FROM inventory.outbox o JOIN so ON o.msg_key = so.order_id:
     $invalid = 0
     if ($i -gt 0) {
         $files = @(Get-ChildItem $dir -Filter *.json | ForEach-Object { $_.FullName })
-        $out = & node (Join-Path $script:Root 'scripts\validate-contracts.mjs') --event @files
-        $invalid = @($out | Where-Object { $_ -match '^\s*FAIL' }).Count
-        if ($LASTEXITCODE -ne 0 -and $invalid -eq 0) { $invalid = 1 }
+        # In batches: a load-test level has thousands of events, and one command line with every
+        # path exceeds the Windows limit (Task 29 finding).
+        for ($b = 0; $b -lt $files.Count; $b += 100) {
+            $batch = $files[$b..([Math]::Min($b + 99, $files.Count - 1))]
+            $out = & node (Join-Path $script:Root 'scripts\validate-contracts.mjs') --event @batch
+            $bad = @($out | Where-Object { $_ -match '^\s*FAIL' }).Count
+            if ($LASTEXITCODE -ne 0 -and $bad -eq 0) { $bad = 1 }
+            $invalid += $bad
+        }
     }
     $ok3 = ([int]$r3[0] -eq 0 -and [int]$r3[1] -eq 0 -and $ok3topic -and $invalid -eq 0)
     Report 'I3 outboxes drained, topic = outbox, valid envelopes' $ok3 ("unpublished orders=$($r3[0]) inventory=$($r3[1]) " +
