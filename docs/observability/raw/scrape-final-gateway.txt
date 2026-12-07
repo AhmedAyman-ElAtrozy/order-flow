@@ -1,54 +1,54 @@
 # HELP gateway_process_cpu_user_seconds_total Total user CPU time spent in seconds.
 # TYPE gateway_process_cpu_user_seconds_total counter
-gateway_process_cpu_user_seconds_total 2.2969999999999997
+gateway_process_cpu_user_seconds_total 2.3909999999999996
 
 # HELP gateway_process_cpu_system_seconds_total Total system CPU time spent in seconds.
 # TYPE gateway_process_cpu_system_seconds_total counter
-gateway_process_cpu_system_seconds_total 0.8899999999999999
+gateway_process_cpu_system_seconds_total 0.9529999999999998
 
 # HELP gateway_process_cpu_seconds_total Total user and system CPU time spent in seconds.
 # TYPE gateway_process_cpu_seconds_total counter
-gateway_process_cpu_seconds_total 3.1870000000000003
+gateway_process_cpu_seconds_total 3.3440000000000003
 
 # HELP gateway_process_start_time_seconds Start time of the process since unix epoch in seconds.
 # TYPE gateway_process_start_time_seconds gauge
-gateway_process_start_time_seconds 1796593840
+gateway_process_start_time_seconds 1796651374
 
 # HELP gateway_process_resident_memory_bytes Resident memory size in bytes.
 # TYPE gateway_process_resident_memory_bytes gauge
-gateway_process_resident_memory_bytes 89698304
+gateway_process_resident_memory_bytes 89829376
 
 # HELP gateway_nodejs_eventloop_lag_seconds Lag of event loop in seconds.
 # TYPE gateway_nodejs_eventloop_lag_seconds gauge
-gateway_nodejs_eventloop_lag_seconds 0.0014778
+gateway_nodejs_eventloop_lag_seconds 0.002288
 
 # HELP gateway_nodejs_eventloop_lag_min_seconds The minimum recorded event loop delay.
 # TYPE gateway_nodejs_eventloop_lag_min_seconds gauge
-gateway_nodejs_eventloop_lag_min_seconds 0.009551872
+gateway_nodejs_eventloop_lag_min_seconds 0.010141696
 
 # HELP gateway_nodejs_eventloop_lag_max_seconds The maximum recorded event loop delay.
 # TYPE gateway_nodejs_eventloop_lag_max_seconds gauge
-gateway_nodejs_eventloop_lag_max_seconds 0.026296319
+gateway_nodejs_eventloop_lag_max_seconds 0.025280511
 
 # HELP gateway_nodejs_eventloop_lag_mean_seconds The mean of the recorded event loop delays.
 # TYPE gateway_nodejs_eventloop_lag_mean_seconds gauge
-gateway_nodejs_eventloop_lag_mean_seconds 0.015767906512038753
+gateway_nodejs_eventloop_lag_mean_seconds 0.015268914322942993
 
 # HELP gateway_nodejs_eventloop_lag_stddev_seconds The standard deviation of the recorded event loop delays.
 # TYPE gateway_nodejs_eventloop_lag_stddev_seconds gauge
-gateway_nodejs_eventloop_lag_stddev_seconds 0.002275970630540321
+gateway_nodejs_eventloop_lag_stddev_seconds 0.00041584802989930343
 
 # HELP gateway_nodejs_eventloop_lag_p50_seconds The 50th percentile of the recorded event loop delays.
 # TYPE gateway_nodejs_eventloop_lag_p50_seconds gauge
-gateway_nodejs_eventloop_lag_p50_seconds 0.015343615
+gateway_nodejs_eventloop_lag_p50_seconds 0.015278079
 
 # HELP gateway_nodejs_eventloop_lag_p90_seconds The 90th percentile of the recorded event loop delays.
 # TYPE gateway_nodejs_eventloop_lag_p90_seconds gauge
-gateway_nodejs_eventloop_lag_p90_seconds 0.018169855
+gateway_nodejs_eventloop_lag_p90_seconds 0.015605759
 
 # HELP gateway_nodejs_eventloop_lag_p99_seconds The 99th percentile of the recorded event loop delays.
 # TYPE gateway_nodejs_eventloop_lag_p99_seconds gauge
-gateway_nodejs_eventloop_lag_p99_seconds 0.024494079
+gateway_nodejs_eventloop_lag_p99_seconds 0.016277503
 
 # HELP gateway_nodejs_active_resources Number of active resources that are currently keeping the event loop alive, grouped by async resource type.
 # TYPE gateway_nodejs_active_resources gauge
@@ -79,24 +79,24 @@ gateway_nodejs_active_requests_total 0
 
 # HELP gateway_nodejs_heap_size_total_bytes Process heap size from Node.js in bytes.
 # TYPE gateway_nodejs_heap_size_total_bytes gauge
-gateway_nodejs_heap_size_total_bytes 33697792
+gateway_nodejs_heap_size_total_bytes 33435648
 
 # HELP gateway_nodejs_heap_size_used_bytes Process heap size used from Node.js in bytes.
 # TYPE gateway_nodejs_heap_size_used_bytes gauge
-gateway_nodejs_heap_size_used_bytes 31395160
+gateway_nodejs_heap_size_used_bytes 31273824
 
 # HELP gateway_nodejs_external_memory_bytes Node.js external memory size in bytes.
 # TYPE gateway_nodejs_external_memory_bytes gauge
-gateway_nodejs_external_memory_bytes 4038191
+gateway_nodejs_external_memory_bytes 4014221
 
 # HELP gateway_nodejs_heap_space_size_total_bytes Process heap space size total from Node.js in bytes.
 # TYPE gateway_nodejs_heap_space_size_total_bytes gauge
 gateway_nodejs_heap_space_size_total_bytes{space="read_only"} 0
 gateway_nodejs_heap_space_size_total_bytes{space="new"} 1048576
-gateway_nodejs_heap_space_size_total_bytes{space="old"} 25194496
+gateway_nodejs_heap_space_size_total_bytes{space="old"} 24670208
 gateway_nodejs_heap_space_size_total_bytes{space="code"} 2359296
 gateway_nodejs_heap_space_size_total_bytes{space="shared"} 0
-gateway_nodejs_heap_space_size_total_bytes{space="trusted"} 4485120
+gateway_nodejs_heap_space_size_total_bytes{space="trusted"} 4747264
 gateway_nodejs_heap_space_size_total_bytes{space="shared_trusted"} 0
 gateway_nodejs_heap_space_size_total_bytes{space="new_large_object"} 0
 gateway_nodejs_heap_space_size_total_bytes{space="large_object"} 446464
@@ -108,11 +108,11 @@ gateway_nodejs_heap_space_size_total_bytes{space="trusted_large_object"} 0
 # HELP gateway_nodejs_heap_space_size_used_bytes Process heap space size used from Node.js in bytes.
 # TYPE gateway_nodejs_heap_space_size_used_bytes gauge
 gateway_nodejs_heap_space_size_used_bytes{space="read_only"} 0
-gateway_nodejs_heap_space_size_used_bytes{space="new"} 536656
-gateway_nodejs_heap_space_size_used_bytes{space="old"} 24141600
-gateway_nodejs_heap_space_size_used_bytes{space="code"} 2154496
+gateway_nodejs_heap_space_size_used_bytes{space="new"} 550064
+gateway_nodejs_heap_space_size_used_bytes{space="old"} 24057104
+gateway_nodejs_heap_space_size_used_bytes{space="code"} 2135936
 gateway_nodejs_heap_space_size_used_bytes{space="shared"} 0
-gateway_nodejs_heap_space_size_used_bytes{space="trusted"} 3962920
+gateway_nodejs_heap_space_size_used_bytes{space="trusted"} 3931232
 gateway_nodejs_heap_space_size_used_bytes{space="shared_trusted"} 0
 gateway_nodejs_heap_space_size_used_bytes{space="new_large_object"} 0
 gateway_nodejs_heap_space_size_used_bytes{space="large_object"} 439776
@@ -124,11 +124,11 @@ gateway_nodejs_heap_space_size_used_bytes{space="trusted_large_object"} 0
 # HELP gateway_nodejs_heap_space_size_available_bytes Process heap space size available from Node.js in bytes.
 # TYPE gateway_nodejs_heap_space_size_available_bytes gauge
 gateway_nodejs_heap_space_size_available_bytes{space="read_only"} 0
-gateway_nodejs_heap_space_size_available_bytes{space="new"} 511856
-gateway_nodejs_heap_space_size_available_bytes{space="old"} 1005168
-gateway_nodejs_heap_space_size_available_bytes{space="code"} 204512
+gateway_nodejs_heap_space_size_available_bytes{space="new"} 498448
+gateway_nodejs_heap_space_size_available_bytes{space="old"} 549240
+gateway_nodejs_heap_space_size_available_bytes{space="code"} 223072
 gateway_nodejs_heap_space_size_available_bytes{space="shared"} 0
-gateway_nodejs_heap_space_size_available_bytes{space="trusted"} 521128
+gateway_nodejs_heap_space_size_available_bytes{space="trusted"} 814512
 gateway_nodejs_heap_space_size_available_bytes{space="shared_trusted"} 0
 gateway_nodejs_heap_space_size_available_bytes{space="new_large_object"} 1048576
 gateway_nodejs_heap_space_size_available_bytes{space="large_object"} 0
@@ -143,15 +143,15 @@ gateway_nodejs_version_info{version="v24.12.0",major="24",minor="12",patch="0"} 
 
 # HELP gateway_nodejs_gc_duration_seconds Garbage collection duration by kind, one of major, minor, incremental or weakcb.
 # TYPE gateway_nodejs_gc_duration_seconds histogram
-gateway_nodejs_gc_duration_seconds_bucket{le="0.001",kind="minor"} 24
-gateway_nodejs_gc_duration_seconds_bucket{le="0.01",kind="minor"} 25
-gateway_nodejs_gc_duration_seconds_bucket{le="0.1",kind="minor"} 25
-gateway_nodejs_gc_duration_seconds_bucket{le="1",kind="minor"} 25
-gateway_nodejs_gc_duration_seconds_bucket{le="2",kind="minor"} 25
-gateway_nodejs_gc_duration_seconds_bucket{le="5",kind="minor"} 25
-gateway_nodejs_gc_duration_seconds_bucket{le="+Inf",kind="minor"} 25
-gateway_nodejs_gc_duration_seconds_sum{kind="minor"} 0.011176399886608126
-gateway_nodejs_gc_duration_seconds_count{kind="minor"} 25
+gateway_nodejs_gc_duration_seconds_bucket{le="0.001",kind="minor"} 18
+gateway_nodejs_gc_duration_seconds_bucket{le="0.01",kind="minor"} 18
+gateway_nodejs_gc_duration_seconds_bucket{le="0.1",kind="minor"} 18
+gateway_nodejs_gc_duration_seconds_bucket{le="1",kind="minor"} 18
+gateway_nodejs_gc_duration_seconds_bucket{le="2",kind="minor"} 18
+gateway_nodejs_gc_duration_seconds_bucket{le="5",kind="minor"} 18
+gateway_nodejs_gc_duration_seconds_bucket{le="+Inf",kind="minor"} 18
+gateway_nodejs_gc_duration_seconds_sum{kind="minor"} 0.008470300436019897
+gateway_nodejs_gc_duration_seconds_count{kind="minor"} 18
 gateway_nodejs_gc_duration_seconds_bucket{le="0.001",kind="major"} 0
 gateway_nodejs_gc_duration_seconds_bucket{le="0.01",kind="major"} 3
 gateway_nodejs_gc_duration_seconds_bucket{le="0.1",kind="major"} 3
@@ -159,7 +159,7 @@ gateway_nodejs_gc_duration_seconds_bucket{le="1",kind="major"} 3
 gateway_nodejs_gc_duration_seconds_bucket{le="2",kind="major"} 3
 gateway_nodejs_gc_duration_seconds_bucket{le="5",kind="major"} 3
 gateway_nodejs_gc_duration_seconds_bucket{le="+Inf",kind="major"} 3
-gateway_nodejs_gc_duration_seconds_sum{kind="major"} 0.012784900069236757
+gateway_nodejs_gc_duration_seconds_sum{kind="major"} 0.015341099977493286
 gateway_nodejs_gc_duration_seconds_count{kind="major"} 3
 gateway_nodejs_gc_duration_seconds_bucket{le="0.001",kind="incremental"} 2
 gateway_nodejs_gc_duration_seconds_bucket{le="0.01",kind="incremental"} 2
@@ -168,7 +168,7 @@ gateway_nodejs_gc_duration_seconds_bucket{le="1",kind="incremental"} 2
 gateway_nodejs_gc_duration_seconds_bucket{le="2",kind="incremental"} 2
 gateway_nodejs_gc_duration_seconds_bucket{le="5",kind="incremental"} 2
 gateway_nodejs_gc_duration_seconds_bucket{le="+Inf",kind="incremental"} 2
-gateway_nodejs_gc_duration_seconds_sum{kind="incremental"} 0.0009134999513626099
+gateway_nodejs_gc_duration_seconds_sum{kind="incremental"} 0.0013015999794006349
 gateway_nodejs_gc_duration_seconds_count{kind="incremental"} 2
 
 # HELP gateway_http_requests_total HTTP requests by route template, method and status class.
@@ -183,7 +183,7 @@ gateway_http_requests_total{route="/admin/orders/:id/reconcile",method="POST",st
 
 # HELP gateway_http_request_duration_seconds HTTP request duration by route template, method and status class.
 # TYPE gateway_http_request_duration_seconds histogram
-gateway_http_request_duration_seconds_bucket{le="0.005",route="/orders/:id",method="GET",status_class="4xx"} 1
+gateway_http_request_duration_seconds_bucket{le="0.005",route="/orders/:id",method="GET",status_class="4xx"} 0
 gateway_http_request_duration_seconds_bucket{le="0.01",route="/orders/:id",method="GET",status_class="4xx"} 1
 gateway_http_request_duration_seconds_bucket{le="0.025",route="/orders/:id",method="GET",status_class="4xx"} 1
 gateway_http_request_duration_seconds_bucket{le="0.05",route="/orders/:id",method="GET",status_class="4xx"} 1
@@ -194,12 +194,12 @@ gateway_http_request_duration_seconds_bucket{le="1",route="/orders/:id",method="
 gateway_http_request_duration_seconds_bucket{le="2.5",route="/orders/:id",method="GET",status_class="4xx"} 1
 gateway_http_request_duration_seconds_bucket{le="5",route="/orders/:id",method="GET",status_class="4xx"} 1
 gateway_http_request_duration_seconds_bucket{le="+Inf",route="/orders/:id",method="GET",status_class="4xx"} 1
-gateway_http_request_duration_seconds_sum{route="/orders/:id",method="GET",status_class="4xx"} 0.0040194
+gateway_http_request_duration_seconds_sum{route="/orders/:id",method="GET",status_class="4xx"} 0.0071021999999999995
 gateway_http_request_duration_seconds_count{route="/orders/:id",method="GET",status_class="4xx"} 1
 gateway_http_request_duration_seconds_bucket{le="0.005",route="/auth/login",method="POST",status_class="2xx"} 0
 gateway_http_request_duration_seconds_bucket{le="0.01",route="/auth/login",method="POST",status_class="2xx"} 0
 gateway_http_request_duration_seconds_bucket{le="0.025",route="/auth/login",method="POST",status_class="2xx"} 0
-gateway_http_request_duration_seconds_bucket{le="0.05",route="/auth/login",method="POST",status_class="2xx"} 3
+gateway_http_request_duration_seconds_bucket{le="0.05",route="/auth/login",method="POST",status_class="2xx"} 4
 gateway_http_request_duration_seconds_bucket{le="0.1",route="/auth/login",method="POST",status_class="2xx"} 4
 gateway_http_request_duration_seconds_bucket{le="0.25",route="/auth/login",method="POST",status_class="2xx"} 4
 gateway_http_request_duration_seconds_bucket{le="0.5",route="/auth/login",method="POST",status_class="2xx"} 4
@@ -207,12 +207,12 @@ gateway_http_request_duration_seconds_bucket{le="1",route="/auth/login",method="
 gateway_http_request_duration_seconds_bucket{le="2.5",route="/auth/login",method="POST",status_class="2xx"} 4
 gateway_http_request_duration_seconds_bucket{le="5",route="/auth/login",method="POST",status_class="2xx"} 4
 gateway_http_request_duration_seconds_bucket{le="+Inf",route="/auth/login",method="POST",status_class="2xx"} 4
-gateway_http_request_duration_seconds_sum{route="/auth/login",method="POST",status_class="2xx"} 0.18745720000000002
+gateway_http_request_duration_seconds_sum{route="/auth/login",method="POST",status_class="2xx"} 0.1822797
 gateway_http_request_duration_seconds_count{route="/auth/login",method="POST",status_class="2xx"} 4
 gateway_http_request_duration_seconds_bucket{le="0.005",route="/orders",method="POST",status_class="2xx"} 0
-gateway_http_request_duration_seconds_bucket{le="0.01",route="/orders",method="POST",status_class="2xx"} 1
-gateway_http_request_duration_seconds_bucket{le="0.025",route="/orders",method="POST",status_class="2xx"} 53
-gateway_http_request_duration_seconds_bucket{le="0.05",route="/orders",method="POST",status_class="2xx"} 58
+gateway_http_request_duration_seconds_bucket{le="0.01",route="/orders",method="POST",status_class="2xx"} 0
+gateway_http_request_duration_seconds_bucket{le="0.025",route="/orders",method="POST",status_class="2xx"} 55
+gateway_http_request_duration_seconds_bucket{le="0.05",route="/orders",method="POST",status_class="2xx"} 59
 gateway_http_request_duration_seconds_bucket{le="0.1",route="/orders",method="POST",status_class="2xx"} 59
 gateway_http_request_duration_seconds_bucket{le="0.25",route="/orders",method="POST",status_class="2xx"} 59
 gateway_http_request_duration_seconds_bucket{le="0.5",route="/orders",method="POST",status_class="2xx"} 59
@@ -220,9 +220,9 @@ gateway_http_request_duration_seconds_bucket{le="1",route="/orders",method="POST
 gateway_http_request_duration_seconds_bucket{le="2.5",route="/orders",method="POST",status_class="2xx"} 59
 gateway_http_request_duration_seconds_bucket{le="5",route="/orders",method="POST",status_class="2xx"} 59
 gateway_http_request_duration_seconds_bucket{le="+Inf",route="/orders",method="POST",status_class="2xx"} 59
-gateway_http_request_duration_seconds_sum{route="/orders",method="POST",status_class="2xx"} 0.904938
+gateway_http_request_duration_seconds_sum{route="/orders",method="POST",status_class="2xx"} 1.0066650000000001
 gateway_http_request_duration_seconds_count{route="/orders",method="POST",status_class="2xx"} 59
-gateway_http_request_duration_seconds_bucket{le="0.005",route="/auth/login",method="POST",status_class="4xx"} 2
+gateway_http_request_duration_seconds_bucket{le="0.005",route="/auth/login",method="POST",status_class="4xx"} 0
 gateway_http_request_duration_seconds_bucket{le="0.01",route="/auth/login",method="POST",status_class="4xx"} 2
 gateway_http_request_duration_seconds_bucket{le="0.025",route="/auth/login",method="POST",status_class="4xx"} 2
 gateway_http_request_duration_seconds_bucket{le="0.05",route="/auth/login",method="POST",status_class="4xx"} 7
@@ -233,7 +233,7 @@ gateway_http_request_duration_seconds_bucket{le="1",route="/auth/login",method="
 gateway_http_request_duration_seconds_bucket{le="2.5",route="/auth/login",method="POST",status_class="4xx"} 7
 gateway_http_request_duration_seconds_bucket{le="5",route="/auth/login",method="POST",status_class="4xx"} 7
 gateway_http_request_duration_seconds_bucket{le="+Inf",route="/auth/login",method="POST",status_class="4xx"} 7
-gateway_http_request_duration_seconds_sum{route="/auth/login",method="POST",status_class="4xx"} 0.2037891
+gateway_http_request_duration_seconds_sum{route="/auth/login",method="POST",status_class="4xx"} 0.18245940000000002
 gateway_http_request_duration_seconds_count{route="/auth/login",method="POST",status_class="4xx"} 7
 gateway_http_request_duration_seconds_bucket{le="0.005",route="/admin/orders/:id/reconcile",method="POST",status_class="2xx"} 0
 gateway_http_request_duration_seconds_bucket{le="0.01",route="/admin/orders/:id/reconcile",method="POST",status_class="2xx"} 0
@@ -246,10 +246,10 @@ gateway_http_request_duration_seconds_bucket{le="1",route="/admin/orders/:id/rec
 gateway_http_request_duration_seconds_bucket{le="2.5",route="/admin/orders/:id/reconcile",method="POST",status_class="2xx"} 1
 gateway_http_request_duration_seconds_bucket{le="5",route="/admin/orders/:id/reconcile",method="POST",status_class="2xx"} 1
 gateway_http_request_duration_seconds_bucket{le="+Inf",route="/admin/orders/:id/reconcile",method="POST",status_class="2xx"} 1
-gateway_http_request_duration_seconds_sum{route="/admin/orders/:id/reconcile",method="POST",status_class="2xx"} 0.027528300000000002
+gateway_http_request_duration_seconds_sum{route="/admin/orders/:id/reconcile",method="POST",status_class="2xx"} 0.0337144
 gateway_http_request_duration_seconds_count{route="/admin/orders/:id/reconcile",method="POST",status_class="2xx"} 1
 gateway_http_request_duration_seconds_bucket{le="0.005",route="/orders/:id",method="GET",status_class="2xx"} 0
-gateway_http_request_duration_seconds_bucket{le="0.01",route="/orders/:id",method="GET",status_class="2xx"} 2
+gateway_http_request_duration_seconds_bucket{le="0.01",route="/orders/:id",method="GET",status_class="2xx"} 3
 gateway_http_request_duration_seconds_bucket{le="0.025",route="/orders/:id",method="GET",status_class="2xx"} 3
 gateway_http_request_duration_seconds_bucket{le="0.05",route="/orders/:id",method="GET",status_class="2xx"} 3
 gateway_http_request_duration_seconds_bucket{le="0.1",route="/orders/:id",method="GET",status_class="2xx"} 3
@@ -259,10 +259,10 @@ gateway_http_request_duration_seconds_bucket{le="1",route="/orders/:id",method="
 gateway_http_request_duration_seconds_bucket{le="2.5",route="/orders/:id",method="GET",status_class="2xx"} 3
 gateway_http_request_duration_seconds_bucket{le="5",route="/orders/:id",method="GET",status_class="2xx"} 3
 gateway_http_request_duration_seconds_bucket{le="+Inf",route="/orders/:id",method="GET",status_class="2xx"} 3
-gateway_http_request_duration_seconds_sum{route="/orders/:id",method="GET",status_class="2xx"} 0.022051
+gateway_http_request_duration_seconds_sum{route="/orders/:id",method="GET",status_class="2xx"} 0.0223129
 gateway_http_request_duration_seconds_count{route="/orders/:id",method="GET",status_class="2xx"} 3
 gateway_http_request_duration_seconds_bucket{le="0.005",route="/admin/orders/:id/reconcile",method="POST",status_class="4xx"} 0
-gateway_http_request_duration_seconds_bucket{le="0.01",route="/admin/orders/:id/reconcile",method="POST",status_class="4xx"} 0
+gateway_http_request_duration_seconds_bucket{le="0.01",route="/admin/orders/:id/reconcile",method="POST",status_class="4xx"} 1
 gateway_http_request_duration_seconds_bucket{le="0.025",route="/admin/orders/:id/reconcile",method="POST",status_class="4xx"} 1
 gateway_http_request_duration_seconds_bucket{le="0.05",route="/admin/orders/:id/reconcile",method="POST",status_class="4xx"} 1
 gateway_http_request_duration_seconds_bucket{le="0.1",route="/admin/orders/:id/reconcile",method="POST",status_class="4xx"} 1
@@ -272,7 +272,7 @@ gateway_http_request_duration_seconds_bucket{le="1",route="/admin/orders/:id/rec
 gateway_http_request_duration_seconds_bucket{le="2.5",route="/admin/orders/:id/reconcile",method="POST",status_class="4xx"} 1
 gateway_http_request_duration_seconds_bucket{le="5",route="/admin/orders/:id/reconcile",method="POST",status_class="4xx"} 1
 gateway_http_request_duration_seconds_bucket{le="+Inf",route="/admin/orders/:id/reconcile",method="POST",status_class="4xx"} 1
-gateway_http_request_duration_seconds_sum{route="/admin/orders/:id/reconcile",method="POST",status_class="4xx"} 0.0135923
+gateway_http_request_duration_seconds_sum{route="/admin/orders/:id/reconcile",method="POST",status_class="4xx"} 0.009648
 gateway_http_request_duration_seconds_count{route="/admin/orders/:id/reconcile",method="POST",status_class="4xx"} 1
 
 # HELP gateway_rate_limit_rejections_total Requests answered 429, by bucket (user, login).

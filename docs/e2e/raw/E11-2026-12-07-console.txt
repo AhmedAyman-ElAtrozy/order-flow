@@ -1,0 +1,32 @@
+==> e2e: free memory 4347 MB
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+    started inventory pid 38776
+    started payment pid 28244
+    started orchestrator pid 8084
+{"level":"info","timestamp":"2026-12-07T13:58:40.055Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 35152
+    run prefix SKU-E2E-5DD5- (A=100, B=1)
+    killed orchestrator pid 8084
+    started orchestrator pid 13336
+==> E11 broker restart mid-flow: PASS  freeAtStart=3974 MB; 5 orders: statuses=CONFIRMED,CONFIRMED,CONFIRMED,CONFIRMED,CONFIRMED reservations=COMMITTED,COMMITTED,COMMITTED,COMMITTED,COMMITTED charges=1,1,1,1,1
+==> waiting for idle (no open order, outboxes drained, lag 0)
+==> invariants I1-I8 for SKU-E2E-5DD5- (idle=True)
+    [PASS] I1 stock conserved  skus=2 violations=0 [initial/available+held: A=100/95+5 B=1/1+0]
+    [PASS] I2 one reservation, one answer per order  orders=5 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=5
+    [PASS] I3 outboxes drained, topic = outbox, valid envelopes  unpublished orders=0 inventory=0 topic: outboxIds=15 records=15 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=0 envelopes=15 invalid=0
+    [PASS] I4 state = history = reservation  orders=5 [reserved=0 rejected=0 cancelled=0] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0
+    [PASS] I5 inbox = distinct events handled  Order* events=10 in inventory inbox=10; Inventory* events=5 in orchestrator inbox=5; dup inbox ids (PK,sanity) inventory=0 orchestrator=0
+    [PASS] I6 confirmed = one confirmed attempt + one charge + committed  confirmed=5 violations: attemptNotOneConfirmed=0 chargesNotOne=0 reservationNotCommitted=0
+    [PASS] I7 no charge without a confirmed order  violations: cancelledWithCharge=0 chargeNotConfirmed=0; listed (charged, outcome still open)=0
+    [PASS] I8 attempts final, none INITIATING, delivered callbacks received  attempts=5 delivered callbacks=0 violations: openAttemptOnFinalOrder=0 initiating=0 deliveredNotInInbox=0 dupInboxIds(PK,sanity)=0
+    [PASS] I9 final orders with a RESERVED reservation and an unreplayed DLQ record (warning)  warnings=0 finalWithReserved=0 unreplayedDlqKeys=26
+==> INV invariants I1-I8 over the whole run: PASS  I1=PASS I2=PASS I3=PASS I4=PASS I5=PASS I6=PASS I7=PASS I8=PASS I9=PASS
+    killed gateway pid 35152
+    killed orchestrator pid 13336
+    killed payment pid 28244
+    killed inventory pid 38776
+Results: D:\dev\order-flow\.run\e2e-results.md
+E2E: PASS

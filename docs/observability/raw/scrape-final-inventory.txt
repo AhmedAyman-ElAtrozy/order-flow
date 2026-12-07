@@ -1,12 +1,12 @@
 # HELP application_ready_time_seconds Time taken for the application to be ready to service requests
 # TYPE application_ready_time_seconds gauge
-application_ready_time_seconds{main_application_class="com.orderflow.inventory.InventoryApplication",service="inventory"} 7.349
+application_ready_time_seconds{main_application_class="com.orderflow.inventory.InventoryApplication",service="inventory"} 6.17
 # HELP application_started_time_seconds Time taken to start the application
 # TYPE application_started_time_seconds gauge
-application_started_time_seconds{main_application_class="com.orderflow.inventory.InventoryApplication",service="inventory"} 7.328
+application_started_time_seconds{main_application_class="com.orderflow.inventory.InventoryApplication",service="inventory"} 6.153
 # HELP disk_free_bytes Usable space for path
 # TYPE disk_free_bytes gauge
-disk_free_bytes{path="D:\\dev\\order-flow\\services\\inventory\\.",service="inventory"} 3.9207325696E10
+disk_free_bytes{path="D:\\dev\\order-flow\\services\\inventory\\.",service="inventory"} 3.912378368E10
 # HELP disk_total_bytes Total space for path
 # TYPE disk_total_bytes gauge
 disk_total_bytes{path="D:\\dev\\order-flow\\services\\inventory\\.",service="inventory"} 2.31667134464E11
@@ -36,11 +36,11 @@ executor_queued_tasks{name="applicationTaskExecutor",service="inventory"} 0.0
 hikaricp_connections{pool="HikariPool-1",service="inventory"} 10.0
 # HELP hikaricp_connections_acquire_seconds Connection acquire time
 # TYPE hikaricp_connections_acquire_seconds summary
-hikaricp_connections_acquire_seconds_count{pool="HikariPool-1",service="inventory"} 21
-hikaricp_connections_acquire_seconds_sum{pool="HikariPool-1",service="inventory"} 0.019324
+hikaricp_connections_acquire_seconds_count{pool="HikariPool-1",service="inventory"} 27
+hikaricp_connections_acquire_seconds_sum{pool="HikariPool-1",service="inventory"} 0.0146471
 # HELP hikaricp_connections_acquire_seconds_max Connection acquire time
 # TYPE hikaricp_connections_acquire_seconds_max gauge
-hikaricp_connections_acquire_seconds_max{pool="HikariPool-1",service="inventory"} 0.0014913
+hikaricp_connections_acquire_seconds_max{pool="HikariPool-1",service="inventory"} 0.001224
 # HELP hikaricp_connections_active Active connections
 # TYPE hikaricp_connections_active gauge
 hikaricp_connections_active{pool="HikariPool-1",service="inventory"} 0.0
@@ -68,11 +68,11 @@ hikaricp_connections_pending{pool="HikariPool-1",service="inventory"} 0.0
 hikaricp_connections_timeout_total{pool="HikariPool-1",service="inventory"} 0.0
 # HELP hikaricp_connections_usage_seconds Connection usage time
 # TYPE hikaricp_connections_usage_seconds summary
-hikaricp_connections_usage_seconds_count{pool="HikariPool-1",service="inventory"} 22
-hikaricp_connections_usage_seconds_sum{pool="HikariPool-1",service="inventory"} 0.231
+hikaricp_connections_usage_seconds_count{pool="HikariPool-1",service="inventory"} 30
+hikaricp_connections_usage_seconds_sum{pool="HikariPool-1",service="inventory"} 0.191
 # HELP hikaricp_connections_usage_seconds_max Connection usage time
 # TYPE hikaricp_connections_usage_seconds_max gauge
-hikaricp_connections_usage_seconds_max{pool="HikariPool-1",service="inventory"} 0.022
+hikaricp_connections_usage_seconds_max{pool="HikariPool-1",service="inventory"} 0.014
 # HELP inventory_dlq_forwards_total Poison records forwarded to orderflow.orders.v1.dlq
 # TYPE inventory_dlq_forwards_total counter
 inventory_dlq_forwards_total{service="inventory"} 0.0
@@ -80,15 +80,15 @@ inventory_dlq_forwards_total{service="inventory"} 0.0
 # TYPE inventory_kafka_records_total counter
 inventory_kafka_records_total{outcome="applied",service="inventory"} 10.0
 inventory_kafka_records_total{outcome="dlq",service="inventory"} 0.0
-inventory_kafka_records_total{outcome="duplicate",service="inventory"} 0.0
+inventory_kafka_records_total{outcome="duplicate",service="inventory"} 1.0
 inventory_kafka_records_total{outcome="retry",service="inventory"} 0.0
 inventory_kafka_records_total{outcome="skipped",service="inventory"} 0.0
 # HELP inventory_outbox_oldest_unpublished_age_seconds Age in seconds of the oldest unpublished outbox row (0 if none)
 # TYPE inventory_outbox_oldest_unpublished_age_seconds gauge
 inventory_outbox_oldest_unpublished_age_seconds{service="inventory"} 0.0
-# HELP inventory_outbox_poison_total Outbox rows that failed to publish poison-threshold times in a row
-# TYPE inventory_outbox_poison_total counter
-inventory_outbox_poison_total{service="inventory"} 0.0
+# HELP inventory_outbox_quarantined Outbox rows quarantined and not released (NaN if the database cannot be reached)
+# TYPE inventory_outbox_quarantined gauge
+inventory_outbox_quarantined{service="inventory"} 0.0
 # HELP inventory_outbox_unpublished Outbox rows not yet published (NaN if the database cannot be reached)
 # TYPE inventory_outbox_unpublished gauge
 inventory_outbox_unpublished{service="inventory"} 0.0
@@ -97,7 +97,10 @@ inventory_outbox_unpublished{service="inventory"} 0.0
 inventory_relay_leader{service="inventory"} 1.0
 # HELP inventory_relay_publish_errors_total Outbox relay send failures (the row stays unpublished and is retried)
 # TYPE inventory_relay_publish_errors_total counter
-inventory_relay_publish_errors_total{service="inventory"} 4.0
+inventory_relay_publish_errors_total{service="inventory"} 3.0
+# HELP inventory_relay_quarantined_total Outbox rows quarantined after poison-threshold counted send failures (ADR-046)
+# TYPE inventory_relay_quarantined_total counter
+inventory_relay_quarantined_total{service="inventory"} 0.0
 # HELP jdbc_connections_active Current number of active connections that have been allocated from the data source.
 # TYPE jdbc_connections_active gauge
 jdbc_connections_active{name="dataSource",service="inventory"} 0.0
@@ -115,59 +118,59 @@ jdbc_connections_min{name="dataSource",service="inventory"} 10.0
 jvm_info{runtime="OpenJDK Runtime Environment",service="inventory",vendor="Eclipse Adoptium",version="21.0.13.1+2-LTS"} 1
 # HELP jvm_buffer_count_buffers An estimate of the number of buffers in the pool
 # TYPE jvm_buffer_count_buffers gauge
-jvm_buffer_count_buffers{id="direct",service="inventory"} 21.0
+jvm_buffer_count_buffers{id="direct",service="inventory"} 23.0
 jvm_buffer_count_buffers{id="mapped",service="inventory"} 0.0
 jvm_buffer_count_buffers{id="mapped - 'non-volatile memory'",service="inventory"} 0.0
 # HELP jvm_buffer_memory_used_bytes An estimate of the memory that the Java virtual machine is using for this buffer pool
 # TYPE jvm_buffer_memory_used_bytes gauge
-jvm_buffer_memory_used_bytes{id="direct",service="inventory"} 126929.0
+jvm_buffer_memory_used_bytes{id="direct",service="inventory"} 127713.0
 jvm_buffer_memory_used_bytes{id="mapped",service="inventory"} 0.0
 jvm_buffer_memory_used_bytes{id="mapped - 'non-volatile memory'",service="inventory"} 0.0
 # HELP jvm_buffer_total_capacity_bytes An estimate of the total capacity of the buffers in this pool
 # TYPE jvm_buffer_total_capacity_bytes gauge
-jvm_buffer_total_capacity_bytes{id="direct",service="inventory"} 126929.0
+jvm_buffer_total_capacity_bytes{id="direct",service="inventory"} 127713.0
 jvm_buffer_total_capacity_bytes{id="mapped",service="inventory"} 0.0
 jvm_buffer_total_capacity_bytes{id="mapped - 'non-volatile memory'",service="inventory"} 0.0
 # HELP jvm_classes_loaded_classes The number of classes that are currently loaded in the Java virtual machine
 # TYPE jvm_classes_loaded_classes gauge
-jvm_classes_loaded_classes{service="inventory"} 13379.0
+jvm_classes_loaded_classes{service="inventory"} 13487.0
 # HELP jvm_classes_loaded_count_classes_total The number of classes loaded in the Java virtual machine
 # TYPE jvm_classes_loaded_count_classes_total counter
-jvm_classes_loaded_count_classes_total{service="inventory"} 13379.0
+jvm_classes_loaded_count_classes_total{service="inventory"} 13487.0
 # HELP jvm_classes_unloaded_classes_total The number of classes unloaded in the Java virtual machine
 # TYPE jvm_classes_unloaded_classes_total counter
 jvm_classes_unloaded_classes_total{service="inventory"} 0.0
 # HELP jvm_compilation_time_ms_total The approximate accumulated elapsed time spent in compilation
 # TYPE jvm_compilation_time_ms_total counter
-jvm_compilation_time_ms_total{compiler="HotSpot 64-Bit Tiered Compilers",service="inventory"} 42781.0
+jvm_compilation_time_ms_total{compiler="HotSpot 64-Bit Tiered Compilers",service="inventory"} 36801.0
 # HELP jvm_gc_concurrent_phase_time_seconds Time spent in concurrent phase
 # TYPE jvm_gc_concurrent_phase_time_seconds summary
 jvm_gc_concurrent_phase_time_seconds_count{action="end of concurrent GC pause",cause="No GC",gc="G1 Concurrent GC",service="inventory"} 2
-jvm_gc_concurrent_phase_time_seconds_sum{action="end of concurrent GC pause",cause="No GC",gc="G1 Concurrent GC",service="inventory"} 0.006
+jvm_gc_concurrent_phase_time_seconds_sum{action="end of concurrent GC pause",cause="No GC",gc="G1 Concurrent GC",service="inventory"} 0.004
 # HELP jvm_gc_concurrent_phase_time_seconds_max Time spent in concurrent phase
 # TYPE jvm_gc_concurrent_phase_time_seconds_max gauge
 jvm_gc_concurrent_phase_time_seconds_max{action="end of concurrent GC pause",cause="No GC",gc="G1 Concurrent GC",service="inventory"} 0.0
 # HELP jvm_gc_live_data_size_bytes Size of long-lived heap memory pool after reclamation
 # TYPE jvm_gc_live_data_size_bytes gauge
-jvm_gc_live_data_size_bytes{service="inventory"} 2.4184568E7
+jvm_gc_live_data_size_bytes{service="inventory"} 2.499024E7
 # HELP jvm_gc_max_data_size_bytes Max size of long-lived heap memory pool
 # TYPE jvm_gc_max_data_size_bytes gauge
 jvm_gc_max_data_size_bytes{service="inventory"} 4.25721856E9
 # HELP jvm_gc_memory_allocated_bytes_total Incremented for an increase in the size of the (young) heap memory pool after one GC to before the next
 # TYPE jvm_gc_memory_allocated_bytes_total counter
-jvm_gc_memory_allocated_bytes_total{service="inventory"} 1.6777216E8
+jvm_gc_memory_allocated_bytes_total{service="inventory"} 2.13909504E8
 # HELP jvm_gc_memory_promoted_bytes_total Count of positive increases in the size of the old generation memory pool before GC to after GC
 # TYPE jvm_gc_memory_promoted_bytes_total counter
-jvm_gc_memory_promoted_bytes_total{service="inventory"} 3901184.0
+jvm_gc_memory_promoted_bytes_total{service="inventory"} 3610344.0
 # HELP jvm_gc_overhead An approximation of the percent of CPU time used by GC activities over the last lookback period or since monitoring began, whichever is shorter, in the range [0..1]
 # TYPE jvm_gc_overhead gauge
-jvm_gc_overhead{service="inventory"} 1.3333333333333333E-5
+jvm_gc_overhead{service="inventory"} 1.0E-5
 # HELP jvm_gc_pause_seconds Time spent in GC pause
 # TYPE jvm_gc_pause_seconds summary
-jvm_gc_pause_seconds_count{action="end of minor GC",cause="G1 Evacuation Pause",gc="G1 Young Generation",service="inventory"} 2
-jvm_gc_pause_seconds_sum{action="end of minor GC",cause="G1 Evacuation Pause",gc="G1 Young Generation",service="inventory"} 0.009
+jvm_gc_pause_seconds_count{action="end of minor GC",cause="G1 Evacuation Pause",gc="G1 Young Generation",service="inventory"} 4
+jvm_gc_pause_seconds_sum{action="end of minor GC",cause="G1 Evacuation Pause",gc="G1 Young Generation",service="inventory"} 0.012
 jvm_gc_pause_seconds_count{action="end of minor GC",cause="Metadata GC Threshold",gc="G1 Young Generation",service="inventory"} 1
-jvm_gc_pause_seconds_sum{action="end of minor GC",cause="Metadata GC Threshold",gc="G1 Young Generation",service="inventory"} 0.007
+jvm_gc_pause_seconds_sum{action="end of minor GC",cause="Metadata GC Threshold",gc="G1 Young Generation",service="inventory"} 0.004
 # HELP jvm_gc_pause_seconds_max Time spent in GC pause
 # TYPE jvm_gc_pause_seconds_max gauge
 jvm_gc_pause_seconds_max{action="end of minor GC",cause="G1 Evacuation Pause",gc="G1 Young Generation",service="inventory"} 0.0
@@ -178,10 +181,10 @@ jvm_memory_committed_bytes{area="heap",id="G1 Eden Space",service="inventory"} 5
 jvm_memory_committed_bytes{area="heap",id="G1 Old Gen",service="inventory"} 3.5651584E7
 jvm_memory_committed_bytes{area="heap",id="G1 Survivor Space",service="inventory"} 6291456.0
 jvm_memory_committed_bytes{area="nonheap",id="CodeHeap 'non-nmethods'",service="inventory"} 3538944.0
-jvm_memory_committed_bytes{area="nonheap",id="CodeHeap 'non-profiled nmethods'",service="inventory"} 6946816.0
-jvm_memory_committed_bytes{area="nonheap",id="CodeHeap 'profiled nmethods'",service="inventory"} 1.8481152E7
-jvm_memory_committed_bytes{area="nonheap",id="Compressed Class Space",service="inventory"} 8650752.0
-jvm_memory_committed_bytes{area="nonheap",id="Metaspace",service="inventory"} 6.8091904E7
+jvm_memory_committed_bytes{area="nonheap",id="CodeHeap 'non-profiled nmethods'",service="inventory"} 7536640.0
+jvm_memory_committed_bytes{area="nonheap",id="CodeHeap 'profiled nmethods'",service="inventory"} 1.900544E7
+jvm_memory_committed_bytes{area="nonheap",id="Compressed Class Space",service="inventory"} 8716288.0
+jvm_memory_committed_bytes{area="nonheap",id="Metaspace",service="inventory"} 6.88128E7
 # HELP jvm_memory_max_bytes The maximum amount of memory in bytes that can be used for memory management
 # TYPE jvm_memory_max_bytes gauge
 jvm_memory_max_bytes{area="heap",id="G1 Eden Space",service="inventory"} -1.0
@@ -194,69 +197,69 @@ jvm_memory_max_bytes{area="nonheap",id="Compressed Class Space",service="invento
 jvm_memory_max_bytes{area="nonheap",id="Metaspace",service="inventory"} -1.0
 # HELP jvm_memory_usage_after_gc The percentage of long-lived heap pool used after the last GC event, in the range [0..1]
 # TYPE jvm_memory_usage_after_gc gauge
-jvm_memory_usage_after_gc{area="heap",pool="long-lived",service="inventory"} 0.005680837772162677
+jvm_memory_usage_after_gc{area="heap",pool="long-lived",service="inventory"} 0.0058700862189231835
 # HELP jvm_memory_used_bytes The amount of used memory
 # TYPE jvm_memory_used_bytes gauge
-jvm_memory_used_bytes{area="heap",id="G1 Eden Space",service="inventory"} 1.8874368E7
-jvm_memory_used_bytes{area="heap",id="G1 Old Gen",service="inventory"} 2.4184568E7
-jvm_memory_used_bytes{area="heap",id="G1 Survivor Space",service="inventory"} 5640928.0
-jvm_memory_used_bytes{area="nonheap",id="CodeHeap 'non-nmethods'",service="inventory"} 1721216.0
-jvm_memory_used_bytes{area="nonheap",id="CodeHeap 'non-profiled nmethods'",service="inventory"} 6891264.0
-jvm_memory_used_bytes{area="nonheap",id="CodeHeap 'profiled nmethods'",service="inventory"} 1.8473088E7
-jvm_memory_used_bytes{area="nonheap",id="Compressed Class Space",service="inventory"} 8186568.0
-jvm_memory_used_bytes{area="nonheap",id="Metaspace",service="inventory"} 6.7036048E7
+jvm_memory_used_bytes{area="heap",id="G1 Eden Space",service="inventory"} 3.3554432E7
+jvm_memory_used_bytes{area="heap",id="G1 Old Gen",service="inventory"} 2.499024E7
+jvm_memory_used_bytes{area="heap",id="G1 Survivor Space",service="inventory"} 5244352.0
+jvm_memory_used_bytes{area="nonheap",id="CodeHeap 'non-nmethods'",service="inventory"} 1734144.0
+jvm_memory_used_bytes{area="nonheap",id="CodeHeap 'non-profiled nmethods'",service="inventory"} 7525504.0
+jvm_memory_used_bytes{area="nonheap",id="CodeHeap 'profiled nmethods'",service="inventory"} 1.8966016E7
+jvm_memory_used_bytes{area="nonheap",id="Compressed Class Space",service="inventory"} 8248648.0
+jvm_memory_used_bytes{area="nonheap",id="Metaspace",service="inventory"} 6.7750256E7
 # HELP jvm_threads_daemon_threads The current number of live daemon threads
 # TYPE jvm_threads_daemon_threads gauge
-jvm_threads_daemon_threads{service="inventory"} 37.0
+jvm_threads_daemon_threads{service="inventory"} 39.0
 # HELP jvm_threads_live_threads The current number of live threads including both daemon and non-daemon threads
 # TYPE jvm_threads_live_threads gauge
-jvm_threads_live_threads{service="inventory"} 51.0
+jvm_threads_live_threads{service="inventory"} 53.0
 # HELP jvm_threads_peak_threads The peak live thread count since the Java virtual machine started or peak was reset
 # TYPE jvm_threads_peak_threads gauge
-jvm_threads_peak_threads{service="inventory"} 51.0
+jvm_threads_peak_threads{service="inventory"} 53.0
 # HELP jvm_threads_started_threads_total The total number of application threads started in the JVM
 # TYPE jvm_threads_started_threads_total counter
-jvm_threads_started_threads_total{service="inventory"} 55.0
+jvm_threads_started_threads_total{service="inventory"} 57.0
 # HELP jvm_threads_states_threads The current number of threads
 # TYPE jvm_threads_states_threads gauge
 jvm_threads_states_threads{service="inventory",state="blocked"} 0.0
 jvm_threads_states_threads{service="inventory",state="new"} 0.0
-jvm_threads_states_threads{service="inventory",state="runnable"} 14.0
+jvm_threads_states_threads{service="inventory",state="runnable"} 15.0
 jvm_threads_states_threads{service="inventory",state="terminated"} 0.0
-jvm_threads_states_threads{service="inventory",state="timed-waiting"} 14.0
-jvm_threads_states_threads{service="inventory",state="waiting"} 23.0
+jvm_threads_states_threads{service="inventory",state="timed-waiting"} 13.0
+jvm_threads_states_threads{service="inventory",state="waiting"} 25.0
 # HELP logback_events_total Number of log events that were enabled by the effective log level
 # TYPE logback_events_total counter
 logback_events_total{level="debug",service="inventory"} 0.0
 logback_events_total{level="error",service="inventory"} 0.0
-logback_events_total{level="info",service="inventory"} 37.0
+logback_events_total{level="info",service="inventory"} 40.0
 logback_events_total{level="trace",service="inventory"} 0.0
-logback_events_total{level="warn",service="inventory"} 375.0
+logback_events_total{level="warn",service="inventory"} 413.0
 # HELP process_cpu_time_ns_total The "cpu time" used by the Java Virtual Machine process
 # TYPE process_cpu_time_ns_total counter
-process_cpu_time_ns_total{service="inventory"} 4.9390625E10
+process_cpu_time_ns_total{service="inventory"} 4.45E10
 # HELP process_cpu_usage The "recent cpu usage" for the Java Virtual Machine process
 # TYPE process_cpu_usage gauge
-process_cpu_usage{service="inventory"} 8.469806619697117E-4
+process_cpu_usage{service="inventory"} 0.0010061056590113858
 # HELP process_start_time_seconds Start time of the process since unix epoch.
 # TYPE process_start_time_seconds gauge
-process_start_time_seconds{service="inventory"} 1.796594009666E9
+process_start_time_seconds{service="inventory"} 1.79665151868E9
 # HELP process_uptime_seconds The uptime of the Java virtual machine
 # TYPE process_uptime_seconds gauge
-process_uptime_seconds{service="inventory"} 367.782
+process_uptime_seconds{service="inventory"} 358.794
 # HELP spring_kafka_listener_seconds Kafka Listener Timer
 # TYPE spring_kafka_listener_seconds summary
-spring_kafka_listener_seconds_count{exception="none",name="inventory-orders-listener-0",result="success",service="inventory"} 2
-spring_kafka_listener_seconds_sum{exception="none",name="inventory-orders-listener-0",result="success",service="inventory"} 0.1596052
-spring_kafka_listener_seconds_count{exception="none",name="inventory-orders-listener-1",result="success",service="inventory"} 2
-spring_kafka_listener_seconds_sum{exception="none",name="inventory-orders-listener-1",result="success",service="inventory"} 0.0488511
-spring_kafka_listener_seconds_count{exception="none",name="inventory-orders-listener-2",result="success",service="inventory"} 6
-spring_kafka_listener_seconds_sum{exception="none",name="inventory-orders-listener-2",result="success",service="inventory"} 0.1156187
+spring_kafka_listener_seconds_count{exception="none",name="inventory-orders-listener-0",result="success",service="inventory"} 0
+spring_kafka_listener_seconds_sum{exception="none",name="inventory-orders-listener-0",result="success",service="inventory"} 0.0
+spring_kafka_listener_seconds_count{exception="none",name="inventory-orders-listener-1",result="success",service="inventory"} 7
+spring_kafka_listener_seconds_sum{exception="none",name="inventory-orders-listener-1",result="success",service="inventory"} 0.1782395
+spring_kafka_listener_seconds_count{exception="none",name="inventory-orders-listener-2",result="success",service="inventory"} 4
+spring_kafka_listener_seconds_sum{exception="none",name="inventory-orders-listener-2",result="success",service="inventory"} 0.0683265
 # HELP spring_kafka_listener_seconds_max Kafka Listener Timer
 # TYPE spring_kafka_listener_seconds_max gauge
 spring_kafka_listener_seconds_max{exception="none",name="inventory-orders-listener-0",result="success",service="inventory"} 0.0
-spring_kafka_listener_seconds_max{exception="none",name="inventory-orders-listener-1",result="success",service="inventory"} 0.0364817
-spring_kafka_listener_seconds_max{exception="none",name="inventory-orders-listener-2",result="success",service="inventory"} 0.0248505
+spring_kafka_listener_seconds_max{exception="none",name="inventory-orders-listener-1",result="success",service="inventory"} 0.0176841
+spring_kafka_listener_seconds_max{exception="none",name="inventory-orders-listener-2",result="success",service="inventory"} 0.0214885
 # HELP spring_kafka_template_seconds KafkaTemplate Timer
 # TYPE spring_kafka_template_seconds summary
 spring_kafka_template_seconds_count{exception="none",name="dlqTemplate",result="success",service="inventory"} 0
@@ -269,7 +272,7 @@ spring_kafka_template_seconds_max{exception="none",name="dlqTemplate",result="su
 system_cpu_count{service="inventory"} 16.0
 # HELP system_cpu_usage The "recent cpu usage" of the system the application is running in
 # TYPE system_cpu_usage gauge
-system_cpu_usage{service="inventory"} 0.2499356478981396
+system_cpu_usage{service="inventory"} 0.22404467389879337
 # HELP tomcat_sessions_active_current_sessions  
 # TYPE tomcat_sessions_active_current_sessions gauge
 tomcat_sessions_active_current_sessions{service="inventory"} 0.0

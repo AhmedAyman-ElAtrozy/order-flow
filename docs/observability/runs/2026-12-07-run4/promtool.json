@@ -1,0 +1,62 @@
+{
+    "fixture":  {
+                    "exitCode":  0,
+                    "output":  ""
+                },
+    "gateway":  {
+                    "exitCode":  3,
+                    "verdict":  "parses; lint findings on library metrics only",
+                    "libraryFindings":  [
+                                            "gateway_nodejs_active_handles_total non-counter metrics should not have \"_total\" suffix",
+                                            "gateway_nodejs_active_requests_total non-counter metrics should not have \"_total\" suffix",
+                                            "gateway_nodejs_active_resources_total non-counter metrics should not have \"_total\" suffix"
+                                        ],
+                    "ourFindings":  [
+
+                                    ],
+                    "output":  "gateway_nodejs_active_handles_total non-counter metrics should not have \"_total\" suffix\ngateway_nodejs_active_requests_total non-counter metrics should not have \"_total\" suffix\ngateway_nodejs_active_resources_total non-counter metrics should not have \"_total\" suffix"
+                },
+    "orchestrator":  {
+                         "exitCode":  0,
+                         "verdict":  "clean",
+                         "libraryFindings":  [
+
+                                             ],
+                         "ourFindings":  [
+
+                                         ],
+                         "output":  ""
+                     },
+    "inventory":  {
+                      "exitCode":  3,
+                      "verdict":  "parses; lint findings on library metrics only",
+                      "libraryFindings":  [
+                                              "jvm_compilation_time_ms_total metric names should not contain abbreviated units",
+                                              "process_cpu_time_ns_total metric names should not contain abbreviated units",
+                                              "system_cpu_count non-histogram and non-summary metrics should not have \"_count\" suffix",
+                                              "tomcat_sessions_active_current_sessions no help text",
+                                              "tomcat_sessions_active_max_sessions no help text",
+                                              "tomcat_sessions_alive_max_seconds no help text",
+                                              "tomcat_sessions_created_sessions_total no help text",
+                                              "tomcat_sessions_expired_sessions_total no help text",
+                                              "tomcat_sessions_rejected_sessions_total no help text"
+                                          ],
+                      "ourFindings":  [
+
+                                      ],
+                      "output":  "jvm_compilation_time_ms_total metric names should not contain abbreviated units\nprocess_cpu_time_ns_total metric names should not contain abbreviated units\nsystem_cpu_count non-histogram and non-summary metrics should not have \"_count\" suffix\ntomcat_sessions_active_current_sessions no help text\ntomcat_sessions_active_max_sessions no help text\ntomcat_sessions_alive_max_seconds no help text\ntomcat_sessions_created_sessions_total no help text\ntomcat_sessions_expired_sessions_total no help text\ntomcat_sessions_rejected_sessions_total no help text"
+                  },
+    "adapter":  {
+                    "exitCode":  3,
+                    "verdict":  "parses; lint findings on library metrics only",
+                    "libraryFindings":  [
+                                            "payment_adapter_nodejs_active_handles_total non-counter metrics should not have \"_total\" suffix",
+                                            "payment_adapter_nodejs_active_requests_total non-counter metrics should not have \"_total\" suffix",
+                                            "payment_adapter_nodejs_active_resources_total non-counter metrics should not have \"_total\" suffix"
+                                        ],
+                    "ourFindings":  [
+
+                                    ],
+                    "output":  "payment_adapter_nodejs_active_handles_total non-counter metrics should not have \"_total\" suffix\npayment_adapter_nodejs_active_requests_total non-counter metrics should not have \"_total\" suffix\npayment_adapter_nodejs_active_resources_total non-counter metrics should not have \"_total\" suffix"
+                }
+}

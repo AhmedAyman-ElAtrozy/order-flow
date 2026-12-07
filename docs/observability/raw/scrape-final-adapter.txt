@@ -1,6 +1,6 @@
 # HELP payment_adapter_process_cpu_user_seconds_total Total user CPU time spent in seconds.
 # TYPE payment_adapter_process_cpu_user_seconds_total counter
-payment_adapter_process_cpu_user_seconds_total 25.265
+payment_adapter_process_cpu_user_seconds_total 27.782
 
 # HELP payment_adapter_process_cpu_system_seconds_total Total system CPU time spent in seconds.
 # TYPE payment_adapter_process_cpu_system_seconds_total counter
@@ -8,52 +8,52 @@ payment_adapter_process_cpu_system_seconds_total 20.171999999999997
 
 # HELP payment_adapter_process_cpu_seconds_total Total user and system CPU time spent in seconds.
 # TYPE payment_adapter_process_cpu_seconds_total counter
-payment_adapter_process_cpu_seconds_total 45.437
+payment_adapter_process_cpu_seconds_total 47.954
 
 # HELP payment_adapter_process_start_time_seconds Start time of the process since unix epoch in seconds.
 # TYPE payment_adapter_process_start_time_seconds gauge
-payment_adapter_process_start_time_seconds 1796594152
+payment_adapter_process_start_time_seconds 1796651660
 
 # HELP payment_adapter_process_resident_memory_bytes Resident memory size in bytes.
 # TYPE payment_adapter_process_resident_memory_bytes gauge
-payment_adapter_process_resident_memory_bytes 205332480
+payment_adapter_process_resident_memory_bytes 206786560
 
 # HELP payment_adapter_nodejs_eventloop_lag_seconds Lag of event loop in seconds.
 # TYPE payment_adapter_nodejs_eventloop_lag_seconds gauge
-payment_adapter_nodejs_eventloop_lag_seconds 0.0034308
+payment_adapter_nodejs_eventloop_lag_seconds 0.0039672
 
 # HELP payment_adapter_nodejs_eventloop_lag_min_seconds The minimum recorded event loop delay.
 # TYPE payment_adapter_nodejs_eventloop_lag_min_seconds gauge
-payment_adapter_nodejs_eventloop_lag_min_seconds 0.00888832
+payment_adapter_nodejs_eventloop_lag_min_seconds 0.008904704
 
 # HELP payment_adapter_nodejs_eventloop_lag_max_seconds The maximum recorded event loop delay.
 # TYPE payment_adapter_nodejs_eventloop_lag_max_seconds gauge
-payment_adapter_nodejs_eventloop_lag_max_seconds 0.026034175
+payment_adapter_nodejs_eventloop_lag_max_seconds 0.025165823
 
 # HELP payment_adapter_nodejs_eventloop_lag_mean_seconds The mean of the recorded event loop delays.
 # TYPE payment_adapter_nodejs_eventloop_lag_mean_seconds gauge
-payment_adapter_nodejs_eventloop_lag_mean_seconds 0.011426321020854842
+payment_adapter_nodejs_eventloop_lag_mean_seconds 0.011255536092792047
 
 # HELP payment_adapter_nodejs_eventloop_lag_stddev_seconds The standard deviation of the recorded event loop delays.
 # TYPE payment_adapter_nodejs_eventloop_lag_stddev_seconds gauge
-payment_adapter_nodejs_eventloop_lag_stddev_seconds 0.001662631578807389
+payment_adapter_nodejs_eventloop_lag_stddev_seconds 0.0016588487793940745
 
 # HELP payment_adapter_nodejs_eventloop_lag_p50_seconds The 50th percentile of the recorded event loop delays.
 # TYPE payment_adapter_nodejs_eventloop_lag_p50_seconds gauge
-payment_adapter_nodejs_eventloop_lag_p50_seconds 0.010969087
+payment_adapter_nodejs_eventloop_lag_p50_seconds 0.010739711
 
 # HELP payment_adapter_nodejs_eventloop_lag_p90_seconds The 90th percentile of the recorded event loop delays.
 # TYPE payment_adapter_nodejs_eventloop_lag_p90_seconds gauge
-payment_adapter_nodejs_eventloop_lag_p90_seconds 0.013795327
+payment_adapter_nodejs_eventloop_lag_p90_seconds 0.013623295
 
 # HELP payment_adapter_nodejs_eventloop_lag_p99_seconds The 99th percentile of the recorded event loop delays.
 # TYPE payment_adapter_nodejs_eventloop_lag_p99_seconds gauge
-payment_adapter_nodejs_eventloop_lag_p99_seconds 0.016261119
+payment_adapter_nodejs_eventloop_lag_p99_seconds 0.016580607
 
 # HELP payment_adapter_nodejs_active_resources Number of active resources that are currently keeping the event loop alive, grouped by async resource type.
 # TYPE payment_adapter_nodejs_active_resources gauge
-payment_adapter_nodejs_active_resources{type="TCPServerWrap"} 2
 payment_adapter_nodejs_active_resources{type="TCPSocketWrap"} 3
+payment_adapter_nodejs_active_resources{type="TCPServerWrap"} 2
 payment_adapter_nodejs_active_resources{type="Timeout"} 2
 payment_adapter_nodejs_active_resources{type="Immediate"} 1
 
@@ -63,8 +63,8 @@ payment_adapter_nodejs_active_resources_total 8
 
 # HELP payment_adapter_nodejs_active_handles Number of active libuv handles grouped by handle type. Every handle type is C++ class name.
 # TYPE payment_adapter_nodejs_active_handles gauge
-payment_adapter_nodejs_active_handles{type="Server"} 2
 payment_adapter_nodejs_active_handles{type="Socket"} 3
+payment_adapter_nodejs_active_handles{type="Server"} 2
 
 # HELP payment_adapter_nodejs_active_handles_total Total number of active handles.
 # TYPE payment_adapter_nodejs_active_handles_total gauge
@@ -79,24 +79,24 @@ payment_adapter_nodejs_active_requests_total 0
 
 # HELP payment_adapter_nodejs_heap_size_total_bytes Process heap size from Node.js in bytes.
 # TYPE payment_adapter_nodejs_heap_size_total_bytes gauge
-payment_adapter_nodejs_heap_size_total_bytes 171143168
+payment_adapter_nodejs_heap_size_total_bytes 172978176
 
 # HELP payment_adapter_nodejs_heap_size_used_bytes Process heap size used from Node.js in bytes.
 # TYPE payment_adapter_nodejs_heap_size_used_bytes gauge
-payment_adapter_nodejs_heap_size_used_bytes 24404376
+payment_adapter_nodejs_heap_size_used_bytes 41659744
 
 # HELP payment_adapter_nodejs_external_memory_bytes Node.js external memory size in bytes.
 # TYPE payment_adapter_nodejs_external_memory_bytes gauge
-payment_adapter_nodejs_external_memory_bytes 4249049
+payment_adapter_nodejs_external_memory_bytes 4885353
 
 # HELP payment_adapter_nodejs_heap_space_size_total_bytes Process heap space size total from Node.js in bytes.
 # TYPE payment_adapter_nodejs_heap_space_size_total_bytes gauge
 payment_adapter_nodejs_heap_space_size_total_bytes{space="read_only"} 0
 payment_adapter_nodejs_heap_space_size_total_bytes{space="new"} 134217728
-payment_adapter_nodejs_heap_space_size_total_bytes{space="old"} 30699520
-payment_adapter_nodejs_heap_space_size_total_bytes{space="code"} 2883584
+payment_adapter_nodejs_heap_space_size_total_bytes{space="old"} 31748096
+payment_adapter_nodejs_heap_space_size_total_bytes{space="code"} 3145728
 payment_adapter_nodejs_heap_space_size_total_bytes{space="shared"} 0
-payment_adapter_nodejs_heap_space_size_total_bytes{space="trusted"} 2912256
+payment_adapter_nodejs_heap_space_size_total_bytes{space="trusted"} 3436544
 payment_adapter_nodejs_heap_space_size_total_bytes{space="shared_trusted"} 0
 payment_adapter_nodejs_heap_space_size_total_bytes{space="new_large_object"} 0
 payment_adapter_nodejs_heap_space_size_total_bytes{space="large_object"} 266240
@@ -108,11 +108,11 @@ payment_adapter_nodejs_heap_space_size_total_bytes{space="trusted_large_object"}
 # HELP payment_adapter_nodejs_heap_space_size_used_bytes Process heap space size used from Node.js in bytes.
 # TYPE payment_adapter_nodejs_heap_space_size_used_bytes gauge
 payment_adapter_nodejs_heap_space_size_used_bytes{space="read_only"} 0
-payment_adapter_nodejs_heap_space_size_used_bytes{space="new"} 8834912
-payment_adapter_nodejs_heap_space_size_used_bytes{space="old"} 10902480
-payment_adapter_nodejs_heap_space_size_used_bytes{space="code"} 2088320
+payment_adapter_nodejs_heap_space_size_used_bytes{space="new"} 25418936
+payment_adapter_nodejs_heap_space_size_used_bytes{space="old"} 11371448
+payment_adapter_nodejs_heap_space_size_used_bytes{space="code"} 2193344
 payment_adapter_nodejs_heap_space_size_used_bytes{space="shared"} 0
-payment_adapter_nodejs_heap_space_size_used_bytes{space="trusted"} 2156888
+payment_adapter_nodejs_heap_space_size_used_bytes{space="trusted"} 2254240
 payment_adapter_nodejs_heap_space_size_used_bytes{space="shared_trusted"} 0
 payment_adapter_nodejs_heap_space_size_used_bytes{space="new_large_object"} 0
 payment_adapter_nodejs_heap_space_size_used_bytes{space="large_object"} 262160
@@ -124,11 +124,11 @@ payment_adapter_nodejs_heap_space_size_used_bytes{space="trusted_large_object"} 
 # HELP payment_adapter_nodejs_heap_space_size_available_bytes Process heap space size available from Node.js in bytes.
 # TYPE payment_adapter_nodejs_heap_space_size_available_bytes gauge
 payment_adapter_nodejs_heap_space_size_available_bytes{space="read_only"} 0
-payment_adapter_nodejs_heap_space_size_available_bytes{space="new"} 58269856
-payment_adapter_nodejs_heap_space_size_available_bytes{space="old"} 601720
-payment_adapter_nodejs_heap_space_size_available_bytes{space="code"} 662624
+payment_adapter_nodejs_heap_space_size_available_bytes{space="new"} 41685832
+payment_adapter_nodejs_heap_space_size_available_bytes{space="old"} 396232
+payment_adapter_nodejs_heap_space_size_available_bytes{space="code"} 952000
 payment_adapter_nodejs_heap_space_size_available_bytes{space="shared"} 0
-payment_adapter_nodejs_heap_space_size_available_bytes{space="trusted"} 749760
+payment_adapter_nodejs_heap_space_size_available_bytes{space="trusted"} 1178152
 payment_adapter_nodejs_heap_space_size_available_bytes{space="shared_trusted"} 0
 payment_adapter_nodejs_heap_space_size_available_bytes{space="new_large_object"} 67108864
 payment_adapter_nodejs_heap_space_size_available_bytes{space="large_object"} 0
@@ -143,33 +143,33 @@ payment_adapter_nodejs_version_info{version="v24.12.0",major="24",minor="12",pat
 
 # HELP payment_adapter_nodejs_gc_duration_seconds Garbage collection duration by kind, one of major, minor, incremental or weakcb.
 # TYPE payment_adapter_nodejs_gc_duration_seconds histogram
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="0.001",kind="minor"} 49
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="0.01",kind="minor"} 129
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="0.1",kind="minor"} 131
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="1",kind="minor"} 131
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="2",kind="minor"} 131
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="5",kind="minor"} 131
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="+Inf",kind="minor"} 131
-payment_adapter_nodejs_gc_duration_seconds_sum{kind="minor"} 0.3977055996656417
-payment_adapter_nodejs_gc_duration_seconds_count{kind="minor"} 131
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="0.001",kind="incremental"} 44
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="0.01",kind="incremental"} 44
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="0.1",kind="incremental"} 44
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="1",kind="incremental"} 44
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="2",kind="incremental"} 44
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="5",kind="incremental"} 44
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="+Inf",kind="incremental"} 44
-payment_adapter_nodejs_gc_duration_seconds_sum{kind="incremental"} 0.012775399923324583
-payment_adapter_nodejs_gc_duration_seconds_count{kind="incremental"} 44
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="0.001",kind="minor"} 3
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="0.01",kind="minor"} 73
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="0.1",kind="minor"} 74
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="1",kind="minor"} 74
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="2",kind="minor"} 74
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="5",kind="minor"} 74
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="+Inf",kind="minor"} 74
+payment_adapter_nodejs_gc_duration_seconds_sum{kind="minor"} 0.4210491997003556
+payment_adapter_nodejs_gc_duration_seconds_count{kind="minor"} 74
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="0.001",kind="incremental"} 35
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="0.01",kind="incremental"} 35
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="0.1",kind="incremental"} 35
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="1",kind="incremental"} 35
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="2",kind="incremental"} 35
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="5",kind="incremental"} 35
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="+Inf",kind="incremental"} 35
+payment_adapter_nodejs_gc_duration_seconds_sum{kind="incremental"} 0.010271300077438357
+payment_adapter_nodejs_gc_duration_seconds_count{kind="incremental"} 35
 payment_adapter_nodejs_gc_duration_seconds_bucket{le="0.001",kind="major"} 0
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="0.01",kind="major"} 41
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="0.1",kind="major"} 44
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="1",kind="major"} 44
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="2",kind="major"} 44
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="5",kind="major"} 44
-payment_adapter_nodejs_gc_duration_seconds_bucket{le="+Inf",kind="major"} 44
-payment_adapter_nodejs_gc_duration_seconds_sum{kind="major"} 0.15418919986486435
-payment_adapter_nodejs_gc_duration_seconds_count{kind="major"} 44
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="0.01",kind="major"} 35
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="0.1",kind="major"} 35
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="1",kind="major"} 35
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="2",kind="major"} 35
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="5",kind="major"} 35
+payment_adapter_nodejs_gc_duration_seconds_bucket{le="+Inf",kind="major"} 35
+payment_adapter_nodejs_gc_duration_seconds_sum{kind="major"} 0.08179969966411589
+payment_adapter_nodejs_gc_duration_seconds_count{kind="major"} 35
 
 # HELP payment_adapter_http_requests_total HTTP requests by route template, method and status class.
 # TYPE payment_adapter_http_requests_total counter
@@ -193,7 +193,7 @@ payment_adapter_http_request_duration_seconds_bucket{le="2.5",route="unmatched",
 payment_adapter_http_request_duration_seconds_bucket{le="5",route="unmatched",method="GET",status_class="4xx"} 1
 payment_adapter_http_request_duration_seconds_bucket{le="10",route="unmatched",method="GET",status_class="4xx"} 1
 payment_adapter_http_request_duration_seconds_bucket{le="+Inf",route="unmatched",method="GET",status_class="4xx"} 1
-payment_adapter_http_request_duration_seconds_sum{route="unmatched",method="GET",status_class="4xx"} 0.0035124
+payment_adapter_http_request_duration_seconds_sum{route="unmatched",method="GET",status_class="4xx"} 0.0029186
 payment_adapter_http_request_duration_seconds_count{route="unmatched",method="GET",status_class="4xx"} 1
 payment_adapter_http_request_duration_seconds_bucket{le="0.005",route="/payments/:attemptId",method="GET",status_class="4xx"} 2
 payment_adapter_http_request_duration_seconds_bucket{le="0.01",route="/payments/:attemptId",method="GET",status_class="4xx"} 2
@@ -207,7 +207,7 @@ payment_adapter_http_request_duration_seconds_bucket{le="2.5",route="/payments/:
 payment_adapter_http_request_duration_seconds_bucket{le="5",route="/payments/:attemptId",method="GET",status_class="4xx"} 2
 payment_adapter_http_request_duration_seconds_bucket{le="10",route="/payments/:attemptId",method="GET",status_class="4xx"} 2
 payment_adapter_http_request_duration_seconds_bucket{le="+Inf",route="/payments/:attemptId",method="GET",status_class="4xx"} 2
-payment_adapter_http_request_duration_seconds_sum{route="/payments/:attemptId",method="GET",status_class="4xx"} 0.0073822
+payment_adapter_http_request_duration_seconds_sum{route="/payments/:attemptId",method="GET",status_class="4xx"} 0.0075009
 payment_adapter_http_request_duration_seconds_count{route="/payments/:attemptId",method="GET",status_class="4xx"} 2
 payment_adapter_http_request_duration_seconds_bucket{le="0.005",route="/payments",method="POST",status_class="2xx"} 0
 payment_adapter_http_request_duration_seconds_bucket{le="0.01",route="/payments",method="POST",status_class="2xx"} 0
@@ -221,7 +221,7 @@ payment_adapter_http_request_duration_seconds_bucket{le="2.5",route="/payments",
 payment_adapter_http_request_duration_seconds_bucket{le="5",route="/payments",method="POST",status_class="2xx"} 4
 payment_adapter_http_request_duration_seconds_bucket{le="10",route="/payments",method="POST",status_class="2xx"} 4
 payment_adapter_http_request_duration_seconds_bucket{le="+Inf",route="/payments",method="POST",status_class="2xx"} 4
-payment_adapter_http_request_duration_seconds_sum{route="/payments",method="POST",status_class="2xx"} 0.0959478
+payment_adapter_http_request_duration_seconds_sum{route="/payments",method="POST",status_class="2xx"} 0.071751
 payment_adapter_http_request_duration_seconds_count{route="/payments",method="POST",status_class="2xx"} 4
 payment_adapter_http_request_duration_seconds_bucket{le="0.005",route="/payments/:attemptId",method="GET",status_class="2xx"} 2
 payment_adapter_http_request_duration_seconds_bucket{le="0.01",route="/payments/:attemptId",method="GET",status_class="2xx"} 2
@@ -235,9 +235,9 @@ payment_adapter_http_request_duration_seconds_bucket{le="2.5",route="/payments/:
 payment_adapter_http_request_duration_seconds_bucket{le="5",route="/payments/:attemptId",method="GET",status_class="2xx"} 2
 payment_adapter_http_request_duration_seconds_bucket{le="10",route="/payments/:attemptId",method="GET",status_class="2xx"} 2
 payment_adapter_http_request_duration_seconds_bucket{le="+Inf",route="/payments/:attemptId",method="GET",status_class="2xx"} 2
-payment_adapter_http_request_duration_seconds_sum{route="/payments/:attemptId",method="GET",status_class="2xx"} 0.0066789
+payment_adapter_http_request_duration_seconds_sum{route="/payments/:attemptId",method="GET",status_class="2xx"} 0.0061933000000000005
 payment_adapter_http_request_duration_seconds_count{route="/payments/:attemptId",method="GET",status_class="2xx"} 2
-payment_adapter_http_request_duration_seconds_bucket{le="0.005",route="unmatched",method="POST",status_class="4xx"} 0
+payment_adapter_http_request_duration_seconds_bucket{le="0.005",route="unmatched",method="POST",status_class="4xx"} 1
 payment_adapter_http_request_duration_seconds_bucket{le="0.01",route="unmatched",method="POST",status_class="4xx"} 1
 payment_adapter_http_request_duration_seconds_bucket{le="0.025",route="unmatched",method="POST",status_class="4xx"} 1
 payment_adapter_http_request_duration_seconds_bucket{le="0.05",route="unmatched",method="POST",status_class="4xx"} 1
@@ -249,7 +249,7 @@ payment_adapter_http_request_duration_seconds_bucket{le="2.5",route="unmatched",
 payment_adapter_http_request_duration_seconds_bucket{le="5",route="unmatched",method="POST",status_class="4xx"} 1
 payment_adapter_http_request_duration_seconds_bucket{le="10",route="unmatched",method="POST",status_class="4xx"} 1
 payment_adapter_http_request_duration_seconds_bucket{le="+Inf",route="unmatched",method="POST",status_class="4xx"} 1
-payment_adapter_http_request_duration_seconds_sum{route="unmatched",method="POST",status_class="4xx"} 0.0051159
+payment_adapter_http_request_duration_seconds_sum{route="unmatched",method="POST",status_class="4xx"} 0.0032593
 payment_adapter_http_request_duration_seconds_count{route="unmatched",method="POST",status_class="4xx"} 1
 
 # HELP payment_adapter_charges_total Charges written (money moved): one per CONFIRMED payment.
@@ -271,9 +271,9 @@ payment_adapter_callbacks_delivered_total 1
 
 # HELP payment_adapter_callbacks Callbacks by status: PENDING (still to deliver), DEAD (rejected by the receiver, never retried), DELIVERED.
 # TYPE payment_adapter_callbacks gauge
-payment_adapter_callbacks{status="PENDING"} 472
-payment_adapter_callbacks{status="DEAD"} 17
-payment_adapter_callbacks{status="DELIVERED"} 237
+payment_adapter_callbacks{status="PENDING"} 506
+payment_adapter_callbacks{status="DEAD"} 19
+payment_adapter_callbacks{status="DELIVERED"} 333
 
 # HELP payment_adapter_metrics_db_up 1 if the scrape-time database query succeeded.
 # TYPE payment_adapter_metrics_db_up gauge

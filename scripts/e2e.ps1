@@ -21,7 +21,7 @@
     E2  out of stock                          E8  duplicate, forged and stale callbacks
     E3  payment fails                         E9  Orchestrator killed after the INITIATING commit
     E4  cancel after reserve, before payment  E10 adapter killed with undelivered callbacks
-    E5  cancel while pending, then success    E11 broker restart mid-flow (needs >= 5 GB free)
+    E5  cancel while pending, then success    E11 broker restart mid-flow (needs >= 2.5 GB free, the common floor)
     E6  cancel while unknown, then FAILED
 
   Prices pick the adapter scenario by the total's last two digits (contracts/http.md):
@@ -34,7 +34,7 @@ param(
     [switch]$SkipBuild,
     [string[]]$Scenarios = @('E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7', 'E8', 'E9', 'E10', 'E11'),
     [int]$MinFreeMB = 2500,
-    [int]$BrokerRestartMinFreeMB = 5000
+    [int]$BrokerRestartMinFreeMB = 2500   # the common 2.5 GB floor (was 5000 until the Task 27 follow-up)
 )
 
 $ErrorActionPreference = 'Stop'
@@ -280,7 +280,7 @@ try {
             $ok = $ok -and (WaitFor 60 { @($ids | Where-Object { (Reservation $_) -ne 'COMMITTED' }).Count -eq 0 })
             $charges = ($ids | ForEach-Object { Charges $_ }) -join ','
             Record 'E11' 'broker restart mid-flow' ($ok -and $charges -eq '1,1,1,1,1') `
-                "5 orders: statuses=$((@($ids | ForEach-Object { Status $_ })) -join ',') reservations=$((@($ids | ForEach-Object { Reservation $_ })) -join ',') charges=$charges"
+                "freeAtStart=$free MB; 5 orders: statuses=$((@($ids | ForEach-Object { Status $_ })) -join ',') reservations=$((@($ids | ForEach-Object { Reservation $_ })) -join ',') charges=$charges"
         }
     }
 

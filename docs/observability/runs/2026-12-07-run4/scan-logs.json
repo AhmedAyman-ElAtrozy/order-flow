@@ -1,0 +1,59 @@
+{
+  "scannedAt": "2026-12-07T13:58:01.012Z",
+  "dirs": [
+    ".run/obs/logs-final",
+    ".run/logs/obs-20261207-154922"
+  ],
+  "files": [
+    "gateway.err.log",
+    "gateway.log",
+    "inventory.err.log",
+    "inventory.log",
+    "orchestrator.err.log",
+    "orchestrator.log",
+    "payment.err.log",
+    "payment.log",
+    "gateway-154933-680.log",
+    "gateway-155759-211.log",
+    "inventory-154922-656.log",
+    "inventory-155111-144.log",
+    "inventory-155158-616.log",
+    "inventory-155759-269.log",
+    "orchestrator-154931-459.log",
+    "orchestrator-155426-099.log",
+    "orchestrator-155522-072.log",
+    "orchestrator-155608-835.log",
+    "orchestrator-155715-096.log",
+    "orchestrator-155759-241.log",
+    "payment-154930-425.log",
+    "payment-155419-114.log",
+    "payment-155759-314.log"
+  ],
+  "lines": 108204,
+  "needles": [
+    "secret value POSTGRES_ADMIN_PASSWORD",
+    "secret value IDENTITY_DB_PASSWORD",
+    "secret value ORDERS_DB_PASSWORD",
+    "secret value INVENTORY_DB_PASSWORD",
+    "secret value PAYMENTS_DB_PASSWORD",
+    "secret value REDIS_PASSWORD",
+    "secret value IDENTITY_SEED_PASSWORD_ALICE",
+    "secret value IDENTITY_SEED_PASSWORD_BOB",
+    "secret value IDENTITY_SEED_PASSWORD_SAM",
+    "secret value IDENTITY_SEED_PASSWORD_OLGA",
+    "secret value LOADTEST_PASSWORD",
+    "secret value PAYMENT_SERVICE_TOKEN",
+    "secret value PAYMENT_CALLBACK_SECRET"
+  ],
+  "patterns": [
+    "jwt",
+    "bearer value",
+    "private key block",
+    "hmac signature (64 hex)",
+    "signature/token header value",
+    "injection marker"
+  ],
+  "hits": [],
+  "nonJsonLines": [],
+  "result": "PASS"
+}

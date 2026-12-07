@@ -1,8 +1,8 @@
 {
-  "finishedAt": "2026-12-06T21:59:37.532Z",
+  "finishedAt": "2026-12-07T13:57:57.509Z",
   "trace": {
-    "id": "7e769076-6e25-4201-b657-dd0699a3074d",
-    "correlationId": "141d47a0-9c85-428f-97d4-c3f4856986f4",
+    "id": "e25481a3-7274-4fcf-8fd8-f36c33b932c1",
+    "correlationId": "a8ae2c48-ace4-450a-ac54-31feef985d43",
     "lines": 14,
     "servicesWithCorrelationId": [
       "adapter",
@@ -13,31 +13,31 @@
     "steps": [
       {
         "name": "order created",
-        "ts": "2026-12-06T21:51:11.854Z"
+        "ts": "2026-12-07T13:49:44.148Z"
       },
       {
         "name": "gateway answered POST /orders",
-        "ts": "2026-12-06T21:51:11.862Z"
+        "ts": "2026-12-07T13:49:44.155Z"
       },
       {
         "name": "inventory reserved",
-        "ts": "2026-12-06T21:51:12.035Z"
+        "ts": "2026-12-07T13:49:44.482Z"
       },
       {
         "name": "payment initiated",
-        "ts": "2026-12-06T21:51:12.390Z"
+        "ts": "2026-12-07T13:49:44.905Z"
       },
       {
         "name": "payment created at the adapter",
-        "ts": "2026-12-06T21:51:12.418Z"
+        "ts": "2026-12-07T13:49:44.936Z"
       },
       {
         "name": "payment confirmed (answer stored)",
-        "ts": "2026-12-06T21:51:12.444Z"
+        "ts": "2026-12-07T13:49:44.948Z"
       },
       {
         "name": "inventory commit",
-        "ts": "2026-12-06T21:51:12.525Z"
+        "ts": "2026-12-07T13:49:45.088Z"
       }
     ],
     "found": true,
@@ -79,7 +79,7 @@
       "id": "M-gw-6",
       "what": "gateway_process_cpu_seconds_total >= 0 at s6",
       "result": "PASS",
-      "seen": "3.1870000000000003"
+      "seen": "3.3440000000000003"
     },
     {
       "id": "M-or-1",
@@ -115,13 +115,13 @@
       "id": "M-or-6",
       "what": "orchestrator_outbox_oldest_unpublished_age_seconds >= 5 at s3",
       "result": "PASS",
-      "seen": "40.075119"
+      "seen": "40.042132"
     },
     {
       "id": "M-or-7",
       "what": "orchestrator_relay_publish_errors_total rises (s1 -> s3)",
-      "result": "FAIL",
-      "seen": "+0"
+      "result": "PASS",
+      "seen": "+1"
     },
     {
       "id": "M-or-8",
@@ -223,7 +223,7 @@
       "id": "M-or-24",
       "what": "go_goroutines >= 1 at s6",
       "result": "PASS",
-      "seen": "31"
+      "seen": "32"
     },
     {
       "id": "M-or-26",
@@ -235,7 +235,7 @@
       "id": "M-or-25",
       "what": "orchestrator_payment_attempts_unknown_oldest_age_seconds >= 3 at s4",
       "result": "PASS",
-      "seen": "15.45382"
+      "seen": "16.436233"
     },
     {
       "id": "M-in-1",
@@ -265,13 +265,25 @@
       "id": "M-in-5",
       "what": "inventory_outbox_oldest_unpublished_age_seconds >= 2 at s2",
       "result": "PASS",
-      "seen": "9.735373"
+      "seen": "10.143556"
     },
     {
       "id": "M-in-6",
       "what": "inventory_relay_publish_errors_total >= 1 at s3",
       "result": "PASS",
-      "seen": "3"
+      "seen": "2"
+    },
+    {
+      "id": "A-relay-or",
+      "what": "alert RelayPublishErrors condition true for the Orchestrator during the Kafka outage (increase s1 -> s3 > 0)",
+      "result": "PASS",
+      "seen": "increase=1"
+    },
+    {
+      "id": "A-relay-in",
+      "what": "alert RelayPublishErrors condition true for Inventory during the Kafka outage (increase since its restart > 0)",
+      "result": "PASS",
+      "seen": "increase=2"
     },
     {
       "id": "M-in-7",
@@ -289,7 +301,7 @@
       "id": "M-in-9",
       "what": "jvm_memory_used_bytes >= 1 at s6",
       "result": "PASS",
-      "seen": "151008048"
+      "seen": "168013592"
     },
     {
       "id": "M-in-10",
@@ -325,7 +337,7 @@
       "id": "M-pa-5",
       "what": "payment_adapter_callbacks{status=\"DEAD\"} >= 1 at s5",
       "result": "PASS",
-      "seen": "17"
+      "seen": "19"
     },
     {
       "id": "M-pa-6",
@@ -343,7 +355,7 @@
       "id": "M-pa-8",
       "what": "payment_adapter_process_cpu_seconds_total >= 0 at s6",
       "result": "PASS",
-      "seen": "45.437"
+      "seen": "47.954"
     },
     {
       "id": "C-gateway",
@@ -355,13 +367,13 @@
       "id": "C-orchestrator",
       "what": "orchestrator: no label value is a UUID; series count bounded (s1 -> s6)",
       "result": "PASS",
-      "seen": "uuidLabels=0 series s1=132 s6=106"
+      "seen": "uuidLabels=0 series s1=133 s6=108"
     },
     {
       "id": "C-inventory",
       "what": "inventory: no label value is a UUID; series count bounded (s1 -> s6)",
       "result": "PASS",
-      "seen": "uuidLabels=0 series s1=146 s6=134"
+      "seen": "uuidLabels=0 series s1=147 s6=135"
     },
     {
       "id": "C-adapter",
@@ -385,7 +397,7 @@
       "id": "X-final",
       "what": "every order of the run ended final (no stuck order)",
       "result": "PASS",
-      "seen": "{\"aca1e16e-696c-4a57-b701-29c2de20ad3e\":\"CONFIRMED\",\"108c0ec9-8b18-4725-b9c6-a65c89808f94\":\"CONFIRMED\",\"95721aca-9a38-451f-94f7-bf93e6ce4a2a\":\"CANCELLED/EXPIRED\",\"14449f43-0e4c-4395-8b44-e6b875c9b743\":\"CONFIRMED\",\"bac355cc-6de5-4f7d-b74e-e378e2879a0a\":\"CONFIRMED\"}"
+      "seen": "{\"63dea945-dd55-409d-ba79-c8f5269b8c49\":\"CONFIRMED\",\"80bd060f-c659-466f-8f42-dc738e75ee18\":\"CONFIRMED\",\"97a1c9ce-d5f6-4e9c-ad08-b949d88c2f8e\":\"CANCELLED/EXPIRED\",\"a0270b5f-d5ef-4b62-9414-306c76b6b3bd\":\"CONFIRMED\",\"5e3d935e-1a7c-4daa-b3b5-d41701d13dbc\":\"CONFIRMED\"}"
     },
     {
       "id": "T1",
@@ -397,12 +409,12 @@
       "id": "T2",
       "what": "key steps in time order: order created, gateway answered, reserved, payment initiated, adapter payment, confirmed, commit",
       "result": "PASS",
-      "seen": "order created@2026-12-06T21:51:11.854Z | gateway answered POST /orders@2026-12-06T21:51:11.862Z | inventory reserved@2026-12-06T21:51:12.035Z | payment initiated@2026-12-06T21:51:12.390Z | payment created at the adapter@2026-12-06T21:51:12.418Z | payment confirmed (answer stored)@2026-12-06T21:51:12.444Z | inventory commit@2026-12-06T21:51:12.525Z"
+      "seen": "order created@2026-12-07T13:49:44.148Z | gateway answered POST /orders@2026-12-07T13:49:44.155Z | inventory reserved@2026-12-07T13:49:44.482Z | payment initiated@2026-12-07T13:49:44.905Z | payment created at the adapter@2026-12-07T13:49:44.936Z | payment confirmed (answer stored)@2026-12-07T13:49:44.948Z | inventory commit@2026-12-07T13:49:45.088Z"
     }
   ],
   "notes": [],
   "totals": {
-    "pass": 58,
-    "fail": 1
+    "pass": 61,
+    "fail": 0
   }
 }

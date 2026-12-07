@@ -54,6 +54,18 @@ $OrchEnv = @{
 }
 $PayEnv = @{ 'PAYMENT_CALLBACK_RETRY_BASE_MS' = '200'; 'PAYMENT_CALLBACK_MAX_BACKOFF_MS' = '1000'; 'PAYMENT_CALLBACK_ALERT_AFTER_TRIES' = '3'; 'PAYMENT_DELAYED_OUTCOME_MS' = '6000' }
 $GwEnv = @{ 'RATE_LIMIT_LOGIN_CAPACITY' = '5'; 'RATE_LIMIT_LOGIN_REFILL_PER_SEC' = '0.2'; 'RATE_LIMIT_KEY_PREFIX' = ('rl-obs-' + [guid]::NewGuid().ToString('N').Substring(0, 8)) }
+# promtool check metrics reads stdin. Windows PowerShell 5.1 re-encodes text piped to a native
+# program and appends a line ending, which promtool rejected as "invalid metric name" one line
+# past the end of every scrape (Task 27 follow-up). So the file is mounted read-only and
+# redirected INSIDE the container: promtool sees the exact bytes that were scraped.
+function Invoke-PromtoolMetrics([string]$file) {
+    $ErrorActionPreference = 'Continue'
+    $full = (Resolve-Path $file).Path
+    $env:MSYS_NO_PATHCONV = '1'
+    $res = & docker run --rm -v "${full}:/m.txt:ro" --entrypoint sh prom/prometheus:v3.5.0 -c 'promtool check metrics < /m.txt' 2>&1
+    return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = (($res | ForEach-Object { "$_" }) -join "`n").Trim() }
+}
+
 function With([hashtable]$a, [hashtable]$b) { $c = @{}; foreach ($k in $a.Keys) { $c[$k] = $a[$k] }; foreach ($k in $b.Keys) { $c[$k] = $b[$k] }; return $c }
 
 $free = FreeMB
@@ -133,6 +145,14 @@ if ($LASTEXITCODE -ne 0) { $failed++ }
 
 # promtool check metrics on the final scrapes
 $promtool = [ordered]@{}
+# Guard for the feeding path itself: a known-good exposition must pass with exit 0 and no output.
+$fixture = Join-Path $Out 'promtool-fixture.txt'
+[System.IO.File]::WriteAllText($fixture, "# HELP fixture_requests_total Requests.`n# TYPE fixture_requests_total counter`nfixture_requests_total{route=""/x""} 3`n")
+if (-not $NoPromtool -and (FreeMB) -ge $MinFreeMB) {
+    $fx = Invoke-PromtoolMetrics $fixture
+    $promtool['fixture'] = [ordered]@{ exitCode = $fx.ExitCode; output = $fx.Output }
+    if ($fx.ExitCode -ne 0 -or $fx.Output) { Write-Host "promtool feeding path broken on a known-good fixture: exit $($fx.ExitCode) $($fx.Output)" -ForegroundColor Red; $failed++ }
+}
 foreach ($svc in @('gateway', 'orchestrator', 'inventory', 'adapter')) {
     $f = Join-Path $Out "scrape-s6-$svc.txt"
     if (-not (Test-Path $f)) { $promtool[$svc] = 'no scrape'; continue }
@@ -140,12 +160,23 @@ foreach ($svc in @('gateway', 'orchestrator', 'inventory', 'adapter')) {
     if ($NoPromtool) { $promtool[$svc] = 'not run: -NoPromtool'; continue }
     $freeNow = FreeMB
     if ($freeNow -lt $MinFreeMB) { $promtool[$svc] = "not run: free memory $freeNow MB"; continue }
-    $ErrorActionPreference = 'Continue'
-    $res = Get-Content $f -Raw | & docker run --rm -i --entrypoint promtool prom/prometheus:v3.5.0 check metrics 2>&1
-    $code = $LASTEXITCODE
-    $ErrorActionPreference = 'Stop'
-    $promtool[$svc] = [ordered]@{ exitCode = $code; output = (($res | ForEach-Object { "$_" }) -join "`n").Trim() }
-    if ($code -ne 0) { $failed++ }
+    $r = Invoke-PromtoolMetrics $f
+    $code = $r.ExitCode
+    # promtool exit codes: 0 = clean, 1 = the text does not parse, 3 = it parses but has lint
+    # findings ("<metric> <problem>" per line). A parse error fails. A lint finding fails if it is
+    # on one of OUR metrics; findings on metrics the client libraries define (prom-client's
+    # nodejs_* defaults, Micrometer's jvm/process/system/tomcat meters) are listed, not hidden.
+    $findings = @($r.Output -split "`n" | Where-Object { $_ -match '^\S+\s' } | ForEach-Object { $_.Trim() })
+    $library = '^((gateway|payment_adapter)_nodejs_|process_|jvm_|system_|tomcat_)'
+    $ours = @($findings | Where-Object { ($_ -split '\s')[0] -notmatch $library })
+    $verdict = switch ($code) {
+        0 { 'clean' }
+        3 { if ($ours.Count -eq 0) { 'parses; lint findings on library metrics only' } else { 'FAIL: lint findings on our metrics' } }
+        default { 'FAIL: does not parse' }
+    }
+    $promtool[$svc] = [ordered]@{ exitCode = $code; verdict = $verdict; libraryFindings = @($findings | Where-Object { ($_ -split '\s')[0] -match $library }); ourFindings = $ours; output = $r.Output }
+    Write-Host ("promtool check metrics {0}: exit {1}, {2}" -f $svc, $code, $verdict)
+    if ($verdict -like 'FAIL*') { $failed++ }
 }
 [System.IO.File]::WriteAllText((Join-Path $Raw 'promtool.json'), ($promtool | ConvertTo-Json -Depth 4))
 Copy-Item (Join-Path $Out 'summary.json') (Join-Path $Raw 'summary.json') -Force -ErrorAction SilentlyContinue

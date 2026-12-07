@@ -351,6 +351,18 @@ function evaluate() {
   atLeast('M-in-4', 'inventory', 's2', 'inventory_outbox_unpublished', 2);
   atLeast('M-in-5', 'inventory', 's2', 'inventory_outbox_oldest_unpublished_age_seconds', 2);
   atLeast('M-in-6', 'inventory', 's3', 'inventory_relay_publish_errors_total', 1);
+  // Alert condition RelayPublishErrors (ops/alerts.yml): rate(*_relay_publish_errors_total[5m]) > 0.
+  // Evaluated on the scraped samples: a rate over two samples of ONE process (s1 and s3 are less
+  // than 5 minutes apart) is > 0 exactly when the counter increased between them. Inventory was
+  // restarted at the start of the Kafka outage, so its counter started at 0 there.
+  {
+    const orch = d('orchestrator', 'orchestrator_relay_publish_errors_total', 's1', 's3');
+    const inv = sum(sc('s3', 'inventory'), 'inventory_relay_publish_errors_total');
+    add('A-relay-or', 'alert RelayPublishErrors condition true for the Orchestrator during the Kafka outage (increase s1 -> s3 > 0)',
+      orch !== null && orch > 0, orch === null ? 'absent' : `increase=${orch}`);
+    add('A-relay-in', 'alert RelayPublishErrors condition true for Inventory during the Kafka outage (increase since its restart > 0)',
+      inv !== null && inv > 0, inv === null ? 'absent' : `increase=${inv}`);
+  }
   atLeast('M-in-7', 'inventory', 's1', 'inventory_relay_leader', 1);
   atLeast('M-in-8', 'inventory', 's6', 'hikaricp_connections', 1);
   atLeast('M-in-9', 'inventory', 's6', 'jvm_memory_used_bytes', 1);

@@ -3,10 +3,10 @@
 go_gc_duration_seconds{quantile="0"} 0
 go_gc_duration_seconds{quantile="0.25"} 0
 go_gc_duration_seconds{quantile="0.5"} 0
-go_gc_duration_seconds{quantile="0.75"} 0.0005223
-go_gc_duration_seconds{quantile="1"} 0.0005223
-go_gc_duration_seconds_sum 0.0005223
-go_gc_duration_seconds_count 3
+go_gc_duration_seconds{quantile="0.75"} 0
+go_gc_duration_seconds{quantile="1"} 0
+go_gc_duration_seconds_sum 0
+go_gc_duration_seconds_count 4
 # HELP go_gc_gogc_percent Heap size target percentage configured by the user, otherwise 100. This value is set by the GOGC environment variable, and the runtime/debug.SetGCPercent function. Sourced from /gc/gogc:percent.
 # TYPE go_gc_gogc_percent gauge
 go_gc_gogc_percent 100
@@ -15,49 +15,49 @@ go_gc_gogc_percent 100
 go_gc_gomemlimit_bytes 9.223372036854776e+18
 # HELP go_goroutines Number of goroutines that currently exist.
 # TYPE go_goroutines gauge
-go_goroutines 31
+go_goroutines 32
 # HELP go_info Information about the Go environment.
 # TYPE go_info gauge
 go_info{version="go1.26.11"} 1
 # HELP go_memstats_alloc_bytes Number of bytes allocated in heap and currently in use. Equals to /memory/classes/heap/objects:bytes.
 # TYPE go_memstats_alloc_bytes gauge
-go_memstats_alloc_bytes 1.739136e+06
+go_memstats_alloc_bytes 1.865536e+06
 # HELP go_memstats_alloc_bytes_total Total number of bytes allocated in heap until now, even if released already. Equals to /gc/heap/allocs:bytes.
 # TYPE go_memstats_alloc_bytes_total counter
-go_memstats_alloc_bytes_total 4.181184e+06
+go_memstats_alloc_bytes_total 4.294136e+06
 # HELP go_memstats_buck_hash_sys_bytes Number of bytes used by the profiling bucket hash table. Equals to /memory/classes/profiling/buckets:bytes.
 # TYPE go_memstats_buck_hash_sys_bytes gauge
-go_memstats_buck_hash_sys_bytes 7768
+go_memstats_buck_hash_sys_bytes 7769
 # HELP go_memstats_frees_total Total number of heap objects frees. Equals to /gc/heap/frees:objects + /gc/heap/tiny/allocs:objects.
 # TYPE go_memstats_frees_total counter
-go_memstats_frees_total 30506
+go_memstats_frees_total 28890
 # HELP go_memstats_gc_sys_bytes Number of bytes used for garbage collection system metadata. Equals to /memory/classes/metadata/other:bytes.
 # TYPE go_memstats_gc_sys_bytes gauge
-go_memstats_gc_sys_bytes 3.035152e+06
+go_memstats_gc_sys_bytes 3.116048e+06
 # HELP go_memstats_heap_alloc_bytes Number of heap bytes allocated and currently in use, same as go_memstats_alloc_bytes. Equals to /memory/classes/heap/objects:bytes.
 # TYPE go_memstats_heap_alloc_bytes gauge
-go_memstats_heap_alloc_bytes 1.739136e+06
+go_memstats_heap_alloc_bytes 1.865536e+06
 # HELP go_memstats_heap_idle_bytes Number of heap bytes waiting to be used. Equals to /memory/classes/heap/released:bytes + /memory/classes/heap/free:bytes.
 # TYPE go_memstats_heap_idle_bytes gauge
-go_memstats_heap_idle_bytes 7.405568e+06
+go_memstats_heap_idle_bytes 7.282688e+06
 # HELP go_memstats_heap_inuse_bytes Number of heap bytes that are in use. Equals to /memory/classes/heap/objects:bytes + /memory/classes/heap/unused:bytes
 # TYPE go_memstats_heap_inuse_bytes gauge
-go_memstats_heap_inuse_bytes 4.489216e+06
+go_memstats_heap_inuse_bytes 4.54656e+06
 # HELP go_memstats_heap_objects Number of currently allocated objects. Equals to /gc/heap/objects:objects.
 # TYPE go_memstats_heap_objects gauge
-go_memstats_heap_objects 6054
+go_memstats_heap_objects 6524
 # HELP go_memstats_heap_released_bytes Number of heap bytes released to OS. Equals to /memory/classes/heap/released:bytes.
 # TYPE go_memstats_heap_released_bytes gauge
-go_memstats_heap_released_bytes 5.61152e+06
+go_memstats_heap_released_bytes 6.381568e+06
 # HELP go_memstats_heap_sys_bytes Number of heap bytes obtained from system. Equals to /memory/classes/heap/objects:bytes + /memory/classes/heap/unused:bytes + /memory/classes/heap/released:bytes + /memory/classes/heap/free:bytes.
 # TYPE go_memstats_heap_sys_bytes gauge
-go_memstats_heap_sys_bytes 1.1894784e+07
+go_memstats_heap_sys_bytes 1.1829248e+07
 # HELP go_memstats_last_gc_time_seconds Number of seconds since 1970 of last garbage collection.
 # TYPE go_memstats_last_gc_time_seconds gauge
-go_memstats_last_gc_time_seconds 1.7965943774013839e+09
+go_memstats_last_gc_time_seconds 1.7966518732555275e+09
 # HELP go_memstats_mallocs_total Total number of heap objects allocated, both live and gc-ed. Semantically a counter version for go_memstats_heap_objects gauge. Equals to /gc/heap/allocs:objects + /gc/heap/tiny/allocs:objects.
 # TYPE go_memstats_mallocs_total counter
-go_memstats_mallocs_total 36560
+go_memstats_mallocs_total 35414
 # HELP go_memstats_mcache_inuse_bytes Number of bytes in use by mcache structures. Equals to /memory/classes/metadata/mcache/inuse:bytes.
 # TYPE go_memstats_mcache_inuse_bytes gauge
 go_memstats_mcache_inuse_bytes 36224
@@ -66,7 +66,7 @@ go_memstats_mcache_inuse_bytes 36224
 go_memstats_mcache_sys_bytes 47544
 # HELP go_memstats_mspan_inuse_bytes Number of bytes in use by mspan structures. Equals to /memory/classes/metadata/mspan/inuse:bytes.
 # TYPE go_memstats_mspan_inuse_bytes gauge
-go_memstats_mspan_inuse_bytes 159520
+go_memstats_mspan_inuse_bytes 159680
 # HELP go_memstats_mspan_sys_bytes Number of bytes used for mspan structures obtained from system. Equals to /memory/classes/metadata/mspan/inuse:bytes + /memory/classes/metadata/mspan/free:bytes.
 # TYPE go_memstats_mspan_sys_bytes gauge
 go_memstats_mspan_sys_bytes 163200
@@ -75,22 +75,22 @@ go_memstats_mspan_sys_bytes 163200
 go_memstats_next_gc_bytes 4.194304e+06
 # HELP go_memstats_other_sys_bytes Number of bytes used for other system allocations. Equals to /memory/classes/other:bytes.
 # TYPE go_memstats_other_sys_bytes gauge
-go_memstats_other_sys_bytes 2.460256e+06
+go_memstats_other_sys_bytes 2.444895e+06
 # HELP go_memstats_stack_inuse_bytes Number of bytes obtained from system for stack allocator in non-CGO environments. Equals to /memory/classes/heap/stacks:bytes.
 # TYPE go_memstats_stack_inuse_bytes gauge
-go_memstats_stack_inuse_bytes 688128
+go_memstats_stack_inuse_bytes 753664
 # HELP go_memstats_stack_sys_bytes Number of bytes obtained from system for stack allocator. Equals to /memory/classes/heap/stacks:bytes + /memory/classes/os-stacks:bytes.
 # TYPE go_memstats_stack_sys_bytes gauge
-go_memstats_stack_sys_bytes 688128
+go_memstats_stack_sys_bytes 753664
 # HELP go_memstats_sys_bytes Number of bytes obtained from system. Equals to /memory/classes/total:byte.
 # TYPE go_memstats_sys_bytes gauge
-go_memstats_sys_bytes 1.8296832e+07
+go_memstats_sys_bytes 1.8362368e+07
 # HELP go_sched_gomaxprocs_threads The current runtime.GOMAXPROCS setting, or the number of operating system threads that can execute user-level Go code simultaneously. Sourced from /sched/gomaxprocs:threads.
 # TYPE go_sched_gomaxprocs_threads gauge
 go_sched_gomaxprocs_threads 16
 # HELP go_threads Number of OS threads created.
 # TYPE go_threads gauge
-go_threads 15
+go_threads 16
 # HELP orchestrator_adapter_rejected_total Adapter answers 4xx to a POST or GET (a bug or a misconfiguration such as a wrong service token, never a decline); the order is listed as ADAPTER_REJECTED.
 # TYPE orchestrator_adapter_rejected_total counter
 orchestrator_adapter_rejected_total 0
@@ -100,9 +100,9 @@ orchestrator_callbacks_received_total{result="stale"} 1
 # HELP orchestrator_db_pool_connections Database pool connections by state (acquired, idle, total, max).
 # TYPE orchestrator_db_pool_connections gauge
 orchestrator_db_pool_connections{state="acquired"} 0
-orchestrator_db_pool_connections{state="idle"} 6
+orchestrator_db_pool_connections{state="idle"} 7
 orchestrator_db_pool_connections{state="max"} 10
-orchestrator_db_pool_connections{state="total"} 6
+orchestrator_db_pool_connections{state="total"} 7
 # HELP orchestrator_dlq_forwards_total Poison records forwarded to orderflow.inventory.v1.dlq.
 # TYPE orchestrator_dlq_forwards_total counter
 orchestrator_dlq_forwards_total 0
@@ -122,7 +122,7 @@ orchestrator_http_request_duration_seconds_bucket{method="GET",route="/readyz",s
 orchestrator_http_request_duration_seconds_bucket{method="GET",route="/readyz",status_class="2xx",le="2.5"} 1
 orchestrator_http_request_duration_seconds_bucket{method="GET",route="/readyz",status_class="2xx",le="5"} 1
 orchestrator_http_request_duration_seconds_bucket{method="GET",route="/readyz",status_class="2xx",le="+Inf"} 1
-orchestrator_http_request_duration_seconds_sum{method="GET",route="/readyz",status_class="2xx"} 0.0020888
+orchestrator_http_request_duration_seconds_sum{method="GET",route="/readyz",status_class="2xx"} 0.0026974
 orchestrator_http_request_duration_seconds_count{method="GET",route="/readyz",status_class="2xx"} 1
 orchestrator_http_request_duration_seconds_bucket{method="POST",route="/admin/orders/{id}/reconcile",status_class="4xx",le="0.005"} 0
 orchestrator_http_request_duration_seconds_bucket{method="POST",route="/admin/orders/{id}/reconcile",status_class="4xx",le="0.01"} 1
@@ -135,7 +135,7 @@ orchestrator_http_request_duration_seconds_bucket{method="POST",route="/admin/or
 orchestrator_http_request_duration_seconds_bucket{method="POST",route="/admin/orders/{id}/reconcile",status_class="4xx",le="2.5"} 1
 orchestrator_http_request_duration_seconds_bucket{method="POST",route="/admin/orders/{id}/reconcile",status_class="4xx",le="5"} 1
 orchestrator_http_request_duration_seconds_bucket{method="POST",route="/admin/orders/{id}/reconcile",status_class="4xx",le="+Inf"} 1
-orchestrator_http_request_duration_seconds_sum{method="POST",route="/admin/orders/{id}/reconcile",status_class="4xx"} 0.0066274
+orchestrator_http_request_duration_seconds_sum{method="POST",route="/admin/orders/{id}/reconcile",status_class="4xx"} 0.0059012
 orchestrator_http_request_duration_seconds_count{method="POST",route="/admin/orders/{id}/reconcile",status_class="4xx"} 1
 orchestrator_http_request_duration_seconds_bucket{method="POST",route="/internal/payment-callbacks",status_class="2xx",le="0.005"} 0
 orchestrator_http_request_duration_seconds_bucket{method="POST",route="/internal/payment-callbacks",status_class="2xx",le="0.01"} 0
@@ -148,7 +148,7 @@ orchestrator_http_request_duration_seconds_bucket{method="POST",route="/internal
 orchestrator_http_request_duration_seconds_bucket{method="POST",route="/internal/payment-callbacks",status_class="2xx",le="2.5"} 1
 orchestrator_http_request_duration_seconds_bucket{method="POST",route="/internal/payment-callbacks",status_class="2xx",le="5"} 1
 orchestrator_http_request_duration_seconds_bucket{method="POST",route="/internal/payment-callbacks",status_class="2xx",le="+Inf"} 1
-orchestrator_http_request_duration_seconds_sum{method="POST",route="/internal/payment-callbacks",status_class="2xx"} 0.0136403
+orchestrator_http_request_duration_seconds_sum{method="POST",route="/internal/payment-callbacks",status_class="2xx"} 0.0123299
 orchestrator_http_request_duration_seconds_count{method="POST",route="/internal/payment-callbacks",status_class="2xx"} 1
 # HELP orchestrator_http_requests_total HTTP requests by route template, method and status class.
 # TYPE orchestrator_http_requests_total counter
@@ -167,6 +167,9 @@ orchestrator_orders_created_total 0
 # HELP orchestrator_outbox_oldest_unpublished_age_seconds Age of the oldest unpublished outbox row (0 when none).
 # TYPE orchestrator_outbox_oldest_unpublished_age_seconds gauge
 orchestrator_outbox_oldest_unpublished_age_seconds 0
+# HELP orchestrator_outbox_quarantined Outbox rows quarantined and not released (each holds back the later rows of its order).
+# TYPE orchestrator_outbox_quarantined gauge
+orchestrator_outbox_quarantined 0
 # HELP orchestrator_outbox_unpublished Outbox rows not yet published.
 # TYPE orchestrator_outbox_unpublished gauge
 orchestrator_outbox_unpublished 0
@@ -196,21 +199,24 @@ orchestrator_relay_leader 1
 # HELP orchestrator_relay_publish_errors_total Outbox relay publish failures (the row stays unpublished and is retried).
 # TYPE orchestrator_relay_publish_errors_total counter
 orchestrator_relay_publish_errors_total 0
+# HELP orchestrator_relay_quarantined_total Outbox rows quarantined after RELAY_QUARANTINE_AFTER counted send failures (ADR-046).
+# TYPE orchestrator_relay_quarantined_total counter
+orchestrator_relay_quarantined_total 0
 # HELP process_cpu_seconds_total Total user and system CPU time spent in seconds.
 # TYPE process_cpu_seconds_total counter
-process_cpu_seconds_total 0.53125
+process_cpu_seconds_total 0.3125
 # HELP process_max_fds Maximum number of open file descriptors.
 # TYPE process_max_fds gauge
 process_max_fds 1.6777216e+07
 # HELP process_open_fds Number of open file descriptors.
 # TYPE process_open_fds gauge
-process_open_fds 247
+process_open_fds 260
 # HELP process_resident_memory_bytes Resident memory size in bytes.
 # TYPE process_resident_memory_bytes gauge
-process_resident_memory_bytes 2.4551424e+07
+process_resident_memory_bytes 2.4518656e+07
 # HELP process_start_time_seconds Start time of the process since unix epoch in seconds.
 # TYPE process_start_time_seconds gauge
-process_start_time_seconds 1.796594335e+09
+process_start_time_seconds 1.796651835e+09
 # HELP process_virtual_memory_bytes Virtual memory size in bytes.
 # TYPE process_virtual_memory_bytes gauge
-process_virtual_memory_bytes 5.7253888e+07
+process_virtual_memory_bytes 5.7081856e+07
