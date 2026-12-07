@@ -1,0 +1,32 @@
+== Containers
+[PASS] postgres healthy
+[PASS] kafka healthy
+[PASS] redis healthy
+== Dev ports (loopback only)
+[PASS] postgres:5432 published on loopback only -> 127.0.0.1:5433
+[PASS] kafka:9092 published on loopback only -> 127.0.0.1:9092
+[PASS] redis:6379 published on loopback only -> 127.0.0.1:6379
+== PostgreSQL
+[PASS] 4 schemas exist, each owned by its service role
+[PASS] 4 service roles exist (LOGIN, not superuser)
+[PASS] identity_svc: password login over network, writes only to 'identity', no access to other schemas
+[PASS] orders_svc: password login over network, writes only to 'orders', no access to other schemas
+[PASS] inventory_svc: password login over network, writes only to 'inventory', no access to other schemas
+[PASS] payments_svc: password login over network, writes only to 'payments', no access to other schemas
+[PASS] wrong password is rejected (scram-sha-256 enforced on the network)
+[PASS] inventory_svc reading orders.* is denied
+== Kafka topics
+[PASS] orderflow.orders.v1 exists (partitions=3, rf=1)
+[PASS] orderflow.inventory.v1 exists (partitions=3, rf=1)
+[PASS] orderflow.orders.v1.dlq exists (partitions=3, rf=1)
+[PASS] orderflow.inventory.v1.dlq exists (partitions=3, rf=1)
+== Kafka round trip (temporary topic)
+[PASS] create temp topic orderflow.platform-probe-5601662f
+[PASS] produce keyed message (key=probe-5601662f)
+[PASS] consume same message back (key + payload match)
+[PASS] delete temp topic orderflow.platform-probe-5601662f
+== Redis
+[PASS] Redis PING with password -> PONG
+[PASS] Redis rejects unauthenticated PING
+
+RESULT: PASS (24 checks)

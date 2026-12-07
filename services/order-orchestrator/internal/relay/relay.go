@@ -28,8 +28,8 @@ import (
 const DefaultLockKey int64 = 7_351_662_140_021
 
 // Publisher sends one record and returns only after the broker acked it (or
-// with an error). Ping reports whether a broker answers: a failed send counts
-// toward quarantine only while the broker is reachable (an outage is not the row's fault).
+// with an error). Ping reports whether a broker answers: a failed send counts toward
+// quarantine only if its error is PERMANENT (IsPermanent) AND the broker is reachable.
 type Publisher interface {
 	Publish(ctx context.Context, topic string, key, value []byte) error
 	Ping(ctx context.Context) error
@@ -45,8 +45,8 @@ type Config struct {
 	PollInterval time.Duration // idle wait when nothing is pending (default 250ms)
 	RetryBackoff time.Duration // wait after a send or DB error (default 1s)
 
-	// QuarantineAfter: a row whose send failed this many times WHILE THE BROKER WAS
-	// REACHABLE is quarantined (quarantined_at set) and the relay goes on with other
+	// QuarantineAfter: a row whose send failed this many times with a PERMANENT error
+	// (IsPermanent) WHILE THE BROKER WAS REACHABLE is quarantined (quarantined_at set) and the relay goes on with other
 	// orders; later rows of the same order are held back (default 10, ADR-046).
 	QuarantineAfter int
 
@@ -245,10 +245,19 @@ func (r *Relay) publishBatch(ctx context.Context, conn *pgx.Conn) (int, error) {
 }
 
 // countFailure records one failed send of pe's row and reports whether the row is now
-// quarantined. The failure is counted only if a broker answers a ping: during an outage every
+// quarantined. The failure is counted only if its error is permanent (IsPermanent) and a
+// broker answers a ping: during an outage every
 // row fails, and none of them is at fault, so nothing is counted and nothing is set aside.
 // The count lives in the row (failure_count), so it survives a leader change.
 func (r *Relay) countFailure(ctx context.Context, conn *pgx.Conn, pe *publishError) (bool, error) {
+	// Gate #3 (ADR-050): only a PERMANENT error (the record, its topic or our permission) is the
+	// row's fault. A retriable error, a timeout, a network error or anything unknown is never
+	// counted, even with a broker answering: the same row is retried forever, as in an outage.
+	if !IsPermanent(pe.err) {
+		r.log.WarnContext(ctx, "transient or unclassified send error: not counted toward quarantine",
+			"seq", pe.seq, "eventId", pe.eventID, "orderId", pe.orderID, "err", pe.err)
+		return false, nil
+	}
 	pctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	perr := r.pub.Ping(pctx)
 	cancel()

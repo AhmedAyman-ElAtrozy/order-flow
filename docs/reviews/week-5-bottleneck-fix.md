@@ -2,6 +2,8 @@
 
 Every number here is copied from a generated document or a raw file named next to it.
 
+**Summary: the fix reduces LATENCY (idle waiting between stages), not a capacity or throughput limit.** The test did **not reach saturation**: end-to-end p95 was flat across 5, 10 and 25 req/s in the baseline (812.5, 823.5, 840.6 ms, `docs/perf/raw/baseline/L05.json`, `L10.json`, `L25.json`) and in the after run (486.2, 477.7, 486.6 ms, `docs/perf/raw/after/`). Nothing here is a capacity claim. **Each level ran once**; no level was repeated, so the noise estimate comes only from the stages the fix does not touch.
+
 ## Method
 
 1. **Evidence first.**
@@ -39,6 +41,15 @@ Every number here is copied from a generated document or a raw file named next t
 | 25 req/s | 4237 / 3603 | 3823 / 3119 |
 
 **The after run had 290-634 MB less free memory before each level.** Both runs stayed above the 2.5 GB floor the whole time. The after run had *less* memory and was still faster, so the improvement is not explained by more free memory. Same laptop, same Docker VM limit (7866 MB), the same services and versions apart from the one change; the services were restarted before every level.
+
+### Uncommitted files at run time (Gate #3)
+
+`env.json` recorded `uncommittedFiles: 1` for the baseline (`docs/perf/raw/baseline/env.json`, commit `35424be`) and `uncommittedFiles: 2` for the after run (`docs/perf/raw/after/env.json`, commit `dd0f660`). The capture stored only the **count**, not the file names.
+
+- The baseline commit `35424be` no longer exists: it was rewritten when the k6 summaries were scrubbed of tokens (Task 29), so the tree cannot be diffed against it.
+- The likeliest candidates are the run's own output and harness files (the run directory under `docs/perf/raw/`, which the run writes into), but that cannot be proved after the fact.
+- **Whether those files could affect performance: not determinable.** `perf.ps1` (`Build-Services`) builds the services from the WORKING tree, so an uncommitted change to a service's source would have been measured. There is no record that such a change existed, and no record that it did not.
+- **Fix:** `scripts/perf-env.ps1` (the env capture `perf.ps1` calls) now records `gitStatusPorcelain`, the full `git status --porcelain` list, next to the count, so a future run answers this question from its raw file.
 
 ## Guarantees still hold
 

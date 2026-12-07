@@ -1,0 +1,4 @@
+# github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/relay [github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/relay.test]
+internal\relay\classify_test.go:63:7: undefined: IsPermanent
+internal\relay\classify_test.go:68:6: undefined: IsPermanent
+internal\relay\classify_test.go:72:5: undefined: IsPermanent

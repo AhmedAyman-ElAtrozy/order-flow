@@ -4,23 +4,29 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/twmb/franz-go/pkg/kerr"
+	"github.com/twmb/franz-go/pkg/kgo"
 
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/relay"
 	"github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store/storetest"
 )
 
 // poisoned wraps the real publisher: every send of the events in `fail` fails while failing is
-// on; Ping fails while brokerDown is on. Everything else goes to Kafka.
+// on, with the error errFor returns (default: the real permanent kerr.MessageTooLarge, wrapped
+// as Publish wraps it); Ping fails while brokerDown is on. Everything else goes to Kafka.
 type poisoned struct {
 	relay.Publisher
 	mu         sync.Mutex
 	fail       map[string]bool
+	errFor     func(n int32) error
 	failing    atomic.Bool
 	brokerDown atomic.Bool
 	sends      atomic.Int32
@@ -35,8 +41,11 @@ func (p *poisoned) Publish(ctx context.Context, topic string, key, value []byte)
 	bad := p.fail[env.EventID]
 	p.mu.Unlock()
 	if bad && p.failing.Load() {
-		p.sends.Add(1)
-		return errors.New("MESSAGE_TOO_LARGE (test: this row can never be sent)")
+		n := p.sends.Add(1)
+		if p.errFor != nil {
+			return fmt.Errorf("produce to %s: %w", topic, p.errFor(n))
+		}
+		return fmt.Errorf("produce to %s: %w", topic, kerr.MessageTooLarge)
 	}
 	return p.Publisher.Publish(ctx, topic, key, value)
 }
@@ -155,4 +164,79 @@ func TestFailuresWhileNoBrokerAnswersAreNotCountedTowardQuarantine(t *testing.T)
 	pub.brokerDown.Store(false)
 	pub.failing.Store(false)
 	waitPublished(t, pool, []string{a1}, 20*time.Second)
+}
+
+// Gate #3: a reachable broker that answers with RETRIABLE errors (leader election, too few
+// in-sync replicas, request timeout), the relay's own 30 s no-ack deadline, a network error or an
+// unknown error is NOT the row's fault. Over 3x the threshold nothing is counted, the row is never
+// quarantined, and it is published as soon as the errors stop.
+func TestRetriableErrorsWithABrokerAnsweringAreNeverCountedTowardQuarantine(t *testing.T) {
+	pool := storetest.Pool(t)
+	a := newOrders(t, pool, 1, 0)
+	var a1 string
+	for _, v := range a {
+		a1 = v[0]
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `UPDATE outbox SET quarantined_at = NULL WHERE event_id = $1`, a1)
+	})
+	retriable := []error{
+		kerr.LeaderNotAvailable,
+		kerr.NotEnoughReplicas,
+		kerr.RequestTimedOut,
+		kerr.NotLeaderForPartition,
+		kgo.ErrRecordTimeout,
+		fmt.Errorf("no ack within %v: %w", relay.DefaultSendTimeout, context.DeadlineExceeded),
+		&net.OpError{Op: "write", Net: "tcp", Err: errors.New("connection reset by peer")},
+		errors.New("an error nobody classified"),
+	}
+	const threshold = 3
+	pub := &poisoned{Publisher: publisher(t), fail: map[string]bool{a1: true},
+		errFor: func(n int32) error { return retriable[int(n-1)%len(retriable)] }}
+	pub.failing.Store(true) // the broker answers pings the whole time (brokerDown stays false)
+	start(t, pool, pub, relay.Config{LockKey: lockKey(), QuarantineAfter: threshold})
+
+	waitUntil(t, "3x the threshold of failed sends, or the row quarantined", 60*time.Second, func() bool {
+		return pub.sends.Load() >= 3*threshold || state(t, pool, a1).quarantined
+	})
+	if s := state(t, pool, a1); s.failures != 0 || s.quarantined || s.published != nil {
+		t.Fatalf("retriable errors counted against the row: %+v, want failure_count 0, not quarantined, unpublished", s)
+	}
+	pub.failing.Store(false) // the cluster recovers
+	waitPublished(t, pool, []string{a1}, 20*time.Second)
+	if s := state(t, pool, a1); s.failures != 0 || s.quarantined {
+		t.Fatalf("after recovery: %+v", s)
+	}
+}
+
+// Gate #3, real broker and real client: a record larger than the broker accepts
+// (max.message.bytes 1048588 by default; franz-go rejects it before sending, with
+// kerr.MessageTooLarge, at its 1000012-byte batch limit) is quarantined after the threshold while
+// another order keeps flowing. No fake error anywhere.
+func TestOversizedRecordIsQuarantinedByTheRealClientWhileOtherOrdersFlow(t *testing.T) {
+	pool := storetest.Pool(t)
+	a := newOrders(t, pool, 1, 0)
+	b := newOrders(t, pool, 1, 0)
+	var a1, b1 string
+	for _, v := range a {
+		a1 = v[0]
+	}
+	for _, v := range b {
+		b1 = v[0]
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `UPDATE outbox SET quarantined_at = NULL, published_at = now() WHERE event_id = $1`, a1)
+	})
+	// 1.1 MB of padding in the envelope: valid JSON, too large for any Kafka default.
+	if _, err := pool.Exec(context.Background(),
+		`UPDATE outbox SET payload = (payload::jsonb || jsonb_build_object('padding', repeat('x', 1100000)))::json WHERE event_id = $1`, a1); err != nil {
+		t.Fatal(err)
+	}
+	start(t, pool, publisher(t), relay.Config{LockKey: lockKey(), QuarantineAfter: 2})
+
+	waitUntil(t, "the oversized row quarantined", 60*time.Second, func() bool { return state(t, pool, a1).quarantined })
+	if s := state(t, pool, a1); s.failures != 2 || s.published != nil {
+		t.Fatalf("oversized row: %+v, want failure_count 2 and unpublished", s)
+	}
+	waitPublished(t, pool, []string{b1}, 20*time.Second)
 }

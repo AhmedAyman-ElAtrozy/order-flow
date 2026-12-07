@@ -1,0 +1,27 @@
+gofmt -l:
+go vet:
+vet OK
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/cmd/dlq	[no test files]
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/cmd/orchestrator	9.305s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/callback	16.460s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/cancel	4.274s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/config	0.099s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/consumer	55.911s
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/dlqtool	[no test files]
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/events	0.099s
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/events/contracttest	[no test files]
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/httpapi	5.831s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/intake	0.474s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/metrics	1.310s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/order	0.553s
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/paymentclient	[no test files]
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/paymentclient/adaptertest	[no test files]
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/relay	13.022s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/saga	0.567s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store	7.045s
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/store/storetest	[no test files]
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/expiry	3.617s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/payment	33.237s
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/reconciler	33.990s
+?   	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/workers/retention	[no test files]
+exit=0

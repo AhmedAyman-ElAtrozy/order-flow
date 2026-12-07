@@ -31,7 +31,7 @@ For each alert in [ops/alerts.yml](../ops/alerts.yml): the metric behind it, wha
 - **Meaning:** no instance is publishing (no leader: the database session holding the lock is gone and no instance could take it), or the leader cannot publish (Kafka down, or a poison row).
 - **Do:**
   1. With no leader, check that the service runs and reaches Postgres; a restart re-takes the lock.
-  2. During a Kafka outage each send fails after 30 s (Orchestrator, ADR-044) or `INVENTORY_RELAY_SEND_TIMEOUT_MS` (Inventory), so the error counter rises once per failed send; the row stays unpublished and is sent again. With errors and Kafka up, find the failing `seq` in the log. A row that keeps failing while the broker answers is quarantined after 10 counted failures (next section).
+  2. During a Kafka outage each send fails after 30 s (Orchestrator, ADR-044) or `INVENTORY_RELAY_SEND_TIMEOUT_MS` (Inventory), so the error counter rises once per failed send; the row stays unpublished and is sent again. With errors and Kafka up, find the failing `seq` in the log. A row whose send keeps failing with a **permanent** error (record too large, invalid record or topic, authorization) while the broker answers is quarantined after 10 counted failures (next section). Retriable errors (leader election, not enough replicas, request timeout), timeouts and network errors are never counted: the row is retried until they stop (ADR-050).
   3. Never mark a row published by hand: that loses the event.
 
 ## Outbox row quarantined
@@ -39,9 +39,11 @@ For each alert in [ops/alerts.yml](../ops/alerts.yml): the metric behind it, wha
 - **Alert:** `OutboxRowQuarantined`.
 - **Metrics:** `orchestrator_relay_quarantined_total`, `inventory_relay_quarantined_total`; the gauges `orchestrator_outbox_quarantined`, `inventory_outbox_quarantined` (rows set aside, not released). `*_outbox_oldest_unpublished_age_seconds` keeps growing too.
 - **Meaning:**
-  - One row's send failed `RELAY_QUARANTINE_AFTER` / `INVENTORY_RELAY_POISON_THRESHOLD` times (default 10) while the broker was reachable, so it is the row, not Kafka. Examples: a record the broker refuses (too large), a topic that does not exist.
+  - One row's send failed `RELAY_QUARANTINE_AFTER` / `INVENTORY_RELAY_POISON_THRESHOLD` times (default 10) with a **permanent** Kafka error while the broker was reachable, so it is the row, not Kafka. Counted errors only (ADR-050): record too large, invalid record, invalid topic, topic or cluster authorization failed, policy violation, unsupported message format, invalid acks. Go: `relay.IsPermanent`; Inventory: `SendFailureClassifier`.
   - The relay set it aside (ADR-046) and keeps publishing other orders. **That order's later events are held back** until the row is released, so the order waits.
   - An outage never quarantines anything: failures are only counted while a broker answers.
+  - A transient error never quarantines anything either, even with the broker answering: leader election, not enough in-sync replicas, request timeout, the 30 s no-ack deadline, network errors, producer-session errors, `UNKNOWN_SERVER_ERROR` and any unrecognised error are logged (`not counted toward quarantine`) and the row is retried forever. If the outbox age grows with no quarantine, look for those WARN lines.
+  - **Authorization caveat:** a missing ACL on the topic is permanent for every row, so rows are quarantined one per 10 tries until it is fixed; fix the ACL, then release them in `seq` order.
 - **Do:**
   1. `.\scripts\outbox.ps1 list-quarantined` shows `seq`, `eventId`, `orderId`, the failure count and how many rows are held behind it.
   2. Read the relay's ERROR line (`outbox row QUARANTINED`, same `seq`) for the cause, and fix it.

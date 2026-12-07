@@ -896,6 +896,7 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
 ## ADR-046: Relay quarantine: a row that can never be sent is set aside, its order's later rows are held
 
 - **Date:** 2026-12-07 (Task 28)
+- **Amended by ADR-050 (Gate #3):** only a PERMANENT send error is counted; retriable, timeout, network and unknown errors never are.
 - **Before:** a row whose send always failed stopped the relay for **every** order. ADR-031 only logged it and counted it as poison.
 - **Decision**, the same in both relays:
   - **Counting:** a failed send is counted in the row (`failure_count`) **only if a broker answers a ping right after the failure**:
@@ -962,6 +963,7 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
 ## ADR-049: Wake the payment initiator when an order becomes STOCK_RESERVED (Task 30, measured)
 
 - **Date:** 2026-12-07 (Task 30)
+- **Scope of the claim (Gate #3):** this decision reduces **LATENCY** (idle waiting), not a capacity or throughput limit. The test did **not reach saturation**: baseline end-to-end p95 was flat at 812.5 / 823.5 / 840.6 ms across 5 / 10 / 25 req/s (`docs/perf/raw/baseline/L*.json`). **Each level ran once.** It is not a capacity claim.
 - **Evidence:** `docs/perf/bottleneck-analysis.md`, written before the change; `docs/perf/raw/analysis/stages-baseline.json`.
   - Nothing was saturated at 5, 10 or 25 req/s.
   - About 95% of the time from order to confirmation was idle polling. The largest single wait was the payment initiator's 500 ms idle poll: STOCK_RESERVED → PAYMENT_PENDING averaged 218.5 / 235.8 / 235.8 ms, with a maximum of 493.1 / 499.4 / 503.2 ms (the interval).
@@ -987,3 +989,23 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
 - **Tests:**
   - `TestWakeEndsTheIdleWaitAtOnce`: 1 h interval; the order is not picked up without a wake and is CONFIRMED within 2 s of one.
   - `TestAfterReservedFiresOnlyForAnAppliedReservation`: fires once, never for a duplicate, a rejection or a stale result, and only after the commit is visible.
+
+## ADR-050: Relay quarantine counts only PERMANENT send errors (Gate #3)
+
+- **Date:** 2026-12-07 (Gate #3 fix of ADR-046)
+- **Finding (Gate #3):** both relays counted ANY failed send toward quarantine whenever a broker answered a ping. A transient Kafka error with a reachable broker (LEADER_NOT_AVAILABLE, NOT_ENOUGH_REPLICAS, REQUEST_TIMED_OUT, the 30 s no-ack deadline, a network error) could therefore quarantine a good row after 10 tries, holding its order's later events until a human released it.
+- **Reproduced before the fix** (tests written first, run on the old code; raw output `docs/release/raw/gate3/`):
+  - Go `TestRetriableErrorsWithABrokerAnsweringAreNeverCountedTowardQuarantine`: `{failures:3 quarantined:true}` with threshold 3;
+  - Java `RelayTransientErrorTest.retriableErrors...`: "retriable errors must never quarantine a row", expected false but was true.
+- **Decision**, the same in both relays: a failure counts only if (1) its error is **permanent** and (2) a broker answers the ping.
+  - **Permanent** (an allowlist): record too large (including the client's own pre-send size check), record batch/list too large, invalid record, invalid topic, serialization (Java), topic / cluster / transactional-id authorization, policy violation, unsupported message format, invalid required acks.
+    - Go: `relay.IsPermanent`, on the `*kerr.Error` in the chain: not `Retriable` AND in the allowlist of codes.
+    - Java: `SendFailureClassifier.isPermanent`, on the cause chain of the `ExecutionException`: a listed type and no `RetriableException` in the chain.
+  - **Everything else is never counted**: retriable errors, `TimeoutException`s, the relay's deadline, network and I/O errors, **producer-session errors** (out-of-order sequence, invalid producer epoch, unknown producer id, fenced), **UNKNOWN_SERVER_ERROR**, a bare `KafkaException`, and anything unrecognised. The same row is retried forever, as during an outage; the outbox-age alert still fires.
+- **Default chosen unattended (assumption to confirm):** the Gate #3 text says "kerr non-retriable errors" (Go) and "other non-retriable KafkaExceptions" (Java). I used an **allowlist** of non-retriable errors about the record, topic or permission instead of "every non-retriable error", because several non-retriable codes describe the producer session or are simply unknown (UNKNOWN_SERVER_ERROR), and the same Gate #3 text says anything unknown must never count. **Rejected:** counting every non-retriable code (would quarantine good rows on a producer-session reset).
+- **Consequence:** a missing ACL is permanent for every row: rows are quarantined one per threshold until it is fixed (runbook). A poison row whose error is unknown is retried forever instead of being set aside; it shows as a growing outbox age with WARN lines, not as a quarantine.
+- **Tests:**
+  - classifier unit tests with real client error values: `TestIsPermanentOnlyForRecordTopicAndAuthorizationErrors` (Go), `SendFailureClassifierTest` (Java);
+  - a relay with every send failing with retriable, timeout, network and unknown errors while the ping succeeds, for 3x the threshold: the row stays unquarantined, `failure_count` 0, and it is published when the errors stop (Go `TestRetriableErrorsWithABrokerAnsweringAreNeverCountedTowardQuarantine`, Java `RelayTransientErrorTest`);
+  - the poison tests now fail with a real permanent error type (`kerr.MessageTooLarge`, `RecordTooLargeException`);
+  - **real broker, real client, no fake:** a 1.1 MB record is quarantined while another order flows (Go `TestOversizedRecordIsQuarantinedByTheRealClientWhileOtherOrdersFlow`, Java `RelayTransientErrorTest.aRecordTooLargeForTheBrokerIsQuarantinedByTheRealClientWhileOtherOrdersFlow`). Both clients reject it before sending, at their own size limits (franz-go 1000012-byte batch, Java `max.request.size` 1048576), which sit below the broker's `max.message.bytes` default; a broker-side rejection was not produced, because that needs a topic config change.

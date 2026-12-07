@@ -1,0 +1,12 @@
+[ERROR] Tests run: 2, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 1.175 s <<< FAILURE! -- in com.orderflow.inventory.messaging.out.RelayTransientErrorTest
+[ERROR] com.orderflow.inventory.messaging.out.RelayTransientErrorTest.retriableErrorsWithABrokerAnsweringAreNeverCountedAndTheRowIsPublishedWhenTheyStop -- Time elapsed: 0.452 s <<< FAILURE!
+Expecting value to be false but was true
+[ERROR] Failures: 
+[ERROR]   RelayTransientErrorTest.retriableErrorsWithABrokerAnsweringAreNeverCountedAndTheRowIsPublishedWhenTheyStop:120 [retriable errors must never quarantine a row] 
+Expecting value to be false but was true
+[ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.6:test (default-test) on project inventory: There are test failures.
+[ERROR] 
+[ERROR] See D:\dev\order-flow\services\inventory\target\surefire-reports for the individual test results.
+[ERROR] See dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] -> [Help 1]

@@ -1,0 +1,8 @@
+=== RUN   TestRetriableErrorsWithABrokerAnsweringAreNeverCountedTowardQuarantine
+    relay_quarantine_test.go:203: retriable errors counted against the row: {failures:3 quarantined:true published:<nil>}, want failure_count 0, not quarantined, unpublished
+--- FAIL: TestRetriableErrorsWithABrokerAnsweringAreNeverCountedTowardQuarantine (0.55s)
+=== RUN   TestOversizedRecordIsQuarantinedByTheRealClientWhileOtherOrdersFlow
+--- PASS: TestOversizedRecordIsQuarantinedByTheRealClientWhileOtherOrdersFlow (0.41s)
+FAIL
+FAIL	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/relay	7.718s
+FAIL

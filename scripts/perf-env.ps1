@@ -30,7 +30,10 @@ $pg = Ver { docker compose -f docker-compose.yml -f docker-compose.dev.yml exec 
 $kafkaImage = Ver { docker compose -f docker-compose.yml -f docker-compose.dev.yml ps kafka --format '{{.Image}}' }
 $redisImage = Ver { docker compose -f docker-compose.yml -f docker-compose.dev.yml ps redis --format '{{.Image}}' }
 $sha = Ver { git rev-parse HEAD }
-$dirty = @(git status --porcelain 2>$null).Count
+# Gate #3: record WHICH files were uncommitted, not only how many, so a reader can tell from the
+# raw file whether local changes could have affected the measured (working-tree) build.
+$porcelain = @(git status --porcelain 2>$null | ForEach-Object { "$_" })
+$dirty = $porcelain.Count
 Pop-Location
 
 $envInfo = [ordered]@{
@@ -51,6 +54,7 @@ $envInfo = [ordered]@{
     }
     gitCommit           = $sha
     uncommittedFiles    = $dirty
+    gitStatusPorcelain  = $porcelain
     placement           = [ordered]@{
         host   = 'api-identity (Node), order-orchestrator (Go binary), inventory (Java 21 jar), payment-adapter (Node), k6 load generator'
         docker = 'postgres, kafka (1 broker), redis, in the Docker Desktop WSL2 VM'

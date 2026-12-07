@@ -31,7 +31,8 @@ import org.slf4j.MDC;
  *       consumers deduplicate by eventId.
  *   <li><b>Never skip, but quarantine a poison row (ADR-046):</b> a row that fails is retried,
  *       with exponential back-off capped at {@code maxBackoffMs}. A failure is COUNTED in the row
- *       ({@code failure_count}) only while a broker answers a ping, so an outage counts nothing.
+ *       ({@code failure_count}) only if its error is PERMANENT ({@link SendFailureClassifier}, Gate #3)
+ *       and only while a broker answers a ping, so an outage or a retriable error counts nothing.
  *       At {@code poisonThreshold} counted failures the row is QUARANTINED ({@code quarantined_at}):
  *       logged at ERROR, counted, and the relay goes on with other orders' rows. Later rows of the
  *       same order are held back, so per-order ordering never breaks. A human releases the row
@@ -257,6 +258,14 @@ public class OutboxRelay implements Runnable {
      * survives a leader change.
      */
     private boolean countFailure(Connection conn, Row row, Exception e) throws SQLException {
+        // Gate #3 (ADR-050): only a PERMANENT error (the record, its topic or our permission) is the
+        // row's fault. Retriable, timeout, network and unknown errors are never counted, even with a
+        // broker answering: the same row is retried forever, as during an outage.
+        if (!SendFailureClassifier.isPermanent(e)) {
+            log.warn("relay {} transient or unclassified send error: not counted toward quarantine seq={} eventId={} error={}",
+                    name, row.seq(), row.eventId(), oneLine(e));
+            return false;
+        }
         try {
             publisher.ping();
         } catch (Exception pingFailed) {

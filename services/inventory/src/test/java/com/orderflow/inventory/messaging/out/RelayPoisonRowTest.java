@@ -11,9 +11,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.common.errors.RecordTooLargeException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -77,7 +79,8 @@ class RelayPoisonRowTest {
             public void publish(String topic, byte[] key, byte[] value) throws Exception {
                 if (broken.get() && poison.toString().equals(RelayTestSupport.eventIdOf(value))) {
                     failures.incrementAndGet();
-                    throw new IllegalStateException("forced failure for the poison test");
+                    // the real exception type a record the broker can never accept produces (Gate #3)
+                    throw new ExecutionException(new RecordTooLargeException("forced: the poison row is larger than the broker accepts"));
                 }
                 real.publish(topic, key, value);
             }

@@ -1,0 +1,17 @@
+--- PASS: TestIsPermanentOnlyForRecordTopicAndAuthorizationErrors (0.00s)
+--- PASS: TestPublishFailsWithinItsTimeoutWhenNoBrokerAnswers (2.00s)
+--- PASS: TestPublisherDefaultSendTimeout (0.00s)
+--- PASS: TestPublishReturnsAtItsDeadlineWhenTheRecordIsNeverCompleted (0.30s)
+--- PASS: TestALatePromiseDoesNotBlockTheClient (0.05s)
+--- PASS: TestPublishReturnsTheBrokerError (0.00s)
+--- PASS: TestPoisonRowIsQuarantinedOtherOrdersFlowAndReleaseResumesInOrder (1.65s)
+--- PASS: TestFailuresWhileNoBrokerAnswersAreNotCountedTowardQuarantine (1.31s)
+--- PASS: TestRetriableErrorsWithABrokerAnsweringAreNeverCountedTowardQuarantine (1.89s)
+--- PASS: TestOversizedRecordIsQuarantinedByTheRealClientWhileOtherOrdersFlow (0.42s)
+--- PASS: TestRelayPublishesOrderCreatedKeyedByOrderID (2.36s)
+--- PASS: TestRelayCrashLosesNothingAndKeepsPerOrderOrder (1.49s)
+--- PASS: TestOnlyOneRelayPublishes (1.40s)
+--- PASS: TestTimedOutSendLeavesTheRowUnpublishedAndRetriesIt (0.73s)
+--- PASS: TestNormalBuildHasNoCrashHooks (0.00s)
+PASS
+ok  	github.com/AhmedAyman-ElAtrozy/order-flow/services/order-orchestrator/internal/relay	20.792s
