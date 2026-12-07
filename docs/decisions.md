@@ -958,3 +958,32 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - `TestRetentionDeletesOnlyOldPublishedOutboxRowsAndOldInboxRows`, `TestRetentionConfigKeepsTheInboxTwiceTheTopicRetention`, `TestInboxRetentionMustBeAtLeastTwiceTheTopicRetention` (Go);
   - `RetentionTest`, `ReplayAfterPruneTest` (Java).
   - The test rows are backdated 400 days and pruned with a 399-day horizon, so real dev rows are never touched.
+
+## ADR-049: Wake the payment initiator when an order becomes STOCK_RESERVED (Task 30, measured)
+
+- **Date:** 2026-12-07 (Task 30)
+- **Evidence:** `docs/perf/bottleneck-analysis.md`, written before the change; `docs/perf/raw/analysis/stages-baseline.json`.
+  - Nothing was saturated at 5, 10 or 25 req/s.
+  - About 95% of the time from order to confirmation was idle polling. The largest single wait was the payment initiator's 500 ms idle poll: STOCK_RESERVED → PAYMENT_PENDING averaged 218.5 / 235.8 / 235.8 ms, with a maximum of 493.1 / 499.4 / 503.2 ms (the interval).
+- **Decision:** after the consumer COMMITS an InventoryReserved that moved an order to STOCK_RESERVED, it calls `AfterReserved`. `main` wires that to a non-blocking send on a one-slot channel, and one idle initiator loop wakes at once.
+  - **The poll stays as the fallback** (other instances, a missed signal, resumes).
+  - **Error back-off is never cut short** by a wake-up.
+  - **The order is still claimed by the same `InitiateNext` query.** Nothing about rule 11 changes: INITIATING is committed before the call, and `attemptId` is stable.
+- **Rejected:**
+  - a lower `PAYMENT_INITIATOR_INTERVAL` (5x more idle database polling, still a wait);
+  - Postgres `LISTEN/NOTIFY` (a listener connection and reconnect logic for the same effect);
+  - shortening the relay polls: two components in two services, the next candidate, not done here (one fix per task).
+- **Measured** (same k6 script, levels and method; `docs/perf/after-2026-12-07.md`, values in `docs/perf/raw/analysis/compare.json`):
+
+  | Level | STOCK_RESERVED → PAYMENT_PENDING avg, ms | End-to-end p50, ms | End-to-end p95, ms |
+  |---|---|---|---|
+  | 5 req/s | 218.5 → 8.1 | 485.1 → 306.4 | 812.5 → 486.2 |
+  | 10 req/s | 235.8 → 8.4 | 539.8 → 309.3 | 823.5 → 477.7 |
+  | 25 req/s | 235.8 → 8.8 | 546.6 → 321 | 840.6 → 486.6 |
+
+  - Request latency, CPU and error rate were unchanged: `POST /orders` p95 +0.6 to +1.0 ms, CPU average within 1.3 points, 0% errors.
+  - The stages the fix did not touch moved 0-7.5%, a rough noise band.
+- **Memory state differed:** the after run started each level with 3650 / 3969 / 3603 MB free, against 4080 / 4259 / 4237 MB for the baseline. Both stayed above the 2.5 GB floor throughout; minimum during the after run was 3119 MB.
+- **Tests:**
+  - `TestWakeEndsTheIdleWaitAtOnce`: 1 h interval; the order is not picked up without a wake and is CONFIRMED within 2 s of one.
+  - `TestAfterReservedFiresOnlyForAnAppliedReservation`: fires once, never for a duplicate, a rejection or a stale result, and only after the commit is visible.

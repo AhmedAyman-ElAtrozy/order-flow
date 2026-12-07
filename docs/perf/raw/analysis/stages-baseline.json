@@ -1,0 +1,104 @@
+{
+  "baseline-L05": {
+    "skuPrefix": "SKU-PERF-BASELINE-L05-8020-",
+    "orders": 546,
+    "stages": {
+      "createdToReserved": {
+        "p50ms": 263,
+        "p95ms": 447.1,
+        "p99ms": 502.1,
+        "avgms": 265.1,
+        "maxms": 583.5
+      },
+      "reservedToPaymentPending": {
+        "p50ms": 204.8,
+        "p95ms": 455.9,
+        "p99ms": 482.8,
+        "avgms": 218.5,
+        "maxms": 493.1
+      },
+      "paymentPendingToConfirmed": {
+        "p50ms": 15.4,
+        "p95ms": 21.7,
+        "p99ms": 48.7,
+        "avgms": 17,
+        "maxms": 137.7
+      },
+      "createdToConfirmed": {
+        "p50ms": 485.1,
+        "p95ms": 812.5,
+        "p99ms": 945,
+        "avgms": 500.6,
+        "maxms": 1092.2
+      }
+    }
+  },
+  "baseline-L10": {
+    "skuPrefix": "SKU-PERF-BASELINE-L10-F645-",
+    "orders": 1080,
+    "stages": {
+      "createdToReserved": {
+        "p50ms": 288.3,
+        "p95ms": 454.8,
+        "p99ms": 496.4,
+        "avgms": 286.8,
+        "maxms": 531.1
+      },
+      "reservedToPaymentPending": {
+        "p50ms": 229.4,
+        "p95ms": 463.8,
+        "p99ms": 486,
+        "avgms": 235.8,
+        "maxms": 499.4
+      },
+      "paymentPendingToConfirmed": {
+        "p50ms": 15,
+        "p95ms": 18.9,
+        "p99ms": 23.5,
+        "avgms": 15.5,
+        "maxms": 63.9
+      },
+      "createdToConfirmed": {
+        "p50ms": 539.8,
+        "p95ms": 823.5,
+        "p99ms": 932.7,
+        "avgms": 538.1,
+        "maxms": 969.3
+      }
+    }
+  },
+  "baseline-L25": {
+    "skuPrefix": "SKU-PERF-BASELINE-L25-BD55-",
+    "orders": 2653,
+    "stages": {
+      "createdToReserved": {
+        "p50ms": 297,
+        "p95ms": 463.8,
+        "p99ms": 498.5,
+        "avgms": 296.6,
+        "maxms": 524.1
+      },
+      "reservedToPaymentPending": {
+        "p50ms": 227.9,
+        "p95ms": 466.7,
+        "p99ms": 483.5,
+        "avgms": 235.8,
+        "maxms": 503.2
+      },
+      "paymentPendingToConfirmed": {
+        "p50ms": 15.4,
+        "p95ms": 21.5,
+        "p99ms": 27.6,
+        "avgms": 16.2,
+        "maxms": 55.2
+      },
+      "createdToConfirmed": {
+        "p50ms": 546.6,
+        "p95ms": 840.6,
+        "p99ms": 920.3,
+        "avgms": 548.7,
+        "maxms": 1018
+      }
+    }
+  }
+}

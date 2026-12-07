@@ -64,6 +64,10 @@ type Config struct {
 	Timing           store.PaymentTiming
 	// Scope limits the worker to one customer's orders. Tests only; "" in production.
 	Scope string
+	// Wake (optional) ends an idle wait early: the consumer signals it after it COMMITTED an
+	// order's move to STOCK_RESERVED (Task 30, ADR-049). Only a hint: the order is still claimed
+	// by InitiateNext, and the Interval poll stays the fallback (other instances, missed signals).
+	Wake <-chan struct{}
 	// AfterInitiateCommit runs right after the INITIATING commit and before the
 	// call. nil in production; a test returns ErrSimulatedCrash; the testhooks
 	// build can exit the process here (BuildTagHook).
@@ -158,9 +162,18 @@ func (w *Worker) loop(ctx context.Context) error {
 				continue // more work may be waiting
 			}
 		}
+		if err != nil {
+			// error back-off is never cut short by a wake-up
+			select {
+			case <-ctx.Done():
+			case <-time.After(wait):
+			}
+			continue
+		}
 		select {
 		case <-ctx.Done():
 		case <-time.After(wait):
+		case <-w.cfg.Wake: // nil channel: never ready
 		}
 	}
 	return nil

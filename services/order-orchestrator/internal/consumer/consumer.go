@@ -46,6 +46,11 @@ type Config struct {
 	// built with -tags testhooks (ORCHESTRATOR_TEST_FAIL_EVENT_IDS).
 	FailEvent func(eventID string) error
 
+	// AfterReserved (optional) runs after an InventoryReserved was APPLIED and committed, i.e. the
+	// order is now STOCK_RESERVED: main uses it to wake the payment initiator (Task 30, ADR-049).
+	// It must not block.
+	AfterReserved func()
+
 	// AfterDBCommit is a TEST-ONLY hook, called after the store committed and
 	// BEFORE the offset commit. It is nil in production: main sets it only
 	// from a binary built with -tags testhooks (testhook_on.go).
@@ -246,6 +251,9 @@ func (c *Consumer) processOnce(ctx context.Context, log *slog.Logger, r *kgo.Rec
 	switch res {
 	case store.EventApplied:
 		log.InfoContext(ctx, "inventory result applied", "from", out.History.From, "to", out.History.To, "reason", out.History.Reason)
+		if out.History.To == order.StatusStockReserved && c.cfg.AfterReserved != nil {
+			c.cfg.AfterReserved()
+		}
 	case store.EventIgnored:
 		log.InfoContext(ctx, "late or stale inventory result ignored")
 	case store.EventDuplicate:

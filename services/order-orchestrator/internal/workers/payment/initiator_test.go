@@ -526,3 +526,39 @@ func TestOnlyStockReservedOrdersAreInitiated(t *testing.T) {
 		t.Errorf("PENDING must not be paid: %+v", s)
 	}
 }
+
+// Task 30 (ADR-049): an idle initiator does not wait out its poll interval when it is woken:
+// the consumer signals Wake after committing an order's move to STOCK_RESERVED. With a 1 h
+// interval only the wake-up can explain the pick-up; without it the order stays waiting.
+func TestWakeEndsTheIdleWaitAtOnce(t *testing.T) {
+	e := setup(t)
+	wake := make(chan struct{}, 1)
+	w := e.worker(func(c *payment.Config) { c.Interval = time.Hour; c.Wake = wake })
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- w.Run(ctx) }()
+	t.Cleanup(func() { cancel(); <-done })
+
+	time.Sleep(300 * time.Millisecond) // the loop found no work and is now in its idle wait
+	id, _ := e.reservedOrder(t, 1000)
+	time.Sleep(700 * time.Millisecond)
+	if s := e.state(t, id); s.Status != "STOCK_RESERVED" || s.Attempt != "" {
+		t.Fatalf("picked up without a wake-up (interval 1h): %+v", s)
+	}
+
+	woken := time.Now()
+	wake <- struct{}{}
+	deadline := time.Now().Add(5 * time.Second)
+	for e.state(t, id).Status != "CONFIRMED" {
+		if time.Now().After(deadline) {
+			t.Fatalf("not initiated within 5 s of the wake-up: %+v", e.state(t, id))
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if took := time.Since(woken); took > 2*time.Second {
+		t.Fatalf("wake-up to CONFIRMED took %v", took)
+	}
+	if s := e.state(t, id); s.Confirmed != 1 {
+		t.Fatalf("OrderConfirmed events = %d, want 1", s.Confirmed)
+	}
+}

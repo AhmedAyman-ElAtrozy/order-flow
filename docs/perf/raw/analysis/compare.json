@@ -1,0 +1,324 @@
+{
+  "before": "baseline",
+  "after": "after",
+  "rows": [
+    {
+      "rate": 5,
+      "statusBefore": "ran with problems: k6 exit , idle within 300 s: True, invariants failing: ",
+      "statusAfter": "ran",
+      "freeMBBefore": {
+        "before": 4080,
+        "after": 3650
+      },
+      "freeMBMinDuring": {
+        "before": 3429,
+        "after": 3407
+      },
+      "measures": [
+        {
+          "name": "end-to-end p50, ms",
+          "before": 485.1,
+          "after": 306.4,
+          "diff": -178.7,
+          "diffPct": -36.8
+        },
+        {
+          "name": "end-to-end p95, ms",
+          "before": 812.5,
+          "after": 486.2,
+          "diff": -326.3,
+          "diffPct": -40.2
+        },
+        {
+          "name": "end-to-end p99, ms",
+          "before": 945,
+          "after": 527,
+          "diff": -418,
+          "diffPct": -44.2
+        },
+        {
+          "name": "end-to-end max, ms",
+          "before": 1092.2,
+          "after": 550.5,
+          "diff": -541.7,
+          "diffPct": -49.6
+        },
+        {
+          "name": "STOCK_RESERVED -> PAYMENT_PENDING avg, ms",
+          "before": 218.5,
+          "after": 8.1,
+          "diff": -210.4,
+          "diffPct": -96.3
+        },
+        {
+          "name": "STOCK_RESERVED -> PAYMENT_PENDING max, ms",
+          "before": 493.1,
+          "after": 15.5,
+          "diff": -477.6,
+          "diffPct": -96.9
+        },
+        {
+          "name": "created -> STOCK_RESERVED avg, ms (not changed by the fix)",
+          "before": 265.1,
+          "after": 284.9,
+          "diff": 19.8,
+          "diffPct": 7.5
+        },
+        {
+          "name": "PAYMENT_PENDING -> CONFIRMED avg, ms (not changed by the fix)",
+          "before": 17,
+          "after": 15.9,
+          "diff": -1.1,
+          "diffPct": -6.5
+        },
+        {
+          "name": "POST /orders p95, ms",
+          "before": 14.2,
+          "after": 14.9,
+          "diff": 0.7,
+          "diffPct": 4.9
+        },
+        {
+          "name": "achieved req/s",
+          "before": 5.01,
+          "after": 5.01,
+          "diff": 0,
+          "diffPct": 0
+        },
+        {
+          "name": "error rate, %",
+          "before": 0,
+          "after": 0,
+          "diff": 0,
+          "diffPct": null
+        },
+        {
+          "name": "CPU avg during, %",
+          "before": 19.5,
+          "after": 19.7,
+          "diff": 0.2,
+          "diffPct": 1
+        },
+        {
+          "name": "Orchestrator outbox max unpublished rows",
+          "before": 4,
+          "after": 3,
+          "diff": -1,
+          "diffPct": -25
+        }
+      ]
+    },
+    {
+      "rate": 10,
+      "statusBefore": "ran",
+      "statusAfter": "ran",
+      "freeMBBefore": {
+        "before": 4259,
+        "after": 3969
+      },
+      "freeMBMinDuring": {
+        "before": 3277,
+        "after": 3464
+      },
+      "measures": [
+        {
+          "name": "end-to-end p50, ms",
+          "before": 539.8,
+          "after": 309.3,
+          "diff": -230.5,
+          "diffPct": -42.7
+        },
+        {
+          "name": "end-to-end p95, ms",
+          "before": 823.5,
+          "after": 477.7,
+          "diff": -345.8,
+          "diffPct": -42
+        },
+        {
+          "name": "end-to-end p99, ms",
+          "before": 932.7,
+          "after": 521.1,
+          "diff": -411.6,
+          "diffPct": -44.1
+        },
+        {
+          "name": "end-to-end max, ms",
+          "before": 969.3,
+          "after": 557.3,
+          "diff": -412,
+          "diffPct": -42.5
+        },
+        {
+          "name": "STOCK_RESERVED -> PAYMENT_PENDING avg, ms",
+          "before": 235.8,
+          "after": 8.4,
+          "diff": -227.4,
+          "diffPct": -96.4
+        },
+        {
+          "name": "STOCK_RESERVED -> PAYMENT_PENDING max, ms",
+          "before": 499.4,
+          "after": 20.7,
+          "diff": -478.7,
+          "diffPct": -95.9
+        },
+        {
+          "name": "created -> STOCK_RESERVED avg, ms (not changed by the fix)",
+          "before": 286.8,
+          "after": 286.8,
+          "diff": 0,
+          "diffPct": 0
+        },
+        {
+          "name": "PAYMENT_PENDING -> CONFIRMED avg, ms (not changed by the fix)",
+          "before": 15.5,
+          "after": 15.9,
+          "diff": 0.4,
+          "diffPct": 2.6
+        },
+        {
+          "name": "POST /orders p95, ms",
+          "before": 12.8,
+          "after": 13.4,
+          "diff": 0.6,
+          "diffPct": 4.7
+        },
+        {
+          "name": "achieved req/s",
+          "before": 10.01,
+          "after": 10,
+          "diff": 0,
+          "diffPct": -0.1
+        },
+        {
+          "name": "error rate, %",
+          "before": 0,
+          "after": 0,
+          "diff": 0,
+          "diffPct": null
+        },
+        {
+          "name": "CPU avg during, %",
+          "before": 21.7,
+          "after": 20.4,
+          "diff": -1.3,
+          "diffPct": -6
+        },
+        {
+          "name": "Orchestrator outbox max unpublished rows",
+          "before": 7,
+          "after": 4,
+          "diff": -3,
+          "diffPct": -42.9
+        }
+      ]
+    },
+    {
+      "rate": 25,
+      "statusBefore": "ran",
+      "statusAfter": "ran",
+      "freeMBBefore": {
+        "before": 4237,
+        "after": 3603
+      },
+      "freeMBMinDuring": {
+        "before": 3823,
+        "after": 3119
+      },
+      "measures": [
+        {
+          "name": "end-to-end p50, ms",
+          "before": 546.6,
+          "after": 321,
+          "diff": -225.6,
+          "diffPct": -41.3
+        },
+        {
+          "name": "end-to-end p95, ms",
+          "before": 840.6,
+          "after": 486.6,
+          "diff": -354,
+          "diffPct": -42.1
+        },
+        {
+          "name": "end-to-end p99, ms",
+          "before": 920.3,
+          "after": 536.1,
+          "diff": -384.2,
+          "diffPct": -41.7
+        },
+        {
+          "name": "end-to-end max, ms",
+          "before": 1018,
+          "after": 588.9,
+          "diff": -429.1,
+          "diffPct": -42.2
+        },
+        {
+          "name": "STOCK_RESERVED -> PAYMENT_PENDING avg, ms",
+          "before": 235.8,
+          "after": 8.8,
+          "diff": -227,
+          "diffPct": -96.3
+        },
+        {
+          "name": "STOCK_RESERVED -> PAYMENT_PENDING max, ms",
+          "before": 503.2,
+          "after": 60.6,
+          "diff": -442.6,
+          "diffPct": -88
+        },
+        {
+          "name": "created -> STOCK_RESERVED avg, ms (not changed by the fix)",
+          "before": 296.6,
+          "after": 297.1,
+          "diff": 0.5,
+          "diffPct": 0.2
+        },
+        {
+          "name": "PAYMENT_PENDING -> CONFIRMED avg, ms (not changed by the fix)",
+          "before": 16.2,
+          "after": 17,
+          "diff": 0.8,
+          "diffPct": 4.9
+        },
+        {
+          "name": "POST /orders p95, ms",
+          "before": 12.9,
+          "after": 13.9,
+          "diff": 1,
+          "diffPct": 7.8
+        },
+        {
+          "name": "achieved req/s",
+          "before": 25,
+          "after": 25.01,
+          "diff": 0,
+          "diffPct": 0
+        },
+        {
+          "name": "error rate, %",
+          "before": 0,
+          "after": 0,
+          "diff": 0,
+          "diffPct": null
+        },
+        {
+          "name": "CPU avg during, %",
+          "before": 24.8,
+          "after": 24.7,
+          "diff": -0.1,
+          "diffPct": -0.4
+        },
+        {
+          "name": "Orchestrator outbox max unpublished rows",
+          "before": 18,
+          "after": 11,
+          "diff": -7,
+          "diffPct": -38.9
+        }
+      ]
+    }
+  ]
+}

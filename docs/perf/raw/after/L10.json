@@ -1,0 +1,210 @@
+{
+  "label": "after",
+  "rate": 10,
+  "minFreeMB": 2500,
+  "preDrain": {
+    "inFlightAtStart": 0,
+    "inFlightAfter": 0,
+    "seconds": 2
+  },
+  "skuPrefix": "SKU-PERF-AFTER-L10-496F-",
+  "before": {
+    "recordedAt": "2026-12-07T15:46:30Z",
+    "cpuModel": "AMD Ryzen 7 5800H with Radeon Graphics",
+    "physicalCores": 8,
+    "logicalCores": 16,
+    "cpuLoadPercent": 19,
+    "totalRamMB": 16236,
+    "freeRamMB": 3969,
+    "os": "Microsoft Windows 11 Home 10.0.26300",
+    "dockerVmMemTotalMB": 7866,
+    "dockerVmCpus": "16",
+    "dockerVmWorkingSetMB": 2192,
+    "versions": {
+      "jdk": "openjdk version \"21.0.13.1\" 2026-11-17 LTS",
+      "go": "go1.26.11",
+      "node": "v24.12.0",
+      "k6": "k6.exe v2.2.0 (commit/00a9a1b7f5, go1.26.5, windows/amd64)",
+      "postgres": "postgres (PostgreSQL) 16.10",
+      "kafkaImage": "apache/kafka:3.9.1",
+      "redisImage": "redis:7.4.5-alpine"
+    },
+    "gitCommit": "dd0f6600fd9a9be8a9437f1837fc2b07d08be4ab",
+    "uncommittedFiles": 1,
+    "placement": {
+      "host": "api-identity (Node), order-orchestrator (Go binary), inventory (Java 21 jar), payment-adapter (Node), k6 load generator",
+      "docker": "postgres, kafka (1 broker), redis, in the Docker Desktop WSL2 VM"
+    },
+    "note": "Everything shares ONE laptop: the four services, the three containers and the load generator compete for the same CPU and memory. Numbers describe this machine in this state, not a capacity of the system."
+  },
+  "k6ExitCode": 0,
+  "window": {
+    "startedAt": "2026-12-07T15:46:31Z",
+    "endedAt": "2026-12-07T15:49:05Z"
+  },
+  "idle": {
+    "openOrders": 0,
+    "unpublishedRows": 0,
+    "idleWithin300s": true
+  },
+  "endToEnd": {
+    "orders": 1055,
+    "final": 1055,
+    "p50ms": 309.3,
+    "p95ms": 477.7,
+    "p99ms": 521.1,
+    "maxms": 557.3
+  },
+  "finalStates": {
+    "CONFIRMED": 1055
+  },
+  "invariants": {
+    "I1": {
+      "ok": true,
+      "numbers": "skus=5 violations=0 [initial/available+held: 1=1000000/999553+447 2=1000000/999589+411 3=1000000/999595+405 4=1000000/999596+404 5=1000000/999555+445]"
+    },
+    "I2": {
+      "ok": true,
+      "numbers": "orders=1055 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=1055"
+    },
+    "I3": {
+      "ok": true,
+      "numbers": "unpublished orders=0 inventory=0 topic: outboxIds=3165 records=3165 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=0 envelopes=3165 invalid=0"
+    },
+    "I4": {
+      "ok": true,
+      "numbers": "orders=1055 [reserved=0 rejected=0 cancelled=0] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0"
+    },
+    "I5": {
+      "ok": true,
+      "numbers": "Order* events=2110 in inventory inbox=2110; Inventory* events=1055 in orchestrator inbox=1055; dup inbox ids (PK,sanity) inventory=0 orchestrator=0"
+    },
+    "I6": {
+      "ok": true,
+      "numbers": "confirmed=1055 violations: attemptNotOneConfirmed=0 chargesNotOne=0 reservationNotCommitted=0"
+    },
+    "I7": {
+      "ok": true,
+      "numbers": "violations: cancelledWithCharge=0 chargeNotConfirmed=0; listed (charged, outcome still open)=0"
+    },
+    "I8": {
+      "ok": true,
+      "numbers": "attempts=1055 delivered callbacks=0 violations: openAttemptOnFinalOrder=0 initiating=0 deliveredNotInInbox=0 dupInboxIds(PK,sanity)=0"
+    },
+    "I9": {
+      "ok": true,
+      "numbers": "warnings=0 finalWithReserved=0 unreplayedDlqKeys=26"
+    }
+  },
+  "status": "ran",
+  "after": {
+    "recordedAt": "2026-12-07T15:59:05Z",
+    "cpuModel": "AMD Ryzen 7 5800H with Radeon Graphics",
+    "physicalCores": 8,
+    "logicalCores": 16,
+    "cpuLoadPercent": 13,
+    "totalRamMB": 16236,
+    "freeRamMB": 3304,
+    "os": "Microsoft Windows 11 Home 10.0.26300",
+    "dockerVmMemTotalMB": 7866,
+    "dockerVmCpus": "16",
+    "dockerVmWorkingSetMB": 2114,
+    "versions": {
+      "jdk": "openjdk version \"21.0.13.1\" 2026-11-17 LTS",
+      "go": "go1.26.11",
+      "node": "v24.12.0",
+      "k6": "k6.exe v2.2.0 (commit/00a9a1b7f5, go1.26.5, windows/amd64)",
+      "postgres": "postgres (PostgreSQL) 16.10",
+      "kafkaImage": "apache/kafka:3.9.1",
+      "redisImage": "redis:7.4.5-alpine"
+    },
+    "gitCommit": "dd0f6600fd9a9be8a9437f1837fc2b07d08be4ab",
+    "uncommittedFiles": 1,
+    "placement": {
+      "host": "api-identity (Node), order-orchestrator (Go binary), inventory (Java 21 jar), payment-adapter (Node), k6 load generator",
+      "docker": "postgres, kafka (1 broker), redis, in the Docker Desktop WSL2 VM"
+    },
+    "note": "Everything shares ONE laptop: the four services, the three containers and the load generator compete for the same CPU and memory. Numbers describe this machine in this state, not a capacity of the system."
+  },
+  "table": {
+    "targetRps": 10,
+    "achievedRps": 10,
+    "steadyRequests": 1212,
+    "errorRatePct": 0,
+    "rateLimitedPct": 0,
+    "types": {
+      "create": {
+        "requests": 833,
+        "ok": 833,
+        "rateLimited429": 0,
+        "errors": 0,
+        "p50ms": 10.7,
+        "p95ms": 13.4,
+        "p99ms": 16.7,
+        "maxms": 27.3
+      },
+      "get": {
+        "requests": 245,
+        "ok": 245,
+        "rateLimited429": 0,
+        "errors": 0,
+        "p50ms": 4.8,
+        "p95ms": 6.1,
+        "p99ms": 7.5,
+        "maxms": 10.3
+      },
+      "history": {
+        "requests": 122,
+        "ok": 122,
+        "rateLimited429": 0,
+        "errors": 0,
+        "p50ms": 4.9,
+        "p95ms": 6.2,
+        "p99ms": 7,
+        "maxms": 7.7
+      },
+      "login": {
+        "requests": 12,
+        "ok": 12,
+        "rateLimited429": 0,
+        "errors": 0,
+        "p50ms": 30.5,
+        "p95ms": 38.6,
+        "p99ms": 40.6,
+        "maxms": 41.1
+      }
+    },
+    "mixPct": {
+      "create": 69.4,
+      "get": 20.4,
+      "history": 10.2
+    },
+    "endToEnd": {
+      "orders": 1055,
+      "final": 1055,
+      "p50ms": 309.3,
+      "p95ms": 477.7,
+      "p99ms": 521.1,
+      "maxms": 557.3
+    },
+    "backlog": {
+      "orchOutboxMaxUnpublished": 4,
+      "orchOutboxMaxOldestAgeSec": 0.24,
+      "invOutboxMaxUnpublished": 3,
+      "invOutboxMaxOldestAgeSec": 0.16
+    },
+    "machine": {
+      "freeMBBefore": 3969,
+      "freeMBAfter": 3304,
+      "freeMBMinDuring": 3464,
+      "dockerVmMBBefore": 2192,
+      "dockerVmMBAfter": 2114,
+      "dockerVmMBMaxDuring": 2231,
+      "cpuPctBefore": 19,
+      "cpuPctAfter": 13,
+      "cpuPctAvgDuring": 20.4,
+      "cpuPctMaxDuring": 46,
+      "samples": 45
+    }
+  }
+}

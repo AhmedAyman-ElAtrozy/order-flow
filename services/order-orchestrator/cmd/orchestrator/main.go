@@ -122,6 +122,16 @@ func run(ctx context.Context, log *slog.Logger) error {
 	// Payment initiator (Task 20): STOCK_RESERVED -> INITIATING row + PAYMENT_PENDING
 	// committed BEFORE the adapter call, then the answer in a new transaction.
 	// Safe in every instance (SKIP LOCKED, UNIQUE(order_id)).
+	// Task 30 (ADR-049): the consumer wakes one idle initiator loop as soon as it committed an
+	// order's move to STOCK_RESERVED, instead of the order waiting out the 500 ms idle poll.
+	// One slot, non-blocking send: a burst of signals collapses into one, the poll stays the fallback.
+	wakeInitiator := make(chan struct{}, 1)
+	notifyReserved := func() {
+		select {
+		case wakeInitiator <- struct{}{}:
+		default:
+		}
+	}
 	paymentCtx, stopPayment := context.WithCancel(context.Background())
 	defer stopPayment()
 	paymentDone := make(chan error, 1)
@@ -129,6 +139,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 		w := payment.New(st, payClient, payment.Config{
 			CallbackURL:    cfg.Payment.CallbackURL,
 			Interval:       cfg.Payment.Interval,
+			Wake:           wakeInitiator,
 			Concurrency:    cfg.Payment.Concurrency,
 			ResumeMaxTries: cfg.Payment.ResumeMaxTries,
 			Timing: store.PaymentTiming{
@@ -193,6 +204,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	consumerDone := make(chan error, 1)
 	if cfg.Consumer.Enabled {
 		cons, err := consumer.New(consumer.Config{
+			AfterReserved:         notifyReserved,
 			Brokers:               cfg.Consumer.Brokers,
 			Group:                 cfg.Consumer.Group,
 			Topic:                 cfg.Consumer.Topic,

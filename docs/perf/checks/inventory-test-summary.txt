@@ -1,0 +1,27 @@
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.109 s -- in com.orderflow.inventory.ContractValidatorTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.015 s -- in com.orderflow.inventory.DefaultProfileTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.959 s -- in com.orderflow.inventory.domain.HandlerFailureTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.486 s -- in com.orderflow.inventory.domain.HandlersTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.809 s -- in com.orderflow.inventory.domain.ReservationConcurrencyTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.342 s -- in com.orderflow.inventory.domain.ReservationServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.821 s -- in com.orderflow.inventory.messaging.ConfirmReleaseFlowTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.987 s -- in com.orderflow.inventory.messaging.DatabaseOutageTest
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.132 s -- in com.orderflow.inventory.messaging.EnvelopeParserTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.684 s -- in com.orderflow.inventory.messaging.FailAfterCommitTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.orderflow.inventory.messaging.FailureClassifierTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.372 s -- in com.orderflow.inventory.messaging.HookAbsentInDefaultProfileTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.711 s -- in com.orderflow.inventory.messaging.OrdersConsumerTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.393 s -- in com.orderflow.inventory.messaging.out.FailBetweenSendAndMarkTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.080 s -- in com.orderflow.inventory.messaging.out.OutboxRelayTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 29.72 s -- in com.orderflow.inventory.messaging.out.RelayBrokerOutageTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.559 s -- in com.orderflow.inventory.messaging.out.RelayLeadershipTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.065 s -- in com.orderflow.inventory.messaging.out.RelayPoisonRowTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.27 s -- in com.orderflow.inventory.messaging.PermanentFailureTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.552 s -- in com.orderflow.inventory.messaging.ReplayAfterPruneTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.144 s -- in com.orderflow.inventory.persistence.MigrationTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.204 s -- in com.orderflow.inventory.persistence.RepositoriesTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.068 s -- in com.orderflow.inventory.persistence.RetentionTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.orderflow.inventory.UtcLogTimestampsTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.778 s -- in com.orderflow.inventory.web.StockAdminControllerTest
+[INFO] Tests run: 123, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
