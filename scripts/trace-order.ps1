@@ -5,6 +5,7 @@
 .DESCRIPTION
     .\scripts\trace-order.ps1 <orderId or correlationId>
     .\scripts\trace-order.ps1 <id> -LogDir .run\logs\F1-run1   # an archived run
+    .\scripts\trace-order.ps1 <id> -Compose                     # the Docker stack (docker compose logs)
 
   Reads the JSON log lines of .run\logs\*.log (gateway, orchestrator, inventory, payment;
   every service writes timestamp, level, service, message, correlationId and orderId).
@@ -20,11 +21,27 @@
 param(
     [Parameter(Mandatory = $true, Position = 0)][string]$Id,
     [string]$LogDir,
-    [switch]$Json
+    [switch]$Json,
+    # Task 33: read the four containers' logs (docker compose logs) instead of .run\logs
+    [switch]$Compose
 )
 
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+if ($Compose) {
+    # Each container's JSON log lines into its own file, then the same merge as for host runs.
+    $LogDir = Join-Path ([System.IO.Path]::GetTempPath()) ('orderflow-trace-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    New-Item -ItemType Directory -Force $LogDir | Out-Null
+    Push-Location $Root
+    try {
+        foreach ($svc in 'api-identity', 'order-orchestrator', 'inventory', 'payment-adapter') {
+            $ErrorActionPreference = 'Continue'
+            $lines = & docker compose logs --no-color --no-log-prefix $svc 2>$null
+            $ErrorActionPreference = 'Stop'
+            [System.IO.File]::WriteAllLines((Join-Path $LogDir "$svc.log"), [string[]]@($lines | ForEach-Object { "$_" }))
+        }
+    } finally { Pop-Location }
+}
 if (-not $LogDir) { $LogDir = Join-Path $Root '.run\logs' }
 $id = $Id.Trim().ToLower()
 if ($id -notmatch '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') { Write-Host 'usage: trace-order.ps1 <uuid>' -ForegroundColor Red; exit 2 }

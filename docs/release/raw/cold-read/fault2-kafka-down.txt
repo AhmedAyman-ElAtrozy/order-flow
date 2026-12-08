@@ -1,0 +1,52 @@
+
+### inject: docker compose stop kafka, then one order through the gateway
+ Container orderflow-kafka-1  Stopping
+ Container orderflow-kafka-1  Stopped
+order 56a51724-18be-4345-a5c5-ac921f87d8b4 PENDING (the order is accepted: the event waits in the outbox)
+after 40 s: PENDING
+
+### runbook 5, "stuck PENDING": the PENDING query
+ id | status | created_at 
+----+--------+------------
+(0 rows)
+
+(the order is younger than 1 minute, so the query above can miss it: same query without the age filter:)
+                  id                  | status  |          created_at           
+--------------------------------------+---------+-------------------------------
+ 56a51724-18be-4345-a5c5-ac921f87d8b4 | PENDING | 2026-12-08 01:19:05.064702+00
+(1 row)
+
+
+### runbook 5, "outbox age growing": both outboxes
+ unpublished |            oldest             | quarantined 
+-------------+-------------------------------+-------------
+           1 | 2026-12-08 01:19:05.064702+00 |           0
+(1 row)
+
+
+### runbook 3, "reading a metric": outbox age and relay errors (Part 2, Outbox oldest age, steps 2-3)
+orchestrator_outbox_oldest_unpublished_age_seconds 44.693102
+orchestrator_relay_leader 1
+orchestrator_relay_publish_errors_total 2
+
+### Part 2, "Outbox oldest age", step 1: is Kafka up? docker compose ps kafka
+kafka exited Exited (143) 46 seconds ago
+
+### fix: start Kafka (runbook 2: docker compose up -d --wait)
+ Container orderflow-kafka-1  Starting
+ Container orderflow-kafka-1  Started
+ Container orderflow-kafka-1  Waiting
+ Container orderflow-kafka-1  Healthy
+after Kafka is back: CONFIRMED
+ unpublished 
+-------------
+           0
+(1 row)
+
+api-identity healthy
+inventory healthy
+kafka healthy
+order-orchestrator healthy
+payment-adapter healthy
+postgres healthy
+redis healthy

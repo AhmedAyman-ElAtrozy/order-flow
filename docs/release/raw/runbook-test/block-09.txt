@@ -1,0 +1,2 @@
+== orchestrator (orders.outbox): 0 quarantined
+== inventory (inventory.outbox): 0 quarantined

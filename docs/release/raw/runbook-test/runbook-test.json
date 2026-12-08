@@ -1,0 +1,119 @@
+{
+    "blocks":  [
+                   {
+                       "block":  1,
+                       "docLine":  57,
+                       "section":  "2. Start, stop, restart",
+                       "status":  "PASS",
+                       "seconds":  1.5,
+                       "output":  "raw: block-01.txt"
+                   },
+                   {
+                       "block":  2,
+                       "docLine":  75,
+                       "section":  "2. Start, stop, restart",
+                       "status":  "PASS",
+                       "seconds":  7.1,
+                       "output":  "raw: block-02.txt"
+                   },
+                   {
+                       "block":  3,
+                       "docLine":  103,
+                       "section":  "3. Health and readiness",
+                       "status":  "PASS",
+                       "seconds":  5.3,
+                       "output":  "raw: block-03.txt"
+                   },
+                   {
+                       "block":  4,
+                       "docLine":  119,
+                       "section":  "3. Health and readiness",
+                       "status":  "PASS",
+                       "seconds":  32,
+                       "output":  "raw: block-04.txt"
+                   },
+                   {
+                       "block":  5,
+                       "docLine":  129,
+                       "section":  "3. Health and readiness",
+                       "status":  "PASS",
+                       "seconds":  1.7,
+                       "output":  "raw: block-05.txt"
+                   },
+                   {
+                       "block":  6,
+                       "docLine":  187,
+                       "section":  "An order is stuck PENDING",
+                       "status":  "PASS",
+                       "seconds":  1.4,
+                       "output":  "raw: block-06.txt"
+                   },
+                   {
+                       "block":  7,
+                       "docLine":  204,
+                       "section":  "An order is stuck PAYMENT_PENDING or PAYMENT_UNKNOWN",
+                       "status":  "PASS",
+                       "seconds":  1.5,
+                       "output":  "raw: block-07.txt"
+                   },
+                   {
+                       "block":  8,
+                       "docLine":  222,
+                       "section":  "The outbox age is growing",
+                       "status":  "PASS",
+                       "seconds":  2.9,
+                       "output":  "raw: block-08.txt"
+                   },
+                   {
+                       "block":  9,
+                       "docLine":  244,
+                       "section":  "An outbox row is quarantined",
+                       "status":  "PASS",
+                       "seconds":  2.8,
+                       "output":  "raw: block-09.txt"
+                   },
+                   {
+                       "block":  10,
+                       "docLine":  254,
+                       "section":  "Callbacks undelivered or DEAD",
+                       "status":  "PASS",
+                       "seconds":  1.4,
+                       "output":  "raw: block-10.txt"
+                   },
+                   {
+                       "block":  11,
+                       "docLine":  285,
+                       "section":  "Login failing",
+                       "status":  "PASS",
+                       "seconds":  0.4,
+                       "output":  "raw: block-11.txt"
+                   },
+                   {
+                       "block":  12,
+                       "docLine":  322,
+                       "section":  "6. Admin tasks",
+                       "status":  "PASS",
+                       "seconds":  1.6,
+                       "output":  "raw: block-12.txt"
+                   },
+                   {
+                       "block":  13,
+                       "docLine":  336,
+                       "section":  "6. Admin tasks",
+                       "status":  "PASS",
+                       "seconds":  6.2,
+                       "output":  "raw: block-13.txt"
+                   },
+                   {
+                       "block":  14,
+                       "docLine":  382,
+                       "section":  "7. Backup and restore",
+                       "status":  "PASS",
+                       "seconds":  11,
+                       "output":  "raw: block-14.txt"
+                   }
+               ],
+    "ranAt":  "2026-12-08T01:22:38.7623899Z",
+    "doc":  "docs\\runbook.md",
+    "failed":  0
+}

@@ -1,0 +1,31 @@
+trace 56a51724-18be-4345-a5c5-ac921f87d8b4 : 30 lines from api-identity, inventory, order-orchestrator, payment-adapter
+2026-12-08T01:19:05.069Z  order-orchestrator info  order created  
+2026-12-08T01:19:05.069Z  order-orchestrator info  http request  method=POST path=/orders status=201
+2026-12-08T01:19:05.070Z  api-identity       info  request  method=POST path=/orders status=201
+2026-12-08T01:19:05.070Z  api-identity       info  order service call  event=upstream_call method=POST path=/orders status=201
+2026-12-08T01:19:35.117Z  order-orchestrator warn  publish failed, will retry the same row  
+2026-12-08T01:19:35.117Z  order-orchestrator warn  transient or unclassified send error: not counted toward quarantine  
+2026-12-08T01:19:45.084Z  order-orchestrator info  http request  method=GET path=/orders/56a51724-18be-4345-a5c5-ac921f87d8b4 status=200
+2026-12-08T01:19:45.085Z  api-identity       info  order service call  event=upstream_call method=GET path=/orders/56a51724-18be-4345-a5c5-ac921f87d8b4 status=200
+2026-12-08T01:19:45.085Z  api-identity       info  request  method=GET path=/orders/56a51724-18be-4345-a5c5-ac921f87d8b4 status=200
+2026-12-08T01:19:45.715Z  order-orchestrator warn  publish failed, will retry the same row  
+2026-12-08T01:19:45.715Z  order-orchestrator warn  transient or unclassified send error: not counted toward quarantine  
+2026-12-08T01:20:02.186Z  order-orchestrator info  http request  method=GET path=/orders/56a51724-18be-4345-a5c5-ac921f87d8b4 status=200
+2026-12-08T01:20:02.187Z  api-identity       info  order service call  event=upstream_call method=GET path=/orders/56a51724-18be-4345-a5c5-ac921f87d8b4 status=200
+2026-12-08T01:20:02.187Z  api-identity       info  request  method=GET path=/orders/56a51724-18be-4345-a5c5-ac921f87d8b4 status=200
+2026-12-08T01:20:04.564Z  inventory          info  stock reserved orderId=56a51724-18be-4345-a5c5-ac921f87d8b4 correlationId=e3e84168-4c1b-4816-9338-8258ad94a14f lines=1  logger_name=com.orderflow.inventory.domain.ReserveStockHandler
+2026-12-08T01:20:04.566Z  inventory          info  handled eventId=8a7892f4-9add-4d6e-8d77-5459523530f5 outcome=RESERVED partition=2 offset=10072  logger_name=com.orderflow.inventory.messaging.in.OrdersEventListener
+2026-12-08T01:20:04.754Z  order-orchestrator info  inventory result applied  from=PENDING to=STOCK_RESERVED
+2026-12-08T01:20:04.759Z  order-orchestrator info  payment initiated (INITIATING committed, order PAYMENT_PENDING)  
+2026-12-08T01:20:04.766Z  payment-adapter    info  payment scenario chosen  event=scenario_chosen
+2026-12-08T01:20:04.770Z  payment-adapter    info  payment created  event=payment_created status=CONFIRMED
+2026-12-08T01:20:04.771Z  payment-adapter    info  request  event=http_request method=POST path=/payments status=200
+2026-12-08T01:20:04.776Z  order-orchestrator info  payment answer stored  answer=CONFIRMED
+2026-12-08T01:20:04.908Z  inventory          info  reservation committed orderId=56a51724-18be-4345-a5c5-ac921f87d8b4 correlationId=e3e84168-4c1b-4816-9338-8258ad94a14f  logger_name=com.orderflow.inventory.domain.CommitReservationHandler
+2026-12-08T01:20:04.910Z  inventory          info  handled eventId=ce54b34e-1eb5-4cea-bbea-80c7e8ea5013 outcome=COMMITTED partition=2 offset=10073  logger_name=com.orderflow.inventory.messaging.in.OrdersEventListener
+2026-12-08T01:20:05.207Z  order-orchestrator info  http request  method=GET path=/orders/56a51724-18be-4345-a5c5-ac921f87d8b4 status=200
+2026-12-08T01:20:05.208Z  api-identity       info  order service call  event=upstream_call method=GET path=/orders/56a51724-18be-4345-a5c5-ac921f87d8b4 status=200
+2026-12-08T01:20:05.208Z  api-identity       info  request  method=GET path=/orders/56a51724-18be-4345-a5c5-ac921f87d8b4 status=200
+2026-12-08T01:22:21.462Z  order-orchestrator info  http request  method=POST path=/admin/orders/56a51724-18be-4345-a5c5-ac921f87d8b4/reconcile status=409
+2026-12-08T01:22:21.462Z  api-identity       info  request  method=POST path=/admin/orders/56a51724-18be-4345-a5c5-ac921f87d8b4/reconcile status=409
+2026-12-08T01:22:21.462Z  api-identity       info  order service call  event=upstream_call method=POST path=/admin/orders/56a51724-18be-4345-a5c5-ac921f87d8b4/reconcile status=409

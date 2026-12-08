@@ -1,0 +1,62 @@
+{
+  "finishedAt": "2026-12-08T01:13:07.836Z",
+  "durationMs": 1971,
+  "pass": 9,
+  "fail": 0,
+  "results": [
+    {
+      "id": "S1",
+      "title": "no token is 401",
+      "result": "PASS",
+      "detail": "status 401"
+    },
+    {
+      "id": "S2",
+      "title": "login alice",
+      "result": "PASS",
+      "detail": "status 200"
+    },
+    {
+      "id": "S3a",
+      "title": "create order",
+      "result": "PASS",
+      "detail": "status 201 PENDING"
+    },
+    {
+      "id": "S3b",
+      "title": "order reaches CONFIRMED (simulated payment)",
+      "result": "PASS",
+      "detail": "CONFIRMED after 525 ms"
+    },
+    {
+      "id": "S4",
+      "title": "same Idempotency-Key returns the original order",
+      "result": "PASS",
+      "detail": "status 201, same orderId true"
+    },
+    {
+      "id": "S5",
+      "title": "another customer's order is 404 with no data",
+      "result": "PASS",
+      "detail": "status 404"
+    },
+    {
+      "id": "S6",
+      "title": "cancel path ends in a final state",
+      "result": "PASS",
+      "detail": "cancel 200, final CANCELLED"
+    },
+    {
+      "id": "S7",
+      "title": "forged callback through the gateway is 404",
+      "result": "PASS",
+      "detail": "status 404"
+    },
+    {
+      "id": "S8",
+      "title": "duplicate callback is 404 and changes nothing",
+      "result": "PASS",
+      "detail": "status 404, order still CONFIRMED"
+    }
+  ]
+}

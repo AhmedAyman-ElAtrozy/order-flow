@@ -1,0 +1,7 @@
+  status   | count | max_tries 
+-----------+-------+-----------
+ DEAD      |    27 |         1
+ DELIVERED |   514 |         5
+ PENDING   |   811 |       826
+(3 rows)
+

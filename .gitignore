@@ -23,3 +23,6 @@ coverage/
 
 # Task 18: PID files and logs of processes started by scripts/kill-restart.ps1
 .run/
+
+# Task 33: database backups made by the runbook (never committed)
+backups/

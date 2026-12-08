@@ -1,0 +1,17 @@
+01:07:29 drill start; schemas identity, orders, inventory, payments; prefixes SKU-E2E-BFB4-, SKU-F6R31-85E1-
+01:08:13 invariants before SKU-E2E-BFB4- -> PASS
+01:08:56 invariants before SKU-F6R31-85E1- -> PASS
+01:09:00 snapshot before: 23 tables
+01:09:02 backup identity -> backups\drill-20261208-030900\identity.dump (7038 bytes)
+01:09:05 backup orders -> backups\drill-20261208-030900\orders.dump (7271378 bytes)
+01:09:08 backup inventory -> backups\drill-20261208-030900\inventory.dump (4151207 bytes)
+01:09:10 backup payments -> backups\drill-20261208-030900\payments.dump (2334807 bytes)
+01:09:13 wiped: schemas left = 0
+01:09:15 restored identity from the host copy
+01:09:21 restored orders from the host copy
+01:09:24 restored inventory from the host copy
+01:09:27 restored payments from the host copy
+01:09:30 snapshot after: 23 tables; identical row counts and checksums: True
+01:10:13 invariants after SKU-E2E-BFB4- -> PASS
+01:10:57 invariants after SKU-F6R31-85E1- -> PASS
+01:10:57 RESULT: PASS (invariants before True, after True; tables identical True)

@@ -1,0 +1,176 @@
+
+### inject: docker compose stop payment-adapter, then one order through the gateway
+docker :  Container orderflow-payment-adapter-1  Stopping
+At D:\dev\order-flow\.run\cold-read-1.ps1:10 char:1
++ docker compose stop payment-adapter 2>&1
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Container orde...ter-1  Stopping:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Container orderflow-payment-adapter-1  Stopped
+order 16ccb570-0727-4c8f-9afd-907e87a92d91 PENDING
+after 12 s: PAYMENT_UNKNOWN
+
+### runbook 5, "stuck PAYMENT_PENDING or PAYMENT_UNKNOWN": the attempts query
+               order_id               |              attempt_id              | status  |          updated_at           
+--------------------------------------+--------------------------------------+---------+-------------------------------
+ 16ccb570-0727-4c8f-9afd-907e87a92d91 | f2722f33-aa9c-49ae-81b2-3537b6a4250f | UNKNOWN | 2026-12-08 01:18:11.242101+00
+(1 row)
+
+
+### runbook 6: ops_admin token and /admin/exceptions
+
+> {
+    "items":  [
+                  {
+                      "orderId":  "16ccb570-0727-4c8f-9afd-907e87a92d91",
+                      "status":  "PAYMENT_UNKNOWN",
+                      "cancelRequested":  false,
+                      "attemptId":  "f2722f33-aa9c-49ae-81b2-3537b6a4250f",
+                      "since":  "2026-12-08T01:18:05.597Z",
+                      "kind":  "PAYMENT_UNKNOWN"
+                  },
+                  {
+                      "orderId":  "d56b82e5-dd4a-450a-844a-c36e5e94a651",
+                      "status":  "CONFIRMED",
+                      "cancelRequested":  true,
+                      "attemptId":  "0cc6c239-a0a7-4672-b7a6-0b3fe70ce22a",
+                      "since":  "2026-12-07T19:36:45.063Z",
+                      "kind":  "CANCEL_AFTER_CHARGE"
+                  },
+                  {
+                      "orderId":  "d9c2db50-aa70-4706-872e-a4f186c0dcc2",
+                      "status":  "CONFIRMED",
+                      "cancelRequested":  true,
+                      "attemptId":  "96387eae-62ab-481b-b5a8-75e189057b79",
+                      "since":  "2026-12-07T19:17:51.123Z",
+                      "kind":  "CANCEL_AFTER_CHARGE"
+                  },
+                  {
+                      "orderId":  "483f8498-d51f-4a84-82d9-2a3575e3c475",
+                      "status":  "CONFIRMED",
+                      "cancelRequested":  true,
+                      "attemptId":  "693e7c19-e3e6-4753-bdd0-f0603dce73ae",
+                      "since":  "2026-12-07T16:31:26.833Z",
+                      "kind":  "CANCEL_AFTER_CHARGE"
+                  },
+                  {
+                      "orderId":  "54749985-0900-481b-83d1-2eb27ffaaaf4",
+                      "status":  "CONFIRMED",
+                      "cancelRequested":  true,
+                      "attemptId":  "07f6b462-1ed3-4fb6-bfb6-78434ecaec87",
+                      "since":  "2026-12-06T23:22:18.787Z",
+                      "kind":  "CANCEL_AFTER_CHARGE"
+                  },
+                  {
+                      "orderId":  "0cd21ebd-6b05-4577-8b0c-3fcb6240a62c",
+                      "status":  "CONFIRMED",
+                      "cancelRequested":  true,
+                      "attemptId":  "b5233f18-cef5-4315-a599-eb4d138f4369",
+                      "since":  "2026-12-06T15:46:40.097Z",
+                      "kind":  "CANCEL_AFTER_CHARGE"
+                  },
+                  {
+                      "orderId":  "0ee76bca-dcb5-4057-acf7-8600f7856691",
+                      "status":  "CONFIRMED",
+                      "cancelRequested":  true,
+                      "attemptId":  "8c1c2f1d-50d0-4168-b6fc-a60963c83392",
+                      "since":  "2026-12-06T15:46:40.061Z",
+                      "kind":  "CANCEL_AFTER_CHARGE"
+                  },
+                  {
+                      "orderId":  "c18025e6-5d27-474f-9832-4141396e26ac",
+                      "status":  "CONFIRMED",
+                      "cancelRequested":  true,
+                      "attemptId":  "fd8aaeb5-d232-4e5e-a4b2-7b5f0f762ec0",
+                      "since":  "2026-12-06T15:46:40.039Z",
+                      "kind":  "CANCEL_AFTER_CHARGE"
+                  },
+                  {
+                      "orderId":  "39344a7b-23fb-4e8a-8928-8dc2521f2309",
+                      "status":  "CONFIRMED",
+                      "cancelRequested":  true,
+                      "attemptId":  "dd72dce7-a5c0-4840-bd92-d440c9dc158d",
+                      "since":  "2026-12-06T14:12:12.287Z",
+                      "kind":  "CANCEL_AFTER_CHARGE"
+                  },
+                  {
+                      "orderId":  "d69fc15f-9db0-4f49-a250-397108933023",
+                      "status":  "CONFIRMED",
+                      "cancelRequested":  true,
+                      "attemptId":  "05962da4-695f-4a2c-aea5-d6d6a7fd91ad",
+                      "since":  "2026-12-05T19:24:36.786Z",
+                      "kind":  "CANCEL_AFTER_CHARGE"
+                  },
+                  {
+                      "orderId":  "f1131aff-0ea6-4c5f-a6f7-11cbb0cd8a6b",
+                      "status":  "CONFIRMED",
+                      "cancelRequested":  true,
+                      "attemptId":  "726e6b2d-2b38-4fea-bc7e-4885f177503e",
+                      "since":  "2026-12-05T19:12:09.406Z",
+                      "kind":  "CANCEL_AFTER_CHARGE"
+                  },
+                  {
+                      "orderId":  "f428929c-138c-4849-896c-9ffd6678bc44",
+                      "status":  "CONFIRMED",
+                      "cancelRequested":  true,
+                      "attemptId":  "cb6ea514-ea00-4eac-b514-80f450b252f5",
+                      "since":  "2026-12-05T18:52:44.053Z",
+                      "kind":  "CANCEL_AFTER_CHARGE"
+                  },
+                  {
+                      "orderId":  "47d90bcf-4acf-4af6-83f3-30ecdddf7cb9",
+                      "status":  "CONFIRMED",
+                      "cancelRequested":  true,
+                      "attemptId":  "137094ce-c866-459a-b272-c218024f76bc",
+                      "since":  "2026-12-05T18:51:51.425Z",
+                      "kind":  "CANCEL_AFTER_CHARGE"
+                  },
+                  {
+                      "orderId":  "a38d0e42-1728-4b6a-adb8-4a03e6b3c09c",
+                      "status":  "CONFIRMED",
+                      "cancelRequested":  true,
+                      "attemptId":  "209350b0-5c6d-424d-9d27-9b7979773ab8",
+                      "since":  "2026-12-05T18:50:24.616Z",
+                      "kind":  "CANCEL_AFTER_CHARGE"
+                  },
+                  {
+                      "orderId":  "05418b77-b1dc-47b7-8499-a061b7b68b87",
+                      "status":  "CONFIRMED",
+                      "cancelRequested":  true,
+                      "attemptId":  "810940ef-e7fb-45ff-8d4f-d2b92e166e2f",
+                      "since":  "2026-12-05T18:49:12.087Z",
+                      "kind":  "CANCEL_AFTER_CHARGE"
+                  }
+              ]
+}
+
+
+
+
+### runbook 3, "reading a metric": the reconciler errors (Part 2, Attempts stuck UNKNOWN, step 1)
+orchestrator_payment_attempts_open{status="INITIATING"} 0
+orchestrator_payment_attempts_open{status="PENDING"} 0
+orchestrator_payment_attempts_open{status="UNKNOWN"} 1
+orchestrator_reconciler_checks_total{outcome="error"} 1
+
+### fix: bring the adapter back (runbook 2, one service), then wait for the reconciler (5 s) or reconcile now (runbook 6)
+docker :  Container orderflow-postgres-1  Running
+At D:\dev\order-flow\.run\cold-read-1.ps1:28 char:1
++ docker compose up -d --wait --wait-timeout 120 payment-adapter 2>&1
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Container orderflow-postgres-1  Running:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Container orderflow-postgres-1  Waiting
+ Container orderflow-postgres-1  Healthy
+ Container orderflow-payment-adapter-1  Starting
+ Container orderflow-payment-adapter-1  Started
+ Container orderflow-payment-adapter-1  Waiting
+ Container orderflow-postgres-1  Waiting
+ Container orderflow-postgres-1  Healthy
+ Container orderflow-payment-adapter-1  Healthy
+after adapter back + 8 s: CONFIRMED
+reconcile: HTTP 409 (409 = already settled)
+final: CONFIRMED
+1

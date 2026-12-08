@@ -1,0 +1,7 @@
+api-identity healthy
+inventory healthy
+kafka healthy
+order-orchestrator healthy
+payment-adapter healthy
+postgres healthy
+redis healthy

@@ -1,0 +1,4 @@
+ order_id | attempt_id | status | updated_at 
+----------+------------+--------+------------
+(0 rows)
+

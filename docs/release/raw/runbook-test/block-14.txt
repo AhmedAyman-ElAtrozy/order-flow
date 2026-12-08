@@ -1,0 +1,17 @@
+ orderflow-postgres-1 copy orderflow-postgres-1:/tmp/identity.dump to backups\20261208-032228\identity.dump Copying
+ orderflow-postgres-1 copy orderflow-postgres-1:/tmp/identity.dump to backups\20261208-032228\identity.dump Copied
+ orderflow-postgres-1 copy orderflow-postgres-1:/tmp/orders.dump to backups\20261208-032228\orders.dump Copying
+ orderflow-postgres-1 copy orderflow-postgres-1:/tmp/orders.dump to backups\20261208-032228\orders.dump Copied
+ orderflow-postgres-1 copy orderflow-postgres-1:/tmp/inventory.dump to backups\20261208-032228\inventory.dump Copying
+ orderflow-postgres-1 copy orderflow-postgres-1:/tmp/inventory.dump to backups\20261208-032228\inventory.dump Copied
+ orderflow-postgres-1 copy orderflow-postgres-1:/tmp/payments.dump to backups\20261208-032228\payments.dump Copying
+ orderflow-postgres-1 copy orderflow-postgres-1:/tmp/payments.dump to backups\20261208-032228\payments.dump Copied
+
+Name            Length
+----            ------
+identity.dump     7043
+inventory.dump 4278094
+orders.dump    7299625
+payments.dump  2338831
+
+

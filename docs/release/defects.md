@@ -100,6 +100,8 @@ Rule: no open Critical or Major item may remain when Task 31 merges.
 | D-69 | Task 32 (CI smoke) | With a `noexec` `/tmp`, Inventory's Kafka client could not load native snappy, so every fetch of `orderflow.orders.v1` failed and orders stayed PENDING | Major (in the hardened image only; introduced and caught in this task) | **Fixed** | Inventory's `/tmp` tmpfs is `exec` (ADR-052 amendment); CI smoke 9/9 and the clean clone 9/9 |
 | D-70 | Task 31 copies, found in Task 32 | The secret scan failed on the Task 31 copies of the security raw files (the same false positives as the originals, under a new path) | Cosmetic (tooling) | **Fixed** | Two allowlist entries with the same reasons; secret scan 0 unexplained (CI security job) |
 | D-71 | Task 32 (local machine) | Six local dev passwords still equalled the old public `.env.example` defaults | Minor (local dev machine, loopback ports only) | **Fixed** | Rotated in place (`ALTER ROLE`, then a Redis restart); `.env.example` now holds names only; new installs get random values (ADR-051) |
+| D-72 | Task 33 CI (integration job) | `DatabaseOutageTest` failed once in CI with attempts `[1, 2, 3, 1]`, expected `[1, 2, 3, 4]`. It passed in Task 31 locally and in three Task 32 CI runs. The attempt observer recorded every failing record: while the fake database is down, any other record the consumer touches fails too, with its own counter starting at 1 | Minor (a flaky test; product retry behaviour unchanged) | **Fixed** | The test records partition and offset with each attempt and asserts on the first of its own records only. A real reset of that record's counter still fails it. Passed 3 of 3 locally, and in CI |
+| D-73 | Task 33 CI (security job) | The secret scan flagged a runbook-test raw file: trace-order output with request paths such as `path=/orders/<uuid>` (high entropy) | Cosmetic (tooling) | **Fixed** | Allowlist entry for `docs/release/raw/runbook-test/block-*.txt`, limited to the `path=/` prefix; scan 0 unexplained |
 
 ## Totals (counted from the register above)
 
@@ -107,8 +109,8 @@ Rule: no open Critical or Major item may remain when Task 31 merges.
 |---|---|---|---|---|---|---|---|
 | Critical | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Major | 3 | 0 | 0 | 0 | 0 | 0 | 3 |
-| Minor | 5 | 2 | 0 | 0 | 22 | 1 | 30 |
-| Cosmetic | 6 | 0 | 0 | 2 | 14 | 0 | 22 |
+| Minor | 6 | 2 | 0 | 0 | 22 | 1 | 31 |
+| Cosmetic | 7 | 0 | 0 | 2 | 14 | 0 | 23 |
 | — (not a defect / tracking) | 0 | 6 | 1 | 9 | 0 | 0 | 16 |
 
 **No Critical or Major item is open.** The three Majors are fixed: D-55 (relay quarantine counting transient errors, PR #34) and D-67 and D-69 (found by the Task 32 CI). "Known limitation" items with work scheduled in Tasks 33-35 (D-01, D-02, D-05) are counted as Known limitation. The one "Planned" item is D-44 (Task 35); D-11 was done in Task 32.

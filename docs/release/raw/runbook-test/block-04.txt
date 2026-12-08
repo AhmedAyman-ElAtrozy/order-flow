@@ -1,0 +1,9 @@
+orchestrator_outbox_oldest_unpublished_age_seconds 0
+orchestrator_outbox_quarantined 0
+orchestrator_payment_attempts_open{status="INITIATING"} 0
+orchestrator_payment_attempts_open{status="PENDING"} 0
+orchestrator_payment_attempts_open{status="UNKNOWN"} 0
+orchestrator_reconciler_checks_total{outcome="error"} 2
+orchestrator_reconciler_checks_total{outcome="not_found"} 1
+orchestrator_relay_leader 1
+orchestrator_relay_publish_errors_total 2

@@ -70,31 +70,44 @@ class DatabaseOutageTest {
         List<UUID> orders = new ArrayList<>();
         List<UUID> events = new ArrayList<>();
         try {
-            // Record every retry: attempt number and time, to prove real exponential back-off.
-            List<long[]> attempts = java.util.Collections.synchronizedList(new ArrayList<>());
-            retryObserver.subscribe((rec, ex, attempt) -> attempts.add(new long[] {attempt, System.nanoTime()}));
+            // Record every retry: attempt number, time, and WHICH record (partition, offset). While the
+            // database is down every record the consumer touches fails, each with its own counter, so
+            // the assertions below look at the first of our three records only (Task 31/33: a CI run
+            // saw [1, 2, 3, 1] when another record's attempt 1 interleaved).
+            List<long[]> allAttempts = java.util.Collections.synchronizedList(new ArrayList<>());
+            retryObserver.subscribe((rec, ex, attempt) -> allAttempts.add(new long[] {attempt, System.nanoTime(), rec.partition(), rec.offset()}));
 
             FlakyDataSourceConfig.DOWN.set(true);
             int refusedBefore = FlakyDataSourceConfig.REFUSED.get();
 
             // Three orders on partition 0, in this order.
             RecordMetadata last = null;
+            long firstOffset = -1;
             for (int i = 1; i <= 3; i++) {
                 UUID o = UUID.randomUUID();
                 UUID e = UUID.randomUUID();
                 orders.add(o);
                 events.add(e);
                 last = kafka.send(0, o.toString(), Envelopes.orderCreated(e, o, UUID.randomUUID(), List.of(new Line(sku, i))));
+                if (i == 1) {
+                    firstOffset = last.offset();
+                }
             }
             long endOffset = last.offset() + 1;
 
             // While down: several retries, nothing written, offset NOT committed past the first record.
             await("at least 3 refused connection attempts", Duration.ofSeconds(30),
                     () -> FlakyDataSourceConfig.REFUSED.get() - refusedBefore >= 3);
-            await("4 retry attempts of the same record", Duration.ofSeconds(30), () -> attempts.size() >= 4);
+            final long first = firstOffset;
+            java.util.function.Supplier<List<long[]>> attemptsOfFirst = () -> {
+                synchronized (allAttempts) {
+                    return allAttempts.stream().filter(a -> a[2] == 0 && a[3] == first).toList();
+                }
+            };
+            await("4 retry attempts of the same record", Duration.ofSeconds(30), () -> attemptsOfFirst.get().size() >= 4);
             assertThat(kafka.committed(0)).as("offset not committed while the database is down").isLessThan(endOffset);
             long committedWhileDown = kafka.committed(0);
-            List<long[]> first4 = List.copyOf(attempts.subList(0, 4));
+            List<long[]> first4 = List.copyOf(attemptsOfFirst.get().subList(0, 4));
             assertThat(first4.stream().map(a -> a[0]).toList()).as("attempt counter grows, it never resets").containsExactly(1L, 2L, 3L, 4L);
             long gap1 = (first4.get(1)[1] - first4.get(0)[1]) / 1_000_000;
             long gap2 = (first4.get(2)[1] - first4.get(1)[1]) / 1_000_000;
