@@ -1,0 +1,153 @@
+S2: starting with 2506 MB free (14:22:13)
+==> scenario-S2 not run: memory (2478 MB free)
+==> retry once (it was not run for memory): scenario-S2
+==> scenario-S2 (2508 MB free)
+    orchestrator not running
+    orchestrator2 not running
+    inventory not running
+    inventory2 not running
+    payment not running
+    gateway not running
+    FAIL in 0.6 s
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+S3: 2490 MB free, waiting 60 s once
+S3: starting with 2432 MB free (14:23:49)
+==> scenario-S3 not run: memory (2422 MB free)
+==> retry once (it was not run for memory): scenario-S3
+==> scenario-S3 not run: memory (2420 MB free)
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+S3b: 2477 MB free, waiting 60 s once
+S3b: starting with 2492 MB free (14:25:48)
+==> scenario-S3b (2525 MB free)
+    orchestrator not running
+    orchestrator2 not running
+    inventory not running
+    inventory2 not running
+    payment not running
+    gateway not running
+    not run: memory (2499 MB free) in 0.6 s
+==> retry once (it was not run for memory): scenario-S3b
+==> scenario-S3b (2509 MB free)
+    orchestrator not running
+    orchestrator2 not running
+    inventory not running
+    inventory2 not running
+    payment not running
+    gateway not running
+    not run: memory (2481 MB free) in 0.6 s
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+S4: starting with 2518 MB free (14:26:11)
+==> scenario-S4 (2506 MB free)
+    orchestrator not running
+    orchestrator2 not running
+    inventory not running
+    inventory2 not running
+    payment not running
+    gateway not running
+    not run: memory (2460 MB free) in 0.6 s
+==> retry once (it was not run for memory): scenario-S4
+==> scenario-S4 not run: memory (2495 MB free)
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+S5: starting with 2527 MB free (14:26:32)
+==> scenario-S5 (2518 MB free)
+    orchestrator not running
+    orchestrator2 not running
+    inventory not running
+    inventory2 not running
+    payment not running
+    gateway not running
+    not run: memory (2468 MB free) in 0.6 s
+==> retry once (it was not run for memory): scenario-S5
+==> scenario-S5 (2504 MB free)
+    orchestrator not running
+    orchestrator2 not running
+    inventory not running
+    inventory2 not running
+    payment not running
+    gateway not running
+    not run: memory (2471 MB free) in 0.6 s
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+S6: starting with 2565 MB free (14:26:55)
+==> scenario-S6 (2562 MB free)
+    orchestrator not running
+    orchestrator2 not running
+    inventory not running
+    inventory2 not running
+    payment not running
+    gateway not running
+    not run: memory (2484 MB free) in 0.6 s
+==> retry once (it was not run for memory): scenario-S6
+==> scenario-S6 (2513 MB free)
+    orchestrator not running
+    orchestrator2 not running
+    inventory not running
+    inventory2 not running
+    payment not running
+    gateway not running
+    not run: memory (2483 MB free) in 0.6 s
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+S7: 2457 MB free, waiting 60 s once
+S7: starting with 2490 MB free (14:28:31)
+==> scenario-S7 (2508 MB free)
+    orchestrator not running
+    orchestrator2 not running
+    inventory not running
+    inventory2 not running
+    payment not running
+    gateway not running
+    not run: memory (2462 MB free) in 0.7 s
+==> retry once (it was not run for memory): scenario-S7
+==> scenario-S7 (2502 MB free)
+    orchestrator not running
+    orchestrator2 not running
+    inventory not running
+    inventory2 not running
+    payment not running
+    gateway not running
+    not run: memory (2463 MB free) in 0.6 s
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+S8: 2455 MB free, waiting 60 s once
+S8: starting with 2569 MB free (14:30:10)
+==> scenario-S8 (2545 MB free)
+    orchestrator not running
+    orchestrator2 not running
+    inventory not running
+    inventory2 not running
+    payment not running
+    gateway not running
+    not run: memory (2490 MB free) in 0.6 s
+==> retry once (it was not run for memory): scenario-S8
+==> scenario-S8 (2506 MB free)
+    orchestrator not running
+    orchestrator2 not running
+    inventory not running
+    inventory2 not running
+    payment not running
+    gateway not running
+    not run: memory (2438 MB free) in 0.6 s
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+ALL DONE 14:30:13

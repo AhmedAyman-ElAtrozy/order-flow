@@ -1,0 +1,7 @@
+ofclean-api-identity-1 116.2MiB / 256MiB 0.32%
+ofclean-order-orchestrator-1 13.36MiB / 256MiB 1.20%
+ofclean-inventory-1 307.5MiB / 768MiB 5.77%
+ofclean-payment-adapter-1 70.85MiB / 192MiB 0.80%
+ofclean-postgres-1 100.9MiB / 512MiB 1.36%
+ofclean-redis-1 5.93MiB / 128MiB 0.40%
+ofclean-kafka-1 383.6MiB / 1GiB 3.44%

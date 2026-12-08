@@ -2,9 +2,15 @@
     "name":  "scenario-S7",
     "step":  "scenario-S7",
     "heavy":  true,
-    "startedAt":  "2026-12-07T23:33:43.0602205Z",
-    "freeMBBefore":  1668,
+    "startedAt":  "2026-12-08T14:28:33.1991451Z",
+    "freeMBBefore":  2502,
     "minFreeMB":  2500,
     "raw":  "scenario-S7.txt",
-    "status":  "not run: memory (1668 MB free)"
+    "exitCode":  3,
+    "durationS":  0.6,
+    "status":  "not run: memory (2463 MB free)",
+    "freeMBAfter":  2492,
+    "selfTests":  [
+
+                  ]
 }

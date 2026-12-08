@@ -1,0 +1,6 @@
+PASS R4 release files exist: 10 files
+PASS R1 version v1.0.0 is consistent: 3 "OrderFlow v..." mentions, all v1.0.0
+PASS R2 no open Critical or Major defect: 74 register rows; Critical total 0; every Major fixed
+PASS R3 scorecard ratings have existing evidence: 10 criteria, every evidence path exists
+FAIL R5 release-notes links are absolute, pinned to v1.0.0, and exist: https://github.com/AhmedAyman-ElAtrozy/order-flow/blob/v1.0.0/docs/release/defectz.md: docs/release/defectz.md does not exist in the repository
+release-check: FAIL (1)

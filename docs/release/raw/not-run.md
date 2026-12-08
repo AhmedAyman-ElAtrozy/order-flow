@@ -3,6 +3,9 @@
   - later, at about 1.7-1.9 GB, while another application on the machine held memory.
 
   They were refused before starting, never started and then failed (`steps/scenario-S*.json`, consoles `regression-console*.txt` are not committed; the step records are). S1 ran and passed. The same S1-S8 restart and replay properties were last shown passing in Week 3 (`docs/reviews/week-3.md`). The Week 5 faults F1-F7 cover kills and broker and database restarts with payments on, and passed in this run.
+- **Gate #4 attempt (2026-12-08):** S2-S8 were run one at a time on the infrastructure only (dev overlay; no app containers, no leftover PID files or processes), with a 60 s wait and one retry each. Every one was refused by `scenarios.ps1`'s own floor at 2420-2495 MB free, while other applications held about 6 GB. Raw: `gate4/scenarios-driver.log`; the per-scenario output is in `scenario-S*.txt`.
+  - `gate4/scenarios-driver-attempt1.log` is a first attempt whose log was written by two drivers at once (a stopped driver kept running); it was discarded and rerun.
+  - S2 was first recorded as FAIL by the runner; the raw output shows the floor refusal, so it was corrected to not run (the runner is fixed).
 - **Harness defects found in this regression** are in `docs/release/defects.md` (D-62 to D-66). Their first-run outputs are kept in `raw/first-run/`:
   - security A1 transport race (`first-run/security-A1-transport-race.txt`);
   - the go-race false PASS (`first-run/go-race-false-pass.txt`);

@@ -170,6 +170,10 @@ function Invoke-Step($s, [string]$suffix) {
         $res.exitCode = $code
         $res.durationS = [math]::Round($sw.Elapsed.TotalSeconds, 1)
         $res.status = $(if ($code -eq 0) { 'PASS' } else { 'FAIL' })
+        # The scenario scripts keep their own 2.5 GB floor: a refusal there is "not run: memory",
+        # never a scenario FAIL (and never a PASS). Gate #4 finding.
+        $stop = Select-String -Path $out -Pattern '^STOP: free memory (\d+) MB is under' -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($code -ne 0 -and $stop) { $res.status = "not run: memory ($($stop.Matches[0].Groups[1].Value) MB free)" }
         # Every heavy step ends with no service left running (PID files only), so the next step
         # starts clean and a leftover process can never hold this run open.
         if ($s.heavy) { foreach ($n in 'orchestrator', 'orchestrator2', 'inventory', 'inventory2', 'payment', 'gateway') { try { Kill-Svc $n | Out-Null } catch {} } }

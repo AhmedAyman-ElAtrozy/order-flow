@@ -1,0 +1,10 @@
+S2: 2424 MB free, waiting 60 s once
+S2: starting with 2360 MB free (14:19:12)
+==> scenario-S2 not run: memory (2390 MB free)
+==> retry once (it was not run for memory): scenario-S2
+==> scenario-S2 not run: memory (2366 MB free)
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+S3: 2353 MB free, waiting 60 s once

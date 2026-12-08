@@ -59,7 +59,7 @@ jobs:
         working-directory: services/payment-adapter
         run: npm run lint
       - name: Script tests (security harness)
-        run: node --test scripts/security/lib.test.mjs
+        run: node --test scripts/security/lib.test.mjs scripts/release/pinned-links.test.mjs
 
   # (2) contracts: samples against schemas, invalid samples rejected.
   contracts:
@@ -88,6 +88,8 @@ jobs:
       - name: docs-check
         shell: pwsh
         run: ./scripts/docs-check.ps1
+      - name: release-check (version, open Critical/Major, scorecard evidence)
+        run: node scripts/release/release-check.mjs
 
   # (3) integration: real Postgres, Kafka and Redis from the dev overlay on this runner.
   integration:

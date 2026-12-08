@@ -2,9 +2,15 @@
     "name":  "scenario-S8",
     "step":  "scenario-S8",
     "heavy":  true,
-    "startedAt":  "2026-12-07T23:33:43.2711147Z",
-    "freeMBBefore":  1668,
+    "startedAt":  "2026-12-08T14:30:12.0407829Z",
+    "freeMBBefore":  2506,
     "minFreeMB":  2500,
     "raw":  "scenario-S8.txt",
-    "status":  "not run: memory (1668 MB free)"
+    "exitCode":  3,
+    "durationS":  0.6,
+    "status":  "not run: memory (2438 MB free)",
+    "freeMBAfter":  2474,
+    "selfTests":  [
+
+                  ]
 }

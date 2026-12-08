@@ -1,0 +1,6 @@
+PASS R4 release files exist: 10 files
+PASS R1 version v1.0.0 is consistent: 3 "OrderFlow v..." mentions, all v1.0.0
+PASS R2 no open Critical or Major defect: 76 register rows; Critical total 0; every Major fixed
+PASS R3 scorecard ratings have existing evidence: 10 criteria, every evidence path exists
+PASS R5 release-notes links are absolute, pinned to v1.0.0, and exist: 14 pinned links, every path exists
+release-check: PASS

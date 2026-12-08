@@ -1,0 +1,5 @@
+PASS R4 release files exist: 10 files
+FAIL R1 version v1.0.0 is consistent: other versions: [docs\release\RELEASE_NOTES.md: v1.0.1]; release docs without v1.0.0: [docs/release/RELEASE_NOTES.md]
+PASS R2 no open Critical or Major defect: 74 register rows; Critical total 0; every Major fixed
+FAIL R3 scorecard ratings have existing evidence: Security: rating "Mostly"; Security: docs/no-such-file.md missing
+release-check: FAIL (2)

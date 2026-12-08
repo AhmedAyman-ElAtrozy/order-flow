@@ -39,6 +39,9 @@ function Headings([string]$file) {
 $readme = Join-Path $Root 'README.md'
 $adrDir = Join-Path (Join-Path $Root 'docs') 'adr'
 $docs = @($readme) + @(Get-ChildItem $adrDir -Filter '*.md' | ForEach-Object { $_.FullName })
+# Task 36: the release documents too (links and evidence references).
+$relDir = Join-Path (Join-Path $Root 'docs') 'release'
+$docs += @('RELEASE_NOTES.md', 'LIMITATIONS.md', 'scorecard.md', 'clean-checkout.md' | ForEach-Object { Join-Path $relDir $_ } | Where-Object { Test-Path $_ })
 
 # D1 relative links
 $bad = @(); $count = 0
@@ -77,7 +80,7 @@ foreach ($d in $docs) {
         } elseif ($tok -cmatch '^[a-z][a-z0-9]+[A-Z][A-Za-z0-9]{15,}$') {
             $checked++
             if (-not (Select-String -Path $javaTests -SimpleMatch "void $tok(" -Quiet)) { $missing += "$tok (Java test)" }
-        } elseif ($tok -match '/' -and $tok -notmatch '^(https?:|/)' -and $tok -notmatch '[<>{}*$=]' -and $tok -match '^(docs|scripts|services|contracts|ops|db|perf|\.github)/') {
+        } elseif ($tok -match '/' -and $tok -notmatch '^(https?:|/)' -and $tok -notmatch '[<>{}*$=]' -and $tok -notmatch '(^|/)(node_modules|dist|target|backups|.run)(/|$)' -and $tok -match '^(docs|scripts|services|contracts|ops|db|perf|\.github)/') {
             $checked++
             if (-not (Test-Path (Join-Path $Root $tok))) { $missing += "$tok (path)" }
         }

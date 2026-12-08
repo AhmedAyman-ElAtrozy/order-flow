@@ -28,16 +28,16 @@ Machine: AMD Ryzen 7 5800H with Radeon Graphics, 8 cores / 16 threads, 16236 MB 
 | fault-F5 | PASS | result PASS; idle 16 s; nothing stuck true (non-final 0); I1 PASS, I2 PASS, I3 PASS, I4 PASS, I5 PASS, I6 PASS, I7 PASS, I8 PASS, I9 PASS (faults/F5-run31.json) | 171.9 | 3909 / 3874 | `raw/fault-F5.txt` |
 | fault-F6 | PASS | result PASS; idle 25 s; nothing stuck true (non-final 0); I1 PASS, I2 PASS, I3 PASS, I4 PASS, I5 PASS, I6 PASS, I7 PASS, I8 PASS, I9 PASS (faults/F6-run31.json) | 147 | 3812 / 3754 | `raw/fault-F6.txt` |
 | fault-F7 | PASS | result PASS; idle 16 s; nothing stuck true (non-final 0); I1 PASS, I2 PASS, I3 PASS, I4 PASS, I5 PASS, I6 PASS, I7 PASS, I8 PASS, I9 PASS (faults/F7-run31.json) | 126.6 | 3733 / 3675 | `raw/fault-F7.txt` |
-| scenarios-build | PASS |  | 35.8 | 3793 / 3797 | `raw/scenarios-build.txt` |
+| scenarios-build | PASS |  | 16.7 | 2361 / 2387 | `raw/scenarios-build.txt` |
 | scenario-S1 | PASS | S1 run 1: PASS; invariants: I1=PASS I2=PASS I3=PASS I4=PASS I5=PASS I6=PASS I7=PASS I8=PASS I9=PASS | 1758.5 | 3803 / 3758 | `raw/scenario-S1.txt` |
-| scenario-S2 | not run: memory (1765 MB free) |  |  | 1765 /  | `raw/scenario-S2.txt` |
-| scenario-S3 | not run: memory (1758 MB free) |  |  | 1758 /  | `raw/scenario-S3.txt` |
-| scenario-S3b | not run: memory (1734 MB free) |  |  | 1734 /  | `raw/scenario-S3b.txt` |
-| scenario-S4 | not run: memory (1714 MB free) |  |  | 1714 /  | `raw/scenario-S4.txt` |
-| scenario-S5 | not run: memory (1681 MB free) |  |  | 1681 /  | `raw/scenario-S5.txt` |
-| scenario-S6 | not run: memory (1687 MB free) |  |  | 1687 /  | `raw/scenario-S6.txt` |
-| scenario-S7 | not run: memory (1668 MB free) |  |  | 1668 /  | `raw/scenario-S7.txt` |
-| scenario-S8 | not run: memory (1668 MB free) |  |  | 1668 /  | `raw/scenario-S8.txt` |
+| scenario-S2 | not run: memory (2481 MB free) |  | 0.6 | 2508 / 2518 | `raw/scenario-S2.txt` |
+| scenario-S3 | not run: memory (2420 MB free) |  |  | 2420 /  | `raw/scenario-S3.txt` |
+| scenario-S3b | not run: memory (2481 MB free) |  | 0.6 | 2509 / 2501 | `raw/scenario-S3b.txt` |
+| scenario-S4 | not run: memory (2495 MB free) |  |  | 2495 /  | `raw/scenario-S4.txt` |
+| scenario-S5 | not run: memory (2471 MB free) |  | 0.6 | 2504 / 2498 | `raw/scenario-S5.txt` |
+| scenario-S6 | not run: memory (2483 MB free) |  | 0.6 | 2513 / 2528 | `raw/scenario-S6.txt` |
+| scenario-S7 | not run: memory (2463 MB free) |  | 0.6 | 2502 / 2492 | `raw/scenario-S7.txt` |
+| scenario-S8 | not run: memory (2438 MB free) |  | 0.6 | 2506 / 2474 | `raw/scenario-S8.txt` |
 
 ## Invariants I1-I9 self-test after each seeded step
 
@@ -67,19 +67,22 @@ Run 1 is the main run above; runs 2 and 3 are `regression.ps1 -Only go-test,gate
 
 ## Not run, and why
 
-- scenario-S2: not run: memory (1765 MB free)
-- scenario-S3: not run: memory (1758 MB free)
-- scenario-S3b: not run: memory (1734 MB free)
-- scenario-S4: not run: memory (1714 MB free)
-- scenario-S5: not run: memory (1681 MB free)
-- scenario-S6: not run: memory (1687 MB free)
-- scenario-S7: not run: memory (1668 MB free)
-- scenario-S8: not run: memory (1668 MB free)
+- scenario-S2: not run: memory (2481 MB free)
+- scenario-S3: not run: memory (2420 MB free)
+- scenario-S3b: not run: memory (2481 MB free)
+- scenario-S4: not run: memory (2495 MB free)
+- scenario-S5: not run: memory (2471 MB free)
+- scenario-S6: not run: memory (2483 MB free)
+- scenario-S7: not run: memory (2463 MB free)
+- scenario-S8: not run: memory (2438 MB free)
 - **Scenarios S2, S3, S3b, S4, S5, S6, S7, S8: not run, memory.** Each was refused below the 2.5 GB floor on three separate attempts, each with its retry:
   - after the race-detector container, at about 2.1-2.2 GB;
   - later, at about 1.7-1.9 GB, while another application on the machine held memory.
 
   They were refused before starting, never started and then failed (`steps/scenario-S*.json`, consoles `regression-console*.txt` are not committed; the step records are). S1 ran and passed. The same S1-S8 restart and replay properties were last shown passing in Week 3 (`docs/reviews/week-3.md`). The Week 5 faults F1-F7 cover kills and broker and database restarts with payments on, and passed in this run.
+- **Gate #4 attempt (2026-12-08):** S2-S8 were run one at a time on the infrastructure only (dev overlay; no app containers, no leftover PID files or processes), with a 60 s wait and one retry each. Every one was refused by `scenarios.ps1`'s own floor at 2420-2495 MB free, while other applications held about 6 GB. Raw: `gate4/scenarios-driver.log`; the per-scenario output is in `scenario-S*.txt`.
+  - `gate4/scenarios-driver-attempt1.log` is a first attempt whose log was written by two drivers at once (a stopped driver kept running); it was discarded and rerun.
+  - S2 was first recorded as FAIL by the runner; the raw output shows the floor refusal, so it was corrected to not run (the runner is fixed).
 - **Harness defects found in this regression** are in `docs/release/defects.md` (D-62 to D-66). Their first-run outputs are kept in `raw/first-run/`:
   - security A1 transport race (`first-run/security-A1-transport-race.txt`);
   - the go-race false PASS (`first-run/go-race-false-pass.txt`);

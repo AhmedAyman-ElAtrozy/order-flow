@@ -1,0 +1,427 @@
+clean clone dir: /tmp/tmp.6xkJfibcMi (outside the repository); branch chore/task-36-release-gate4; started 2026-12-08T03:13:48Z
+==> git clone (free 2991 MB)
+    git clone: exit 0, 3 s, free before 2991 MB, after 3014 MB
+commit 45f9c540fb6ed61a53a6b1f28abb00c85ef2e89a
+==> init (node scripts/init-env.mjs) (free 3000 MB)
+.env: 17 value(s) generated (POSTGRES_ADMIN_USER, POSTGRES_ADMIN_PASSWORD, IDENTITY_DB_PASSWORD, ORDERS_DB_PASSWORD, INVENTORY_DB_PASSWORD, PAYMENTS_DB_PASSWORD, KAFKA_CLUSTER_ID, REDIS_PASSWORD, IDENTITY_SEED_PASSWORD_ALICE, IDENTITY_SEED_PASSWORD_BOB, IDENTITY_SEED_PASSWORD_SAM, IDENTITY_SEED_PASSWORD_OLGA, LOADTEST_PASSWORD, PAYMENT_SERVICE_TOKEN, PAYMENT_CALLBACK_SECRET, POSTGRES_HOST_PORT, GATEWAY_HOST_PORT); existing values kept
+[OK] wrote C:\Users\lenovo\AppData\Local\Temp\tmp.6xkJfibcMi\order-flow\keys\private.pem
+[OK] wrote C:\Users\lenovo\AppData\Local\Temp\tmp.6xkJfibcMi\order-flow\keys\public.pem
+    init (node scripts/init-env.mjs): exit 0, 3 s, free before 3000 MB, after 2998 MB
+==> build (docker compose build) (free 3008 MB)
+#1 [internal] load local bake definitions
+#1 reading from stdin 2.45kB done
+#1 DONE 0.0s
+
+#2 [payment-adapter internal] load build definition from Dockerfile
+#2 transferring dockerfile: 957B done
+#2 DONE 0.0s
+
+#3 [inventory internal] load build definition from Dockerfile
+#3 transferring dockerfile: 2.00kB done
+#3 DONE 0.0s
+
+#4 [api-identity internal] load build definition from Dockerfile
+#4 transferring dockerfile: 1.35kB 0.0s done
+#4 DONE 0.0s
+
+#5 [order-orchestrator internal] load build definition from Dockerfile
+#5 transferring dockerfile: 1.28kB done
+#5 DONE 0.1s
+
+#6 [order-orchestrator] resolve image config for docker-image://docker.io/docker/dockerfile:1
+#6 DONE 2.0s
+
+#7 [api-identity] docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#7 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 0.0s done
+#7 CACHED
+
+#8 [payment-adapter internal] load metadata for docker.io/library/node@sha256:7326fb2dbdce998edd72140946851be64ef4a643e8715e138ca467e8e9d92c99
+#8 ...
+
+#9 [inventory internal] load metadata for docker.io/library/eclipse-temurin@sha256:d8c4be3c3bfbb003cf84ce7ad32dd73533cee8f21bd8a0a1f9a38eaddcdfd443
+#9 DONE 0.8s
+
+#10 [inventory internal] load metadata for docker.io/library/eclipse-temurin@sha256:43151467884a80872f6b3683c08969a8d07188ce3d0c357da52bb7e931c350c1
+#10 DONE 0.8s
+
+#11 [order-orchestrator internal] load metadata for docker.io/library/golang@sha256:dd1390438221f8eeb6ac8d2c298a22a55a7212a09d2e66bee100f6103e036d62
+#11 DONE 0.8s
+
+#8 [payment-adapter internal] load metadata for docker.io/library/node@sha256:7326fb2dbdce998edd72140946851be64ef4a643e8715e138ca467e8e9d92c99
+#8 DONE 0.8s
+
+#12 [inventory internal] load .dockerignore
+#12 transferring context: 75B done
+#12 DONE 0.0s
+
+#13 [api-identity internal] load .dockerignore
+#13 transferring context: 134B done
+#13 DONE 0.0s
+
+#14 [payment-adapter internal] load .dockerignore
+#14 transferring context: 81B done
+#14 DONE 0.0s
+
+#15 [inventory internal] load build context
+#15 DONE 0.0s
+
+#16 [inventory stage-1 1/4] FROM docker.io/library/eclipse-temurin@sha256:d8c4be3c3bfbb003cf84ce7ad32dd73533cee8f21bd8a0a1f9a38eaddcdfd443
+#16 resolve docker.io/library/eclipse-temurin@sha256:d8c4be3c3bfbb003cf84ce7ad32dd73533cee8f21bd8a0a1f9a38eaddcdfd443
+#16 resolve docker.io/library/eclipse-temurin@sha256:d8c4be3c3bfbb003cf84ce7ad32dd73533cee8f21bd8a0a1f9a38eaddcdfd443 0.1s done
+#16 DONE 0.1s
+
+#17 [inventory build 1/8] FROM docker.io/library/eclipse-temurin@sha256:43151467884a80872f6b3683c08969a8d07188ce3d0c357da52bb7e931c350c1
+#17 resolve docker.io/library/eclipse-temurin@sha256:43151467884a80872f6b3683c08969a8d07188ce3d0c357da52bb7e931c350c1 0.1s done
+#17 DONE 0.1s
+
+#18 [payment-adapter internal] load build context
+#18 transferring context: 145.62kB 0.0s done
+#18 DONE 0.0s
+
+#19 [api-identity build 1/7] FROM docker.io/library/node@sha256:7326fb2dbdce998edd72140946851be64ef4a643e8715e138ca467e8e9d92c99
+#19 resolve docker.io/library/node@sha256:7326fb2dbdce998edd72140946851be64ef4a643e8715e138ca467e8e9d92c99 0.1s done
+#19 DONE 0.1s
+
+#20 [payment-adapter build 2/7] WORKDIR /app
+#20 CACHED
+
+#21 [payment-adapter stage-1 3/5] COPY --from=deps /app/node_modules ./node_modules
+#21 CACHED
+
+#22 [payment-adapter stage-1 4/5] COPY package.json ./
+#22 CACHED
+
+#23 [payment-adapter deps 4/4] RUN npm ci --omit=dev --no-audit --no-fund
+#23 CACHED
+
+#24 [payment-adapter deps 3/4] COPY package.json package-lock.json ./
+#24 CACHED
+
+#25 [payment-adapter stage-1 5/5] COPY src ./src
+#25 CACHED
+
+#15 [inventory internal] load build context
+#15 transferring context: 160.18kB 0.0s done
+#15 DONE 0.1s
+
+#26 [api-identity internal] load build context
+#26 transferring context: 368.96kB 0.0s done
+#26 DONE 0.1s
+
+#27 [inventory stage-1 2/4] RUN groupadd --system --gid 10001 inventory  && useradd --system --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin inventory
+#27 CACHED
+
+#28 [inventory build 2/8] WORKDIR /src
+#28 CACHED
+
+#29 [inventory stage-1 3/4] WORKDIR /app
+#29 CACHED
+
+#30 [inventory build 5/8] COPY mvnw pom.xml ./
+#30 CACHED
+
+#31 [inventory build 6/8] RUN chmod +x mvnw  && (./mvnw -B -ntp -q dependency:resolve || (sleep 10 && ./mvnw -B -ntp -q dependency:resolve)      || (sleep 30 && ./mvnw -B -ntp -q dependency:resolve))
+#31 CACHED
+
+#32 [inventory build 3/8] RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf /var/lib/apt/lists/*
+#32 CACHED
+
+#33 [inventory build 7/8] COPY src ./src
+#33 CACHED
+
+#34 [inventory build 4/8] COPY .mvn ./.mvn
+#34 CACHED
+
+#35 [inventory build 8/8] RUN ./mvnw -B -ntp -DskipTests package  && mkdir /out && cp "$(ls target/inventory-*.jar | grep -v original)" /out/app.jar
+#35 CACHED
+
+#36 [api-identity build 5/7] COPY tsconfig.json tsconfig.build.json ./
+#36 CACHED
+
+#37 [api-identity build 6/7] COPY src ./src
+#37 CACHED
+
+#38 [api-identity stage-1 3/5] COPY --from=build /app/package.json ./
+#38 CACHED
+
+#39 [api-identity build 4/7] RUN npm ci --no-audit --no-fund
+#39 CACHED
+
+#40 [api-identity stage-1 4/5] COPY --from=build /app/node_modules ./node_modules
+#40 CACHED
+
+#41 [api-identity build 7/7] RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+#41 CACHED
+
+#20 [api-identity build 2/7] WORKDIR /app
+#20 CACHED
+
+#42 [api-identity build 3/7] COPY package.json package-lock.json ./
+#42 CACHED
+
+#43 [inventory stage-1 4/4] COPY --from=build /out/app.jar /app/app.jar
+#43 CACHED
+
+#44 [api-identity stage-1 5/5] COPY --from=build /app/dist ./dist
+#44 CACHED
+
+#45 [api-identity] exporting to image
+#45 exporting layers done
+#45 exporting manifest sha256:3584bc80010807ae9f045d08ffec3aa4c3b6065ef3dd35fb99dddb0f5ec86120 0.0s done
+#45 exporting config sha256:a4fa5d42852ea3e3eed2611a9d9e806de5642d205dc7e4efe2fcffacbd9f4d86
+#45 ...
+
+#46 [payment-adapter] exporting to image
+#46 exporting layers done
+#46 exporting manifest sha256:51b3fe935711b3c0cbbda21bb01a7f1ed82329c5f4ea1e90bf835baacf7989b8 done
+#46 exporting config sha256:57720da57aa15181e76f3f7f5c2ad722943d33ddb7a39df9a9df73243511a898 done
+#46 exporting attestation manifest sha256:a1d7fb0e2eaa152cd47acb5487f757c293bc92b4299d280f61dcd572b254fa75 0.0s done
+#46 exporting manifest list sha256:c9def3e7e57ee63bba058521b6df60a12d91e04377cd06b932b702e68cfd0f68 0.0s done
+#46 naming to docker.io/orderflow/payment-adapter:local 0.0s done
+#46 unpacking to docker.io/orderflow/payment-adapter:local 0.0s done
+#46 DONE 0.2s
+
+#45 [api-identity] exporting to image
+#45 exporting config sha256:a4fa5d42852ea3e3eed2611a9d9e806de5642d205dc7e4efe2fcffacbd9f4d86 0.0s done
+#45 exporting attestation manifest sha256:4c9ef54b3b0d818f5673a22aac8d58cbf504ba6bc4010ed3d9b3cf3a05dbf697
+#45 ...
+
+#47 [order-orchestrator internal] load metadata for gcr.io/distroless/static-debian12@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+#47 DONE 1.2s
+
+#48 [order-orchestrator internal] load .dockerignore
+#48 transferring context: 164B done
+#48 DONE 0.0s
+
+#45 [api-identity] exporting to image
+#45 exporting attestation manifest sha256:4c9ef54b3b0d818f5673a22aac8d58cbf504ba6bc4010ed3d9b3cf3a05dbf697 0.1s done
+#45 exporting manifest list sha256:4c0e0021b0ee2bbd07c61e79446470a402946e88de3938d6d4075db08c6561c0
+#45 exporting manifest list sha256:4c0e0021b0ee2bbd07c61e79446470a402946e88de3938d6d4075db08c6561c0 0.1s done
+#45 naming to docker.io/orderflow/api-identity:local 0.0s done
+#45 unpacking to docker.io/orderflow/api-identity:local 0.0s done
+#45 DONE 0.3s
+
+#49 [order-orchestrator internal] load build context
+#49 DONE 0.0s
+
+#50 [inventory] exporting to image
+#50 exporting layers done
+#50 exporting manifest sha256:181f260b43c55907065048855a25b14df065dc18d461a264c06417b355828b7b done
+#50 exporting config sha256:fb9d67abea4eccfea4918ea70240a22e186d3362ef6b4bbaf74f6e0897e7fcd5 0.0s done
+#50 exporting attestation manifest sha256:1110bda7d37d59f92da7ede0b317e0539e0177dbc0e62bd7be29f35532a77f57 0.1s done
+#50 exporting manifest list sha256:446eb5f38ee85127680cfcc91fe0b54fd61422cf091689180bfd23af88974172 0.1s done
+#50 naming to docker.io/orderflow/inventory:local 0.0s done
+#50 unpacking to docker.io/orderflow/inventory:local 0.0s done
+#50 DONE 0.3s
+
+#51 [order-orchestrator build 1/7] FROM docker.io/library/golang@sha256:dd1390438221f8eeb6ac8d2c298a22a55a7212a09d2e66bee100f6103e036d62
+#51 resolve docker.io/library/golang@sha256:dd1390438221f8eeb6ac8d2c298a22a55a7212a09d2e66bee100f6103e036d62 0.1s done
+#51 DONE 0.1s
+
+#52 [order-orchestrator stage-1 1/3] FROM gcr.io/distroless/static-debian12@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+#52 resolve gcr.io/distroless/static-debian12@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+#52 resolve gcr.io/distroless/static-debian12@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab 0.1s done
+#52 DONE 0.1s
+
+#49 [order-orchestrator internal] load build context
+#49 transferring context: 308.52kB 0.0s done
+#49 DONE 0.1s
+
+#53 [payment-adapter] resolving provenance for metadata file
+#53 DONE 0.0s
+
+#54 [order-orchestrator build 4/7] RUN go mod download && go mod verify
+#54 CACHED
+
+#55 [order-orchestrator build 2/7] WORKDIR /src
+#55 CACHED
+
+#56 [order-orchestrator build 5/7] COPY cmd ./cmd
+#56 CACHED
+
+#57 [order-orchestrator stage-1 2/3] COPY --from=build /out/orchestrator /orchestrator
+#57 CACHED
+
+#58 [order-orchestrator build 3/7] COPY go.mod go.sum ./
+#58 CACHED
+
+#59 [order-orchestrator build 7/7] RUN go build -ldflags="-s -w" -o /out/orchestrator ./cmd/orchestrator  && go build -ldflags="-s -w" -o /out/healthcheck ./cmd/healthcheck
+#59 CACHED
+
+#60 [order-orchestrator build 6/7] COPY internal ./internal
+#60 CACHED
+
+#61 [order-orchestrator stage-1 3/3] COPY --from=build /out/healthcheck /healthcheck
+#61 CACHED
+
+#62 [order-orchestrator] exporting to image
+#62 exporting layers 0.0s done
+#62 exporting manifest sha256:7b0e2706c4e5dbabeac016d6a21642f7ffb81fe0fc6bd424d6ac78c0c1dcecf3 0.0s done
+#62 exporting config sha256:396397e472e527cf77a50b25565ea751b5365cad4c38bda201e1024e73500e4c done
+#62 exporting attestation manifest sha256:d03acc58ddd6e7729d74c8f4533e31aae13333ff4688cae0b028ed0f1e047049 0.0s done
+#62 exporting manifest list sha256:1bf5454b424be4c8ddab7750994fb9b02e0cd2016b05342afdd9c2095c6e92b7
+#62 exporting manifest list sha256:1bf5454b424be4c8ddab7750994fb9b02e0cd2016b05342afdd9c2095c6e92b7 0.0s done
+#62 naming to docker.io/orderflow/order-orchestrator:local done
+#62 unpacking to docker.io/orderflow/order-orchestrator:local 0.0s done
+#62 DONE 0.2s
+
+#63 [api-identity] resolving provenance for metadata file
+#63 DONE 0.1s
+
+#64 [inventory] resolving provenance for metadata file
+#64 DONE 0.0s
+
+#65 [order-orchestrator] resolving provenance for metadata file
+#65 DONE 0.0s
+ orderflow/payment-adapter:local  Built
+ orderflow/api-identity:local  Built
+ orderflow/inventory:local  Built
+ orderflow/order-orchestrator:local  Built
+    build (docker compose build): exit 0, 11 s, free before 3008 MB, after 3028 MB
+==> up (docker compose up -d --wait) (free 3022 MB)
+ Network orderflow-net  Creating
+ Network orderflow-net  Created
+ Volume ofclean_pg-data  Creating
+ Volume ofclean_pg-data  Created
+ Volume ofclean_kafka-data  Creating
+ Volume ofclean_kafka-data  Created
+ Container ofclean-postgres-1  Creating
+ Container ofclean-redis-1  Creating
+ Container ofclean-kafka-1  Creating
+ Container ofclean-redis-1  Created
+ Container ofclean-postgres-1  Created
+ Container ofclean-payment-adapter-1  Creating
+ Container ofclean-kafka-1  Created
+ Container ofclean-kafka-init-1  Creating
+ Container ofclean-payment-adapter-1  Created
+ Container ofclean-kafka-init-1  Created
+ Container ofclean-order-orchestrator-1  Creating
+ Container ofclean-inventory-1  Creating
+ Container ofclean-inventory-1  Created
+ Container ofclean-order-orchestrator-1  Created
+ Container ofclean-api-identity-1  Creating
+ Container ofclean-api-identity-1  Created
+ Container ofclean-kafka-1  Starting
+ Container ofclean-postgres-1  Starting
+ Container ofclean-redis-1  Starting
+ Container ofclean-kafka-1  Started
+ Container ofclean-kafka-1  Waiting
+ Container ofclean-postgres-1  Started
+ Container ofclean-postgres-1  Waiting
+ Container ofclean-redis-1  Started
+ Container ofclean-postgres-1  Healthy
+ Container ofclean-payment-adapter-1  Starting
+ Container ofclean-payment-adapter-1  Started
+ Container ofclean-kafka-1  Healthy
+ Container ofclean-kafka-init-1  Starting
+ Container ofclean-kafka-init-1  Started
+ Container ofclean-kafka-init-1  Waiting
+ Container ofclean-postgres-1  Waiting
+ Container ofclean-postgres-1  Waiting
+ Container ofclean-kafka-init-1  Waiting
+ Container ofclean-postgres-1  Healthy
+ Container ofclean-postgres-1  Healthy
+ Container ofclean-kafka-init-1  Exited
+ Container ofclean-inventory-1  Starting
+ Container ofclean-kafka-init-1  Exited
+ Container ofclean-order-orchestrator-1  Starting
+ Container ofclean-inventory-1  Started
+ Container ofclean-order-orchestrator-1  Started
+ Container ofclean-redis-1  Waiting
+ Container ofclean-order-orchestrator-1  Waiting
+ Container ofclean-postgres-1  Waiting
+ Container ofclean-redis-1  Healthy
+ Container ofclean-postgres-1  Healthy
+ Container ofclean-order-orchestrator-1  Healthy
+ Container ofclean-api-identity-1  Starting
+ Container ofclean-api-identity-1  Started
+ Container ofclean-inventory-1  Waiting
+ Container ofclean-postgres-1  Waiting
+ Container ofclean-api-identity-1  Waiting
+ Container ofclean-payment-adapter-1  Waiting
+ Container ofclean-order-orchestrator-1  Waiting
+ Container ofclean-redis-1  Waiting
+ Container ofclean-kafka-1  Waiting
+ Container ofclean-kafka-init-1  Waiting
+ Container ofclean-kafka-init-1  Exited
+ Container ofclean-kafka-1  Healthy
+ Container ofclean-postgres-1  Healthy
+ Container ofclean-payment-adapter-1  Healthy
+ Container ofclean-order-orchestrator-1  Healthy
+ Container ofclean-redis-1  Healthy
+ Container ofclean-inventory-1  Healthy
+ Container ofclean-api-identity-1  Healthy
+    up (docker compose up -d --wait): exit 0, 38 s, free before 3022 MB, after 1795 MB
+==> smoke (node scripts/smoke.mjs) (free 1773 MB)
+PASS S1 no token is 401 [status 401]
+PASS S2 login alice [status 200]
+PASS S3a create order [status 201 PENDING]
+PASS S3b order reaches CONFIRMED (simulated payment) [CONFIRMED after 1039 ms]
+PASS S4 same Idempotency-Key returns the original order [status 201, same orderId true]
+PASS S5 another customer's order is 404 with no data [status 404]
+PASS S6 cancel path ends in a final state [cancel 200, final CANCELLED]
+PASS S7 forged callback through the gateway is 404 [status 404]
+PASS S8 duplicate callback is 404 and changes nothing [status 404, order still CONFIRMED]
+SMOKE: PASS (9 passed, 0 failed, 2360 ms)
+    smoke (node scripts/smoke.mjs): exit 0, 4 s, free before 1773 MB, after 1795 MB
+==> compose check (node scripts/compose-check.mjs) (free 1801 MB)
+PASS C1 only the gateway publishes a port, only on 127.0.0.1: api-identity 127.0.0.1:3000->3000
+PASS C2 no metrics port is published: none of 9101-9104 published
+PASS C3 payment adapter test API is off: PAYMENT_ENABLE_TEST_API=false
+PASS C4a .env.example documents names only: no values
+PASS C4b no secrets in git (tree and history): secret scan: 770 tracked files (108631 lines), 76 commits (120484 added lines): 96 hits, 62 distinct explained, 0 distinct unexplained -> PASS
+PASS C5 api-identity runs as non-root: image orderflow/api-identity:local user "node"
+PASS C5 order-orchestrator runs as non-root: image orderflow/order-orchestrator:local user "65532:65532"
+PASS C5 inventory runs as non-root: image orderflow/inventory:local user "10001:10001"
+PASS C5 payment-adapter runs as non-root: image orderflow/payment-adapter:local user "node"
+PASS C5 redis runs as non-root: user "redis"
+PASS C6 api-identity hardening: ok
+PASS C6 inventory hardening: ok
+PASS C6 kafka hardening: ok
+PASS C6 order-orchestrator hardening: ok
+PASS C6 payment-adapter hardening: ok
+PASS C6 postgres hardening: ok
+PASS C6 redis hardening: ok
+compose-check: 17 PASS, 0 FAIL
+    compose check (node scripts/compose-check.mjs): exit 0, 4 s, free before 1801 MB, after 1768 MB
+==> down (docker compose down -v) (free 1693 MB)
+ Container ofclean-inventory-1  Stopping
+ Container ofclean-payment-adapter-1  Stopping
+ Container ofclean-api-identity-1  Stopping
+ Container ofclean-payment-adapter-1  Stopped
+ Container ofclean-payment-adapter-1  Removing
+ Container ofclean-payment-adapter-1  Removed
+ Container ofclean-inventory-1  Stopped
+ Container ofclean-inventory-1  Removing
+ Container ofclean-inventory-1  Removed
+ Container ofclean-api-identity-1  Stopped
+ Container ofclean-api-identity-1  Removing
+ Container ofclean-api-identity-1  Removed
+ Container ofclean-order-orchestrator-1  Stopping
+ Container ofclean-redis-1  Stopping
+ Container ofclean-order-orchestrator-1  Stopped
+ Container ofclean-order-orchestrator-1  Removing
+ Container ofclean-order-orchestrator-1  Removed
+ Container ofclean-postgres-1  Stopping
+ Container ofclean-kafka-init-1  Stopping
+ Container ofclean-kafka-init-1  Stopped
+ Container ofclean-kafka-init-1  Removing
+ Container ofclean-kafka-init-1  Removed
+ Container ofclean-kafka-1  Stopping
+ Container ofclean-redis-1  Stopped
+ Container ofclean-redis-1  Removing
+ Container ofclean-redis-1  Removed
+ Container ofclean-postgres-1  Stopped
+ Container ofclean-postgres-1  Removing
+ Container ofclean-postgres-1  Removed
+ Container ofclean-kafka-1  Stopped
+ Container ofclean-kafka-1  Removing
+ Container ofclean-kafka-1  Removed
+ Volume ofclean_kafka-data  Removing
+ Volume ofclean_pg-data  Removing
+ Network orderflow-net  Removing
+ Volume ofclean_pg-data  Removed
+ Volume ofclean_kafka-data  Removed
+ Network orderflow-net  Removed
+    down (docker compose down -v): exit 0, 17 s, free before 1693 MB, after 2106 MB
+RESULT: PASS; finished 2026-12-08T03:15:55Z

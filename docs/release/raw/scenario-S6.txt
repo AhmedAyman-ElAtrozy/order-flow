@@ -1,0 +1,2 @@
+STOP: free memory 2483 MB is under the 2500 MB floor; next run would be S6 run 1
+Results: D:\dev\order-flow\.run\scenario-results-S6.md

@@ -1,0 +1,8 @@
+api-identity running Up 49 seconds (healthy)
+inventory running Up 54 seconds (healthy)
+kafka running Up About a minute (healthy)
+kafka-init exited Exited (0) 55 seconds ago
+order-orchestrator running Up 54 seconds (healthy)
+payment-adapter running Up About a minute (healthy)
+postgres running Up About a minute (healthy)
+redis running Up About a minute (healthy)

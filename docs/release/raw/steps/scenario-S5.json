@@ -2,9 +2,15 @@
     "name":  "scenario-S5",
     "step":  "scenario-S5",
     "heavy":  true,
-    "startedAt":  "2026-12-07T23:33:42.6758411Z",
-    "freeMBBefore":  1681,
+    "startedAt":  "2026-12-08T14:26:34.8009248Z",
+    "freeMBBefore":  2504,
     "minFreeMB":  2500,
     "raw":  "scenario-S5.txt",
-    "status":  "not run: memory (1681 MB free)"
+    "exitCode":  3,
+    "durationS":  0.6,
+    "status":  "not run: memory (2471 MB free)",
+    "freeMBAfter":  2498,
+    "selfTests":  [
+
+                  ]
 }
