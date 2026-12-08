@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    participant O as order-orchestrator
+    participant DB as orders schema
+    participant P as payment-adapter
+    participant R as reconciler (in O)
+    O->>DB: attempt INITIATING (stable attemptId), committed BEFORE the call
+    O->>P: POST /payments (attemptId)
+    Note over P: holds the answer longer than 3 s<br/>(simulated TIMEOUT scenario), may still charge
+    O--xP: no answer within 3 s
+    O->>DB: attempt UNKNOWN, order PAYMENT_UNKNOWN (never FAILED, rule 11)
+    Note over O,DB: no expiry, a cancel is deferred (rules 13, 14),<br/>listed in /admin/exceptions
+    R->>P: after 5 s: GET /payments/{attemptId} (never charges)
+    P-->>R: CONFIRMED, FAILED, PENDING or NOT_FOUND
+    alt CONFIRMED (the charge happened)
+        R->>DB: order CONFIRMED + OrderConfirmed in the outbox (exactly one charge)
+    else FAILED
+        R->>DB: order CANCELLED (PAYMENT_FAILED) + OrderCancelled: stock released
+    else NOT_FOUND (the adapter never got the request)
+        R->>DB: attempt back to INITIATING, same attemptId
+        O->>P: POST /payments again (idempotent by attemptId)
+    end
+    Note over R,P: back-off up to 5 min, at most 30 checks per hour,<br/>never given up, and ops_admin can POST /admin/orders/{id}/reconcile

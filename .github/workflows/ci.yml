@@ -75,6 +75,20 @@ jobs:
       - run: npm ci --prefix scripts --no-audit --no-fund
       - run: node scripts/validate-contracts.mjs
 
+  # (2b) docs: README and curated ADRs (links, required statements, evidence paths and test names,
+  # diagrams equal to their sources, evidence numbers present in raw files).
+  docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: docs-check
+        shell: pwsh
+        run: ./scripts/docs-check.ps1
+
   # (3) integration: real Postgres, Kafka and Redis from the dev overlay on this runner.
   integration:
     runs-on: ubuntu-24.04

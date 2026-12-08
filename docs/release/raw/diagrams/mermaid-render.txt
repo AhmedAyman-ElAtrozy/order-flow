@@ -1,0 +1,21 @@
+Mermaid syntax check, run locally on 2026-12-08:
+  npx -y @mermaid-js/mermaid-cli@11.12.0 -q -i docs/diagrams/<name>.mmd -o <name>.svg
+
+First pass:
+  architecture exit 0
+  happy-path exit 0
+  order-state-machine exit 0
+  payment-unknown-reconcile exit 1:
+    Error: Parse error on line 23: ...rders/{id}/reconcile, got 'NEWLINE'
+    (a ';' inside a sequence-diagram Note ends the statement)
+
+Fix: the ';' was replaced by ', and' in docs/diagrams/payment-unknown-reconcile.mmd and in the README copy.
+
+Second pass:
+  payment-unknown-reconcile exit 0
+
+Rendered SVGs (not committed; the Mermaid sources are, and GitHub renders the README blocks):
+  architecture.svg 28661 bytes
+  happy-path.svg 39047 bytes
+  order-state-machine.svg 46089 bytes
+  payment-unknown-reconcile.svg 33155 bytes

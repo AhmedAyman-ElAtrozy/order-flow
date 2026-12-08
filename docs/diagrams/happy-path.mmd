@@ -1,0 +1,29 @@
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant G as api-identity
+    participant O as order-orchestrator
+    participant K as Kafka
+    participant I as inventory
+    participant P as payment-adapter
+    C->>G: POST /orders (Idempotency-Key, JWT)
+    G->>O: forward (same JWT, correlationId)
+    O->>O: one transaction: order PENDING + idempotency row + OrderCreated in the outbox
+    O-->>G: 201 PENDING
+    G-->>C: 201 PENDING
+    O->>K: relay (leader lock): OrderCreated, key = orderId
+    K->>I: OrderCreated
+    I->>I: one transaction: inbox row, conditional stock UPDATE, reservation, InventoryReserved in the outbox
+    I->>I: then commit the offset
+    I->>K: relay: InventoryReserved
+    K->>O: InventoryReserved
+    O->>O: inbox row + guarded UPDATE to STOCK_RESERVED, then commit the offset
+    O->>O: payment initiator: INITIATING attempt committed BEFORE the call
+    O->>P: POST /payments (attemptId)
+    P-->>O: PENDING or CONFIRMED
+    P->>O: callback, HMAC over timestamp.rawBody
+    O->>O: verify, callback_inbox, CONFIRMED + OrderConfirmed in the outbox
+    O->>K: relay: OrderConfirmed
+    K->>I: OrderConfirmed: reservation COMMITTED
+    C->>G: GET /orders/{id}
+    G-->>C: 200 CONFIRMED

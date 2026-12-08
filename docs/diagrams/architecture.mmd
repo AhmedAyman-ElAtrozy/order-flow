@@ -1,0 +1,14 @@
+flowchart LR
+    client["Client (fictional)"] -->|"HTTP 127.0.0.1:3000<br/>login, orders"| gw["api-identity<br/>gateway, NestJS"]
+    gw -->|"JWT forwarded<br/>(re-verified)"| orch["order-orchestrator<br/>Go: owns order state"]
+    gw -.->|"rate limit, 2 s cache"| redis[("Redis<br/>never authoritative")]
+    orch -->|"outbox relay<br/>orderflow.orders.v1"| kafka{{"Kafka<br/>1 broker, KRaft"}}
+    kafka -->|"orderflow.orders.v1"| inv["inventory<br/>Spring Boot"]
+    inv -->|"outbox relay<br/>orderflow.inventory.v1"| kafka
+    kafka -->|"orderflow.inventory.v1"| orch
+    orch -->|"POST / GET /payments<br/>X-Service-Token"| pay["payment-adapter<br/>Node: SIMULATED payments"]
+    pay -->|"HMAC-signed callback"| orch
+    orch --- pg[("Postgres<br/>schema per service")]
+    inv --- pg
+    pay --- pg
+    gw --- pg

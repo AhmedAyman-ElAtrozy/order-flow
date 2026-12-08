@@ -1,0 +1,20 @@
+stateDiagram-v2
+    [*] --> PENDING: POST /orders (OrderCreated to the outbox)
+    PENDING --> STOCK_RESERVED: InventoryReserved
+    PENDING --> REJECTED_OUT_OF_STOCK: InventoryRejected
+    PENDING --> CANCELLED: cancel (CUSTOMER / OPS) or expiry after 15 min (EXPIRED)
+    STOCK_RESERVED --> PAYMENT_PENDING: PaymentInitiated (INITIATING row committed first)
+    STOCK_RESERVED --> CANCELLED: cancel (stock released)
+    PAYMENT_PENDING --> CONFIRMED: PaymentConfirmed
+    PAYMENT_PENDING --> CANCELLED: PaymentFailed (PAYMENT_FAILED)
+    PAYMENT_PENDING --> PAYMENT_UNKNOWN: timeout (never FAILED)
+    PAYMENT_UNKNOWN --> CONFIRMED: PaymentConfirmed (reconciled or callback)
+    PAYMENT_UNKNOWN --> CANCELLED: PaymentFailed (PAYMENT_FAILED)
+    note right of PAYMENT_PENDING
+        A cancel here is DEFERRED (rule 13):
+        cancelRequested is set, nothing is released;
+        the payment outcome decides.
+    end note
+    CONFIRMED --> [*]
+    CANCELLED --> [*]
+    REJECTED_OUT_OF_STOCK --> [*]

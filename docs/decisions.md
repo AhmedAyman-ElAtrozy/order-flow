@@ -1,5 +1,7 @@
 # Architecture Decision Records
 
+> **The curated version** of the key decisions, one file each with links to code and tests, is in [docs/adr/](adr/README.md). This file stays the working log of every decision as it was made.
+
 Short ADRs. Each: context, decision, consequences. Newest at the bottom.
 Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they are fixed or changed.
 
