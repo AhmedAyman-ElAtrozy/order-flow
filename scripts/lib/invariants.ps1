@@ -151,7 +151,15 @@ SELECT payload::text FROM inventory.outbox o JOIN so ON o.msg_key = so.order_id:
     $i = 0
     foreach ($p in $payloads) { $i++; [System.IO.File]::WriteAllText((Join-Path $dir "e$i.json"), $p, (New-Object System.Text.UTF8Encoding($false))) }
     $invalid = 0
+    $validatorError = ''
     if ($i -gt 0) {
+        # The validator needs scripts/node_modules (ajv, pinned by scripts/package-lock.json). A
+        # fresh clone has none: install them once, as dev.ps1 does (Task 35 clean-checkout finding:
+        # the missing module was counted as one invalid envelope).
+        if (-not (Test-Path (Join-Path $script:Root 'scripts\node_modules\ajv'))) {
+            Push-Location (Join-Path $script:Root 'scripts')
+            try { $ErrorActionPreference = 'Continue'; & npm ci --no-audit --no-fund --loglevel=error 2>&1 | Out-Null } finally { Pop-Location; $ErrorActionPreference = 'Stop' }
+        }
         $files = @(Get-ChildItem $dir -Filter *.json | ForEach-Object { $_.FullName })
         # In batches: a load-test level has thousands of events, and one command line with every
         # path exceeds the Windows limit (Task 29 finding).
@@ -159,14 +167,18 @@ SELECT payload::text FROM inventory.outbox o JOIN so ON o.msg_key = so.order_id:
             $batch = $files[$b..([Math]::Min($b + 99, $files.Count - 1))]
             $out = & node (Join-Path $script:Root 'scripts\validate-contracts.mjs') --event @batch
             $bad = @($out | Where-Object { $_ -match '^\s*FAIL' }).Count
-            if ($LASTEXITCODE -ne 0 -and $bad -eq 0) { $bad = 1 }
+            if ($LASTEXITCODE -ne 0 -and $bad -eq 0) {
+                # The validator itself failed (not an invalid envelope): still a FAIL, but say why.
+                $bad = 1
+                $validatorError = ' validatorError=' + ((@($out) | Select-Object -First 1) -replace '\s+', ' ')
+            }
             $invalid += $bad
         }
     }
     $ok3 = ([int]$r3[0] -eq 0 -and [int]$r3[1] -eq 0 -and $ok3topic -and $invalid -eq 0)
     Report 'I3 outboxes drained, topic = outbox, valid envelopes' $ok3 ("unpublished orders=$($r3[0]) inventory=$($r3[1]) " +
         "topic: outboxIds=$($tc.outboxIds) records=$($tc.records) missingOnTopic=$($tc.missing) ghosts=$($tc.ghosts) onTopicMoreThanOnce=$($tc.dupIds) " +
-        "envelopes=$i invalid=$invalid")
+        "envelopes=$i invalid=$invalid$validatorError")
 
     # I4 per-order consistency.
     $r4 = (Invoke-AdminSql @"

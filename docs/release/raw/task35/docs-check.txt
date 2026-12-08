@@ -1,0 +1,7 @@
+PASS D1 relative links resolve: 177 links in 17 files
+PASS D2 README first screen: fictional client, simulated payments: fictional=True simulated=True
+PASS D3 evidence paths and test names exist: 64 references
+PASS D4 README mermaid blocks match docs/diagrams: 4 blocks, 4 sources, 0 unmatched
+PASS D5 README evidence numbers are in raw files: check-numbers: 30 numbers in the tables of README sections, all found in D:\dev\order-flow\docs\release\raw, D:\dev\order-flow\docs\perf\raw -> PASS
+PASS D6 demo.md paths, links and function names exist: 52 references
+docs-check: PASS

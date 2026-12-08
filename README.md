@@ -161,8 +161,21 @@ cd order-flow
 node scripts/init-env.mjs                        # .env with random dev secrets + dev JWT keys (git-ignored)
 docker compose up -d --wait --wait-timeout 300   # builds four images the first time, waits until all are healthy
 node scripts/smoke.mjs                           # login, order to CONFIRMED, idempotent replay, cancel, attacks
+.\scripts\demo-interview.ps1 -NoPause            # the 8-scene demo with PASS/FAIL checks (Windows PowerShell)
 docker compose down                              # stop (add -v to delete the data)
 ```
+
+**The demo** ([docs/demo.md](docs/demo.md): checklist, speaking script, code-level talking points, likely questions):
+1. happy path and a trace across the services;
+2. idempotent replay;
+3. out of stock;
+4. payment timeout to UNKNOWN to reconciled, with exactly one charge;
+5. cancel while the payment is pending;
+6. kill a container mid-flow;
+7. the attacks that fail;
+8. metrics and the DLQ.
+
+Without `-NoPause` it waits for Enter before each scene.
 
 - **Only the gateway is published,** on `http://127.0.0.1:3000` (rule 17).
 - **Login:** `POST /auth/login` with `alice` / `bob` (customers), `sam` (support) or `olga` (ops_admin), and the password from `IDENTITY_SEED_PASSWORD_<NAME>` in your `.env`.

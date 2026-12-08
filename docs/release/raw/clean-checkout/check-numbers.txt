@@ -1,0 +1,1 @@
+check-numbers: 50 numbers in the tables of docs/release/clean-checkout.md, all found in docs/release/raw/clean-checkout -> PASS

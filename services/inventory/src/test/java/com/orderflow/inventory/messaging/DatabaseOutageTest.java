@@ -77,6 +77,28 @@ class DatabaseOutageTest {
             List<long[]> allAttempts = java.util.Collections.synchronizedList(new ArrayList<>());
             retryObserver.subscribe((rec, ex, attempt) -> allAttempts.add(new long[] {attempt, System.nanoTime(), rec.partition(), rec.offset()}));
 
+            // The group must be STABLE before the outage starts (Task 35 CI finding, D-72): the three
+            // consumers of the container join at different times, and a later join rebalances the
+            // partitions. A rebalance hands the failing record to a fresh retry state, so its attempt
+            // counter rightly starts again at 1. That is Kafka semantics, not a reset bug. Wait until
+            // each consumer owns exactly one partition, twice in a row 500 ms apart.
+            java.util.concurrent.atomic.AtomicInteger stableChecks = new java.util.concurrent.atomic.AtomicInteger();
+            await("the consumer group is stable: 3 consumers, one partition each", Duration.ofSeconds(60), () -> {
+                var c = (org.springframework.kafka.listener.ConcurrentMessageListenerContainer<?, ?>) registry.getListenerContainers().iterator().next();
+                var byClient = c.getAssignmentsByClientId();
+                boolean stable = byClient != null && byClient.size() == 3
+                        && byClient.values().stream().allMatch(p -> p != null && p.size() == 1);
+                if (!stable) {
+                    stableChecks.set(0);
+                    return false;
+                }
+                if (stableChecks.incrementAndGet() < 2) {
+                    sleepMs(500);
+                    return false;
+                }
+                return true;
+            });
+
             FlakyDataSourceConfig.DOWN.set(true);
             int refusedBefore = FlakyDataSourceConfig.REFUSED.get();
 
@@ -136,6 +158,14 @@ class DatabaseOutageTest {
             orders.forEach(o -> TestData.deleteOrder(jdbc, o));
             TestData.deleteEvents(jdbc, events.toArray(UUID[]::new));
             TestData.deleteSkus(jdbc, sku);
+        }
+    }
+
+    private static void sleepMs(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 }

@@ -106,5 +106,35 @@ $code = $LASTEXITCODE
 Remove-Item $tmp -ErrorAction SilentlyContinue
 Result 'D5' 'README evidence numbers are in raw files' ($code -eq 0) ((@($out) | Select-Object -Last 1) -replace [regex]::Escape($tmp), 'README sections')
 
+# D6 docs/demo.md (Task 35): every link and path exists, and every backticked function name
+# `name()` is defined in a service source file (Go func, Java/TypeScript/JavaScript method).
+$demo = Join-Path (Join-Path $Root 'docs') 'demo.md'
+if (Test-Path $demo) {
+    $dt = Read-Text $demo
+    $probs = @(); $n = 0
+    foreach ($m in [regex]::Matches(([regex]::Replace($dt, '(?s)```.*?```', '')), '\]\(([^)\s]+)\)')) {
+        $target = $m.Groups[1].Value
+        if ($target -match '^(https?:|mailto:)') { continue }
+        $n++
+        $path, $frag = $target -split '#', 2
+        $full = [System.IO.Path]::GetFullPath((Join-Path (Split-Path $demo -Parent) $path))
+        if (-not (Test-Path $full)) { $probs += "$target (missing)" }
+        elseif ($frag -and $full -like '*.md' -and -not ((Headings $full) -contains $frag)) { $probs += "$target (no such heading)" }
+    }
+    $src = @(Get-ChildItem (Join-Path $Root 'services') -Recurse -File -Include '*.go', '*.java', '*.ts', '*.js' |
+        Where-Object { $_.FullName -notmatch '[\\/](node_modules|dist|target|test)[\\/]' -and $_.Name -notmatch '(_test\.go|\.spec\.ts|\.test\.js)$' } | ForEach-Object { $_.FullName })
+    foreach ($m in [regex]::Matches($dt, '`([A-Za-z_][A-Za-z0-9_]*)\(\)`')) {
+        $fn = $m.Groups[1].Value
+        $n++
+        $pat = "(func\s+(\([^)]*\)\s*)?$fn\(|(public|private|protected|static|final|void|boolean|int|long|String|Optional<[^>]+>|List<[^>]+>|[A-Z][A-Za-z0-9]*)\s+$fn\s*\(|function\s+$fn\s*\(|\b$fn\s*\([^)]*\)\s*\{)"
+        if (-not (Select-String -Path $src -Pattern $pat -Quiet)) { $probs += "$fn() (no definition)" }
+    }
+    foreach ($m in [regex]::Matches($dt, '`((docs|scripts|services|ops)/[^`\s]+)`')) {
+        $n++
+        if (-not (Test-Path (Join-Path $Root $m.Groups[1].Value))) { $probs += "$($m.Groups[1].Value) (path)" }
+    }
+    Result 'D6' 'demo.md paths, links and function names exist' ($probs.Count -eq 0) $(if ($probs.Count) { $probs -join '; ' } else { "$n references" })
+}
+
 Write-Host "docs-check: $(if ($fails) { "FAIL ($fails)" } else { 'PASS' })"
 exit $(if ($fails) { 1 } else { 0 })

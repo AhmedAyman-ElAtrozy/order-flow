@@ -1,0 +1,213 @@
+clean checkout in /tmp/tmp.6mCG5aM4dB (empty, outside the repository); branch test/task-35-clean-checkout-demo; started 2026-12-08T02:29:23Z
+==> git clone https://github.com/AhmedAyman-ElAtrozy/order-flow.git   (free 3884 MB)
+    -> exit 0, 4 s, free after 3862 MB
+commit 7cc26dfd14b146c234a30044a42407df29887de1
+==> node scripts/init-env.mjs   (free 3885 MB)
+.env: 17 value(s) generated (POSTGRES_ADMIN_USER, POSTGRES_ADMIN_PASSWORD, IDENTITY_DB_PASSWORD, ORDERS_DB_PASSWORD, INVENTORY_DB_PASSWORD, PAYMENTS_DB_PASSWORD, KAFKA_CLUSTER_ID, REDIS_PASSWORD, IDENTITY_SEED_PASSWORD_ALICE, IDENTITY_SEED_PASSWORD_BOB, IDENTITY_SEED_PASSWORD_SAM, IDENTITY_SEED_PASSWORD_OLGA, LOADTEST_PASSWORD, PAYMENT_SERVICE_TOKEN, PAYMENT_CALLBACK_SECRET, POSTGRES_HOST_PORT, GATEWAY_HOST_PORT); existing values kept
+[OK] wrote C:\Users\lenovo\AppData\Local\Temp\tmp.6mCG5aM4dB\order-flow\keys\private.pem
+[OK] wrote C:\Users\lenovo\AppData\Local\Temp\tmp.6mCG5aM4dB\order-flow\keys\public.pem
+    -> exit 0, 2 s, free after 3883 MB
+==> docker compose up -d --wait --wait-timeout 300   (free 3879 MB)
+ Network orderflow-net  Creating
+ Network orderflow-net  Created
+ Volume ofcheckout_pg-data  Creating
+ Volume ofcheckout_pg-data  Created
+ Volume ofcheckout_kafka-data  Creating
+ Volume ofcheckout_kafka-data  Created
+ Container ofcheckout-postgres-1  Creating
+ Container ofcheckout-kafka-1  Creating
+ Container ofcheckout-redis-1  Creating
+ Container ofcheckout-postgres-1  Created
+ Container ofcheckout-payment-adapter-1  Creating
+ Container ofcheckout-redis-1  Created
+ Container ofcheckout-kafka-1  Created
+ Container ofcheckout-kafka-init-1  Creating
+ Container ofcheckout-payment-adapter-1  Created
+ Container ofcheckout-kafka-init-1  Created
+ Container ofcheckout-inventory-1  Creating
+ Container ofcheckout-order-orchestrator-1  Creating
+ Container ofcheckout-inventory-1  Created
+ Container ofcheckout-order-orchestrator-1  Created
+ Container ofcheckout-api-identity-1  Creating
+ Container ofcheckout-api-identity-1  Created
+ Container ofcheckout-redis-1  Starting
+ Container ofcheckout-kafka-1  Starting
+ Container ofcheckout-postgres-1  Starting
+ Container ofcheckout-kafka-1  Started
+ Container ofcheckout-kafka-1  Waiting
+ Container ofcheckout-redis-1  Started
+ Container ofcheckout-postgres-1  Started
+ Container ofcheckout-postgres-1  Waiting
+ Container ofcheckout-postgres-1  Healthy
+ Container ofcheckout-payment-adapter-1  Starting
+ Container ofcheckout-payment-adapter-1  Started
+ Container ofcheckout-kafka-1  Healthy
+ Container ofcheckout-kafka-init-1  Starting
+ Container ofcheckout-kafka-init-1  Started
+ Container ofcheckout-postgres-1  Waiting
+ Container ofcheckout-kafka-init-1  Waiting
+ Container ofcheckout-postgres-1  Waiting
+ Container ofcheckout-kafka-init-1  Waiting
+ Container ofcheckout-postgres-1  Healthy
+ Container ofcheckout-postgres-1  Healthy
+ Container ofcheckout-kafka-init-1  Exited
+ Container ofcheckout-kafka-init-1  Exited
+ Container ofcheckout-inventory-1  Starting
+ Container ofcheckout-order-orchestrator-1  Starting
+ Container ofcheckout-inventory-1  Started
+ Container ofcheckout-order-orchestrator-1  Started
+ Container ofcheckout-redis-1  Waiting
+ Container ofcheckout-order-orchestrator-1  Waiting
+ Container ofcheckout-postgres-1  Waiting
+ Container ofcheckout-redis-1  Healthy
+ Container ofcheckout-postgres-1  Healthy
+ Container ofcheckout-order-orchestrator-1  Healthy
+ Container ofcheckout-api-identity-1  Starting
+ Container ofcheckout-api-identity-1  Started
+ Container ofcheckout-api-identity-1  Waiting
+ Container ofcheckout-kafka-init-1  Waiting
+ Container ofcheckout-kafka-1  Waiting
+ Container ofcheckout-order-orchestrator-1  Waiting
+ Container ofcheckout-redis-1  Waiting
+ Container ofcheckout-postgres-1  Waiting
+ Container ofcheckout-inventory-1  Waiting
+ Container ofcheckout-payment-adapter-1  Waiting
+ Container ofcheckout-kafka-1  Healthy
+ Container ofcheckout-redis-1  Healthy
+ Container ofcheckout-postgres-1  Healthy
+ Container ofcheckout-kafka-init-1  Exited
+ Container ofcheckout-order-orchestrator-1  Healthy
+ Container ofcheckout-payment-adapter-1  Healthy
+ Container ofcheckout-inventory-1  Healthy
+ Container ofcheckout-api-identity-1  Healthy
+    -> exit 0, 38 s, free after 2686 MB
+==> node scripts/smoke.mjs   (free 2691 MB)
+PASS S1 no token is 401 [status 401]
+PASS S2 login alice [status 200]
+PASS S3a create order [status 201 PENDING]
+PASS S3b order reaches CONFIRMED (simulated payment) [CONFIRMED after 525 ms]
+PASS S4 same Idempotency-Key returns the original order [status 201, same orderId true]
+PASS S5 another customer's order is 404 with no data [status 404]
+PASS S6 cancel path ends in a final state [cancel 200, final CANCELLED]
+PASS S7 forged callback through the gateway is 404 [status 404]
+PASS S8 duplicate callback is 404 and changes nothing [status 404, order still CONFIRMED]
+SMOKE: PASS (9 passed, 0 failed, 1879 ms)
+    -> exit 0, 4 s, free after 2587 MB
+==> .\scripts\demo-interview.ps1 -NoPause   (free 2588 MB)
+OrderFlow interview demo: gateway http://127.0.0.1:3000, demo SKUs SKU-DEMO-2B51-A (100 units), SKU-DEMO-2B51-B (0 units)
+
+=== 1. Happy path
+    Alice orders one item. The order goes PENDING, stock is reserved by Inventory over Kafka, the simulated payment succeeds, the order is CONFIRMED.
+    [PASS] POST /orders is 201 PENDING  (status 201 PENDING)
+    [PASS] the order reaches CONFIRMED  (status CONFIRMED)
+    [PASS] history: created, reserved, payment initiated, confirmed  (OrderCreated > InventoryReserved > PaymentInitiated > PaymentConfirmed)
+    the same order in the four services' logs (scripts\trace-order.ps1 -Compose):
+      trace 6cfa4f16-5177-435b-8cc2-140fede2d496 : 23 lines from api-identity, inventory, order-orchestrator, payment-adapter
+      2026-12-08T02:30:27.275Z  order-orchestrator info  order created  
+      2026-12-08T02:30:27.275Z  order-orchestrator info  http request  method=POST path=/orders status=201
+      2026-12-08T02:30:27.276Z  api-identity       info  order service call  event=upstream_call method=POST path=/orders status=201
+      2026-12-08T02:30:27.277Z  api-identity       info  request  method=POST path=/orders status=201
+      2026-12-08T02:30:27.304Z  order-orchestrator info  http request  method=GET path=/orders/6cfa4f16-5177-435b-8cc2-140fede2d496 status=200
+      2026-12-08T02:30:27.305Z  api-identity       info  order service call  event=upstream_call method=GET path=/orders/6cfa4f16-5177-435b-8cc2-140fede2d496 status=200
+      2026-12-08T02:30:27.306Z  api-identity       info  request  method=GET path=/orders/6cfa4f16-5177-435b-8cc2-140fede2d496 status=200
+      2026-12-08T02:30:27.312Z  inventory          info  stock reserved orderId=6cfa4f16-5177-435b-8cc2-140fede2d496 correlationId=f01b0472-29a5-4852-84c3-4b943e532811 lines=1  logger_name=com.orderflow.inventory.domain.ReserveStockHandler
+      2026-12-08T02:30:27.314Z  inventory          info  handled eventId=0bd15700-d277-4732-be12-18977d19f5f0 outcome=RESERVED partition=1 offset=0  logger_name=com.orderflow.inventory.messaging.in.OrdersEventListener
+      2026-12-08T02:30:27.545Z  order-orchestrator info  inventory result applied  from=PENDING to=STOCK_RESERVED
+      2026-12-08T02:30:27.551Z  order-orchestrator info  payment initiated (INITIATING committed, order PAYMENT_PENDING)  
+      2026-12-08T02:30:27.554Z  payment-adapter    info  payment scenario chosen  event=scenario_chosen
+      2026-12-08T02:30:27.557Z  payment-adapter    info  payment created  event=payment_created status=CONFIRMED
+    [PASS] trace finds the order in the gateway, Orchestrator, Inventory and adapter logs  (trace 6cfa4f16-5177-435b-8cc2-140fede2d496 : 23 lines from api-identity, inventory, order-orchestrator, payment-adapter)
+
+=== 2. Idempotent replay
+    The client did not see the answer and sends the same request again with the same Idempotency-Key: it gets the ORIGINAL order, never a second one.
+    [PASS] same key, same payload: 201 with the same orderId  (first da240242-153d-452f-bfb1-1a1ba0e5db2d, replay da240242-153d-452f-bfb1-1a1ba0e5db2d)
+    [PASS] same key, different payload: 409  (status 409)
+    [PASS] one idempotency row, one order  (rows 1)
+
+=== 3. Out of stock
+    An order for an item with no stock: Inventory answers InventoryRejected and the order ends REJECTED_OUT_OF_STOCK; no stock goes negative.
+    [PASS] REJECTED_OUT_OF_STOCK, reason OUT_OF_STOCK  (status REJECTED_OUT_OF_STOCK reason OUT_OF_STOCK)
+    [PASS] stock of the empty item is still 0  (available 0)
+
+=== 4. The money story
+    The payment call times out after 3 s, but the simulated provider DID charge. A timeout is never FAILED: the order goes PAYMENT_UNKNOWN, the reconciler asks GET /payments/{attemptId} (never charges), finds the charge and confirms. Exactly one charge.
+    [PASS] the order goes PAYMENT_UNKNOWN (not FAILED, not CANCELLED)  (status PAYMENT_UNKNOWN)
+    [PASS] the reconciler confirms it  (status CONFIRMED)
+    [PASS] the adapter holds exactly one charge for the order  (charges 1)
+    [PASS] one payment attempt, reused  (attempts 1)
+
+=== 5. Cancel while the payment is pending
+    Alice cancels while the payment is still PENDING. A charge may still succeed, so the cancel is DEFERRED (202), nothing is released. The payment succeeds: the order stays CONFIRMED and is listed for a human as CANCEL_AFTER_CHARGE.
+    [PASS] cancel during PAYMENT_PENDING is 202 (deferred)  (state PAYMENT_PENDING, cancel 202)
+    [PASS] the payment succeeded: the order is CONFIRMED, not cancelled  (status CONFIRMED)
+    [PASS] listed in /admin/exceptions as CANCEL_AFTER_CHARGE  (kinds: CANCEL_AFTER_CHARGE)
+    [PASS] the reservation was committed, never released  (reservation COMMITTED)
+
+=== 6. Kill a service mid-flow
+    Three orders are placed and the Inventory container is killed at once (SIGKILL). The orders wait; nothing is lost. Inventory comes back, resumes from its committed offsets, and every order completes. Then the invariants are checked.
+    [PASS] Inventory was killed, then healthy again  (after kill: exited; up exit 0)
+    [PASS] all three orders completed  (CONFIRMED,CONFIRMED,CONFIRMED)
+          [PASS] I1 stock conserved  skus=2 violations=0 [initial/available+held: A=100/93+7 B=0/0+0]
+          [PASS] I2 one reservation, one answer per order  orders=8 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=8
+          [PASS] I3 outboxes drained, topic = outbox, valid envelopes  unpublished orders=0 inventory=0 topic: outboxIds=23 records=23 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=0 envelopes=23 invalid=0
+          [PASS] I4 state = history = reservation  orders=8 [reserved=0 rejected=1 cancelled=0] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0
+          [PASS] I5 inbox = distinct events handled  Order* events=15 in inventory inbox=15; Inventory* events=8 in orchestrator inbox=8; dup inbox ids (PK,sanity) inventory=0 orchestrator=0
+          [PASS] I6 confirmed = one confirmed attempt + one charge + committed  confirmed=7 violations: attemptNotOneConfirmed=0 chargesNotOne=0 reservationNotCommitted=0
+          [PASS] I7 no charge without a confirmed order  violations: cancelledWithCharge=0 chargeNotConfirmed=0; listed (charged, outcome still open)=0
+          [PASS] I8 attempts final, none INITIATING, delivered callbacks received  attempts=7 delivered callbacks=1 violations: openAttemptOnFinalOrder=0 initiating=0 deliveredNotInInbox=0 dupInboxIds(PK,sanity)=0
+          [PASS] I9 final orders with a RESERVED reservation and an unreplayed DLQ record (warning)  warnings=0 finalWithReserved=0 unreplayedDlqKeys=0 (DLQ not readable: dlq: unable to dial: dial tcp 127.0.0.1:9092: connectex: No connection could be made because the target machine actively refused it.)
+    [PASS] invariants I1-I9 over every demo order  (check-invariants exit 0)
+
+=== 7. The attacks that fail
+    Bob asks for Alice's order: 404, never 403 and never data. A forged payment callback is 404 through the gateway (the route is internal) and 401 at the Orchestrator itself (HMAC over the raw body, constant-time compare).
+    [PASS] another customer's order is 404 with no data  (status 404)
+    [PASS] forged callback through the gateway is 404  (status 404)
+    [PASS] forged callback sent to the Orchestrator directly is 401  (status 401)
+    [PASS] the order did not change  (still CONFIRMED)
+
+=== 8. Metrics and the DLQ
+    Metrics are on internal listeners, never the public port. A record that is not even JSON is put on orderflow.orders.v1: Inventory dead-letters it to orderflow.orders.v1.dlq unchanged, commits the offset, and the partition keeps moving.
+    [PASS] one Orchestrator relay leader, outbox drained  (relay_leader 1, oldest unpublished age 0 s)
+    [PASS] Inventory counted one DLQ forward  (inventory_dlq_forwards_total 0 -> 1)
+      x-dlq-reason:NOT_JSON,x-dlq-error:value is not valid JSON,x-original-topic:orderflow.orders.v1,x-original-partition:1,x-original-offset:9,x-dlq-consumer:inventory-orders,x-dlq-at:2026-12-08T02:32:47.556Z,x-dlq-attempts:1
+    [PASS] the record is on orderflow.orders.v1.dlq, unchanged, with x-dlq-reason NOT_JSON  (found by key)
+
+DEMO: PASS (27 checks passed, 0 failed)
+    -> exit 0, 164 s, free after 2287 MB
+==> docker compose down   (free 2330 MB)
+ Container ofcheckout-inventory-1  Stopping
+ Container ofcheckout-payment-adapter-1  Stopping
+ Container ofcheckout-api-identity-1  Stopping
+ Container ofcheckout-payment-adapter-1  Stopped
+ Container ofcheckout-payment-adapter-1  Removing
+ Container ofcheckout-payment-adapter-1  Removed
+ Container ofcheckout-inventory-1  Stopped
+ Container ofcheckout-inventory-1  Removing
+ Container ofcheckout-inventory-1  Removed
+ Container ofcheckout-api-identity-1  Stopped
+ Container ofcheckout-api-identity-1  Removing
+ Container ofcheckout-api-identity-1  Removed
+ Container ofcheckout-redis-1  Stopping
+ Container ofcheckout-order-orchestrator-1  Stopping
+ Container ofcheckout-order-orchestrator-1  Stopped
+ Container ofcheckout-order-orchestrator-1  Removing
+ Container ofcheckout-order-orchestrator-1  Removed
+ Container ofcheckout-kafka-init-1  Stopping
+ Container ofcheckout-postgres-1  Stopping
+ Container ofcheckout-kafka-init-1  Stopped
+ Container ofcheckout-kafka-init-1  Removing
+ Container ofcheckout-redis-1  Stopped
+ Container ofcheckout-redis-1  Removing
+ Container ofcheckout-kafka-init-1  Removed
+ Container ofcheckout-kafka-1  Stopping
+ Container ofcheckout-redis-1  Removed
+ Container ofcheckout-postgres-1  Stopped
+ Container ofcheckout-postgres-1  Removing
+ Container ofcheckout-postgres-1  Removed
+ Container ofcheckout-kafka-1  Stopped
+ Container ofcheckout-kafka-1  Removing
+ Container ofcheckout-kafka-1  Removed
+ Network orderflow-net  Removing
+ Network orderflow-net  Removed
+    -> exit 0, 17 s, free after 2677 MB
+RESULT: PASS; finished 2026-12-08T02:33:35Z

@@ -1,0 +1,169 @@
+{
+    "prefix":  "SKU-DEMO-2B51-",
+    "ranAt":  "2026-12-08T02:33:08.0155578Z",
+    "failed":  0,
+    "checks":  [
+                   {
+                       "scene":  "1. Happy path",
+                       "check":  "POST /orders is 201 PENDING",
+                       "result":  "PASS",
+                       "detail":  "status 201 PENDING"
+                   },
+                   {
+                       "scene":  "1. Happy path",
+                       "check":  "the order reaches CONFIRMED",
+                       "result":  "PASS",
+                       "detail":  "status CONFIRMED"
+                   },
+                   {
+                       "scene":  "1. Happy path",
+                       "check":  "history: created, reserved, payment initiated, confirmed",
+                       "result":  "PASS",
+                       "detail":  "OrderCreated \u003e InventoryReserved \u003e PaymentInitiated \u003e PaymentConfirmed"
+                   },
+                   {
+                       "scene":  "1. Happy path",
+                       "check":  "trace finds the order in the gateway, Orchestrator, Inventory and adapter logs",
+                       "result":  "PASS",
+                       "detail":  "trace 6cfa4f16-5177-435b-8cc2-140fede2d496 : 23 lines from api-identity, inventory, order-orchestrator, payment-adapter"
+                   },
+                   {
+                       "scene":  "2. Idempotent replay",
+                       "check":  "same key, same payload: 201 with the same orderId",
+                       "result":  "PASS",
+                       "detail":  "first da240242-153d-452f-bfb1-1a1ba0e5db2d, replay da240242-153d-452f-bfb1-1a1ba0e5db2d"
+                   },
+                   {
+                       "scene":  "2. Idempotent replay",
+                       "check":  "same key, different payload: 409",
+                       "result":  "PASS",
+                       "detail":  "status 409"
+                   },
+                   {
+                       "scene":  "2. Idempotent replay",
+                       "check":  "one idempotency row, one order",
+                       "result":  "PASS",
+                       "detail":  "rows 1"
+                   },
+                   {
+                       "scene":  "3. Out of stock",
+                       "check":  "REJECTED_OUT_OF_STOCK, reason OUT_OF_STOCK",
+                       "result":  "PASS",
+                       "detail":  "status REJECTED_OUT_OF_STOCK reason OUT_OF_STOCK"
+                   },
+                   {
+                       "scene":  "3. Out of stock",
+                       "check":  "stock of the empty item is still 0",
+                       "result":  "PASS",
+                       "detail":  "available 0"
+                   },
+                   {
+                       "scene":  "4. The money story",
+                       "check":  "the order goes PAYMENT_UNKNOWN (not FAILED, not CANCELLED)",
+                       "result":  "PASS",
+                       "detail":  "status PAYMENT_UNKNOWN"
+                   },
+                   {
+                       "scene":  "4. The money story",
+                       "check":  "the reconciler confirms it",
+                       "result":  "PASS",
+                       "detail":  "status CONFIRMED"
+                   },
+                   {
+                       "scene":  "4. The money story",
+                       "check":  "the adapter holds exactly one charge for the order",
+                       "result":  "PASS",
+                       "detail":  "charges 1"
+                   },
+                   {
+                       "scene":  "4. The money story",
+                       "check":  "one payment attempt, reused",
+                       "result":  "PASS",
+                       "detail":  "attempts 1"
+                   },
+                   {
+                       "scene":  "5. Cancel while the payment is pending",
+                       "check":  "cancel during PAYMENT_PENDING is 202 (deferred)",
+                       "result":  "PASS",
+                       "detail":  "state PAYMENT_PENDING, cancel 202"
+                   },
+                   {
+                       "scene":  "5. Cancel while the payment is pending",
+                       "check":  "the payment succeeded: the order is CONFIRMED, not cancelled",
+                       "result":  "PASS",
+                       "detail":  "status CONFIRMED"
+                   },
+                   {
+                       "scene":  "5. Cancel while the payment is pending",
+                       "check":  "listed in /admin/exceptions as CANCEL_AFTER_CHARGE",
+                       "result":  "PASS",
+                       "detail":  "kinds: CANCEL_AFTER_CHARGE"
+                   },
+                   {
+                       "scene":  "5. Cancel while the payment is pending",
+                       "check":  "the reservation was committed, never released",
+                       "result":  "PASS",
+                       "detail":  "reservation COMMITTED"
+                   },
+                   {
+                       "scene":  "6. Kill a service mid-flow",
+                       "check":  "Inventory was killed, then healthy again",
+                       "result":  "PASS",
+                       "detail":  "after kill: exited; up exit 0"
+                   },
+                   {
+                       "scene":  "6. Kill a service mid-flow",
+                       "check":  "all three orders completed",
+                       "result":  "PASS",
+                       "detail":  "CONFIRMED,CONFIRMED,CONFIRMED"
+                   },
+                   {
+                       "scene":  "6. Kill a service mid-flow",
+                       "check":  "invariants I1-I9 over every demo order",
+                       "result":  "PASS",
+                       "detail":  "check-invariants exit 0"
+                   },
+                   {
+                       "scene":  "7. The attacks that fail",
+                       "check":  "another customer\u0027s order is 404 with no data",
+                       "result":  "PASS",
+                       "detail":  "status 404"
+                   },
+                   {
+                       "scene":  "7. The attacks that fail",
+                       "check":  "forged callback through the gateway is 404",
+                       "result":  "PASS",
+                       "detail":  "status 404"
+                   },
+                   {
+                       "scene":  "7. The attacks that fail",
+                       "check":  "forged callback sent to the Orchestrator directly is 401",
+                       "result":  "PASS",
+                       "detail":  "status 401"
+                   },
+                   {
+                       "scene":  "7. The attacks that fail",
+                       "check":  "the order did not change",
+                       "result":  "PASS",
+                       "detail":  "still CONFIRMED"
+                   },
+                   {
+                       "scene":  "8. Metrics and the DLQ",
+                       "check":  "one Orchestrator relay leader, outbox drained",
+                       "result":  "PASS",
+                       "detail":  "relay_leader 1, oldest unpublished age 0 s"
+                   },
+                   {
+                       "scene":  "8. Metrics and the DLQ",
+                       "check":  "Inventory counted one DLQ forward",
+                       "result":  "PASS",
+                       "detail":  "inventory_dlq_forwards_total 0 -\u003e 1"
+                   },
+                   {
+                       "scene":  "8. Metrics and the DLQ",
+                       "check":  "the record is on orderflow.orders.v1.dlq, unchanged, with x-dlq-reason NOT_JSON",
+                       "result":  "PASS",
+                       "detail":  "found by key"
+                   }
+               ]
+}
