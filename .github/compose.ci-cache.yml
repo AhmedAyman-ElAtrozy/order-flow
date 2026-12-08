@@ -1,0 +1,12 @@
+# CI only (ADR-054): the stack-smoke job adds this file to `docker compose build` so the Inventory
+# image's build layers, including the dependency layer (/deps), are read from and written to a
+# local BuildKit cache that actions/cache keeps between runs, in .ci-cache/ inside the workspace
+# (Bake needs an explicit fs grant for any folder outside it). Never used locally, and never by
+# `docker compose up`: it changes no service, port, volume or setting, only the build cache.
+services:
+  inventory:
+    build:
+      cache_from:
+        - type=local,src=${BUILDX_CACHE_DIR:?set by the CI job}
+      cache_to:
+        - type=local,dest=${BUILDX_CACHE_DIR:?set by the CI job}-new,mode=max

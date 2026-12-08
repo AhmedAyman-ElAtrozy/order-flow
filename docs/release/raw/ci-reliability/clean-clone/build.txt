@@ -1,0 +1,779 @@
+--progress is a global compose flag, better use `docker compose --progress xx build ...
+#1 [internal] load local bake definitions
+#1 reading from stdin 3.03kB done
+#1 DONE 0.0s
+
+#2 [inventory internal] load build definition from Dockerfile
+#2 transferring dockerfile: 2.37kB done
+#2 DONE 0.0s
+
+#3 [api-identity internal] load build definition from Dockerfile
+#3 transferring dockerfile: 1.35kB done
+#3 DONE 0.0s
+
+#4 [order-orchestrator internal] load build definition from Dockerfile
+#4 transferring dockerfile: 1.28kB done
+#4 DONE 0.1s
+
+#5 [payment-adapter internal] load build definition from Dockerfile
+#5 transferring dockerfile: 957B done
+#5 DONE 0.1s
+
+#6 [payment-adapter] resolve image config for docker-image://docker.io/docker/dockerfile:1
+#6 DONE 1.4s
+
+#7 [inventory] docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#7 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 0.0s done
+#7 CACHED
+
+#8 [inventory internal] load metadata for docker.io/library/eclipse-temurin@sha256:d8c4be3c3bfbb003cf84ce7ad32dd73533cee8f21bd8a0a1f9a38eaddcdfd443
+#8 ...
+
+#9 [order-orchestrator internal] load metadata for gcr.io/distroless/static-debian12@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+#9 DONE 0.4s
+
+#10 [api-identity internal] load metadata for docker.io/library/node@sha256:7326fb2dbdce998edd72140946851be64ef4a643e8715e138ca467e8e9d92c99
+#10 ...
+
+#8 [inventory internal] load metadata for docker.io/library/eclipse-temurin@sha256:d8c4be3c3bfbb003cf84ce7ad32dd73533cee8f21bd8a0a1f9a38eaddcdfd443
+#8 DONE 1.0s
+
+#11 [inventory internal] load metadata for docker.io/library/maven@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320
+#11 DONE 1.0s
+
+#12 [inventory internal] load .dockerignore
+#12 transferring context: 75B done
+#12 DONE 0.0s
+
+#13 [order-orchestrator internal] load metadata for docker.io/library/golang@sha256:dd1390438221f8eeb6ac8d2c298a22a55a7212a09d2e66bee100f6103e036d62
+#13 ...
+
+#14 [inventory build 1/7] FROM docker.io/library/maven@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320
+#14 resolve docker.io/library/maven@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 0.0s done
+#14 DONE 0.0s
+
+#15 [inventory build 2/7] WORKDIR /src
+#15 CACHED
+
+#16 [inventory internal] load build context
+#16 transferring context: 152.21kB 0.0s done
+#16 DONE 0.0s
+
+#17 [inventory stage-1 1/4] FROM docker.io/library/eclipse-temurin@sha256:d8c4be3c3bfbb003cf84ce7ad32dd73533cee8f21bd8a0a1f9a38eaddcdfd443
+#17 resolve docker.io/library/eclipse-temurin@sha256:d8c4be3c3bfbb003cf84ce7ad32dd73533cee8f21bd8a0a1f9a38eaddcdfd443 0.0s done
+#17 DONE 0.2s
+
+#13 [order-orchestrator internal] load metadata for docker.io/library/golang@sha256:dd1390438221f8eeb6ac8d2c298a22a55a7212a09d2e66bee100f6103e036d62
+#13 DONE 1.3s
+
+#18 [inventory build 3/7] COPY .mvn ./.mvn
+#18 DONE 0.1s
+
+#10 [payment-adapter internal] load metadata for docker.io/library/node@sha256:7326fb2dbdce998edd72140946851be64ef4a643e8715e138ca467e8e9d92c99
+#10 DONE 1.3s
+
+#19 [order-orchestrator internal] load .dockerignore
+#19 transferring context: 164B done
+#19 DONE 0.0s
+
+#20 [api-identity internal] load .dockerignore
+#20 transferring context: 134B done
+#20 DONE 0.0s
+
+#21 [payment-adapter internal] load .dockerignore
+#21 transferring context: 81B done
+#21 DONE 0.1s
+
+#22 [inventory build 4/7] COPY pom.xml ./
+#22 DONE 0.2s
+
+#23 [api-identity internal] load build context
+#23 DONE 0.0s
+
+#24 [order-orchestrator build 1/7] FROM docker.io/library/golang@sha256:dd1390438221f8eeb6ac8d2c298a22a55a7212a09d2e66bee100f6103e036d62
+#24 resolve docker.io/library/golang@sha256:dd1390438221f8eeb6ac8d2c298a22a55a7212a09d2e66bee100f6103e036d62 0.1s done
+#24 DONE 0.4s
+
+#25 [order-orchestrator internal] load build context
+#25 transferring context: 308.52kB 0.0s done
+#25 DONE 0.1s
+
+#26 [payment-adapter internal] load build context
+#26 transferring context: 145.62kB 0.0s done
+#26 DONE 0.1s
+
+#23 [api-identity internal] load build context
+#23 transferring context: 368.96kB 0.0s done
+#23 DONE 0.1s
+
+#27 [payment-adapter build 1/7] FROM docker.io/library/node@sha256:7326fb2dbdce998edd72140946851be64ef4a643e8715e138ca467e8e9d92c99
+#27 resolve docker.io/library/node@sha256:7326fb2dbdce998edd72140946851be64ef4a643e8715e138ca467e8e9d92c99 0.1s done
+#27 DONE 0.4s
+
+#28 [order-orchestrator build 2/7] WORKDIR /src
+#28 DONE 0.1s
+
+#29 [payment-adapter build 2/7] WORKDIR /app
+#29 DONE 0.1s
+
+#30 [order-orchestrator stage-1 1/3] FROM gcr.io/distroless/static-debian12@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+#30 resolve gcr.io/distroless/static-debian12@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab 0.1s done
+#30 ...
+
+#31 [order-orchestrator build 3/7] COPY go.mod go.sum ./
+#31 DONE 0.2s
+
+#32 [payment-adapter deps 3/4] COPY package.json package-lock.json ./
+#32 DONE 0.2s
+
+#33 [api-identity build 3/7] COPY package.json package-lock.json ./
+#33 DONE 0.2s
+
+#34 [inventory stage-1 2/4] RUN groupadd --system --gid 10001 inventory  && useradd --system --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin inventory
+#34 0.735 useradd warning: inventory's uid 10001 is greater than SYS_UID_MAX 999
+#34 DONE 0.8s
+
+#30 [order-orchestrator stage-1 1/3] FROM gcr.io/distroless/static-debian12@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+#30 DONE 0.7s
+
+#35 [inventory stage-1 3/4] WORKDIR /app
+#35 DONE 0.2s
+
+#36 [api-identity build 4/7] RUN npm ci --no-audit --no-fund
+#36 ...
+
+#37 [payment-adapter deps 4/4] RUN npm ci --omit=dev --no-audit --no-fund
+#37 3.551 npm warn deprecated prom-client@15.1.3: prom-client has been replaced by @prometheus-io/client
+#37 4.076 
+#37 4.076 added 98 packages in 3s
+#37 4.079 npm notice
+#37 4.079 npm notice New minor version of npm available! 11.6.2 -> 11.21.3
+#37 4.079 npm notice Changelog: https://github.com/npm/cli/releases/tag/v11.21.3
+#37 4.079 npm notice To update run: npm install -g npm@11.21.3
+#37 4.079 npm notice
+#37 DONE 4.4s
+
+#38 [inventory build 5/7] RUN --mount=type=cache,id=orderflow-inventory-m2,target=/root/.m2     sh .mvn/ci/mvn-retry.sh mvn -B -ntp -Dmaven.repo.local=/root/.m2/repository dependency:go-offline  && cp -a /root/.m2/repository /deps
+#38 0.476 mvn-retry: try 1 of 5, Maven Central
+#38 2.360 [INFO] Scanning for projects...
+#38 ...
+
+#39 [payment-adapter stage-1 3/5] COPY --from=deps /app/node_modules ./node_modules
+#39 DONE 0.7s
+
+#40 [order-orchestrator build 4/7] RUN go mod download && go mod verify
+#40 ...
+
+#41 [payment-adapter stage-1 4/5] COPY package.json ./
+#41 DONE 0.1s
+
+#36 [api-identity build 4/7] RUN npm ci --no-audit --no-fund
+#36 5.351 npm warn deprecated prom-client@15.1.3: prom-client has been replaced by @prometheus-io/client
+#36 ...
+
+#42 [payment-adapter stage-1 5/5] COPY src ./src
+#42 DONE 0.1s
+
+#43 [payment-adapter] exporting to image
+#43 exporting layers
+#43 exporting layers 0.7s done
+#43 exporting manifest sha256:8f3090ef50c20094167e9a728c08109cb5bb46274219beae281fce82f8370ab4 0.0s done
+#43 exporting config sha256:ae8c5228251ed61c2523baedecfacd8f2d0c4e85fa95300634c3cd93642bb446 0.0s done
+#43 exporting attestation manifest sha256:cdc17a68f381fb45ed4cf5d87cccbb74e54361de327b2ff939280ca516ada97d 0.0s done
+#43 exporting manifest list sha256:6c3caba5e5c97d6c071d024ebe1e8798438ab12f14357ae373604820a581f31f
+#43 exporting manifest list sha256:6c3caba5e5c97d6c071d024ebe1e8798438ab12f14357ae373604820a581f31f 0.0s done
+#43 naming to docker.io/orderflow/payment-adapter:local done
+#43 unpacking to docker.io/orderflow/payment-adapter:local
+#43 unpacking to docker.io/orderflow/payment-adapter:local 0.7s done
+#43 DONE 1.6s
+
+#36 [api-identity build 4/7] RUN npm ci --no-audit --no-fund
+#36 ...
+
+#44 [payment-adapter] resolving provenance for metadata file
+#44 DONE 0.0s
+
+#40 [order-orchestrator build 4/7] RUN go mod download && go mod verify
+#40 ...
+
+#38 [inventory build 5/7] RUN --mount=type=cache,id=orderflow-inventory-m2,target=/root/.m2     sh .mvn/ci/mvn-retry.sh mvn -B -ntp -Dmaven.repo.local=/root/.m2/repository dependency:go-offline  && cp -a /root/.m2/repository /deps
+#38 14.18 [INFO] 
+#38 14.18 [INFO] ----------------------< com.orderflow:inventory >-----------------------
+#38 14.18 [INFO] Building inventory 0.1.0-SNAPSHOT
+#38 14.18 [INFO]   from pom.xml
+#38 14.19 [INFO] --------------------------------[ jar ]---------------------------------
+#38 14.20 [INFO] 
+#38 14.20 [INFO] --- dependency:3.10.0:go-offline (default-cli) @ inventory ---
+#38 ...
+
+#36 [api-identity build 4/7] RUN npm ci --no-audit --no-fund
+#36 14.36 npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+#36 16.95 
+#36 16.95 added 554 packages in 16s
+#36 16.95 npm notice
+#36 16.95 npm notice New minor version of npm available! 11.6.2 -> 11.21.3
+#36 16.95 npm notice Changelog: https://github.com/npm/cli/releases/tag/v11.21.3
+#36 16.95 npm notice To update run: npm install -g npm@11.21.3
+#36 16.95 npm notice
+#36 DONE 17.7s
+
+#45 [api-identity build 5/7] COPY tsconfig.json tsconfig.build.json ./
+#45 DONE 0.3s
+
+#38 [inventory build 5/7] RUN --mount=type=cache,id=orderflow-inventory-m2,target=/root/.m2     sh .mvn/ci/mvn-retry.sh mvn -B -ntp -Dmaven.repo.local=/root/.m2/repository dependency:go-offline  && cp -a /root/.m2/repository /deps
+#38 ...
+
+#46 [api-identity build 6/7] COPY src ./src
+#46 DONE 0.1s
+
+#47 [api-identity build 7/7] RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+#47 0.384 
+#47 0.384 > api-identity@0.1.0 build
+#47 0.384 > tsc -p tsconfig.build.json
+#47 0.384 
+#47 ...
+
+#38 [inventory build 5/7] RUN --mount=type=cache,id=orderflow-inventory-m2,target=/root/.m2     sh .mvn/ci/mvn-retry.sh mvn -B -ntp -Dmaven.repo.local=/root/.m2/repository dependency:go-offline  && cp -a /root/.m2/repository /deps
+#38 36.45 [INFO] Resolved plugin: maven-compiler-plugin-3.15.0.jar
+#38 36.45 [INFO] Resolved plugin dependency:
+#38 38.31 [INFO]       maven-compiler-plugin-3.15.0.jar
+#38 38.31 [INFO]       asm-9.9.1.jar
+#38 38.31 [INFO]       maven-shared-utils-3.4.2.jar
+#38 38.31 [INFO]       slf4j-api-1.7.36.jar
+#38 38.31 [INFO]       commons-io-2.11.0.jar
+#38 38.31 [INFO]       maven-shared-incremental-1.1.jar
+#38 38.31 [INFO]       plexus-java-1.5.2.jar
+#38 38.31 [INFO]       qdox-2.2.0.jar
+#38 38.31 [INFO]       plexus-compiler-api-2.16.2.jar
+#38 38.31 [INFO]       plexus-compiler-manager-2.16.2.jar
+#38 38.31 [INFO]       javax.inject-1.jar
+#38 38.31 [INFO]       plexus-xml-3.0.1.jar
+#38 38.31 [INFO]       plexus-compiler-javac-2.16.2.jar
+#38 38.31 [INFO]       plexus-utils-4.0.2.jar
+#38 38.42 [INFO] Resolved plugin: maven-surefire-plugin-3.5.6.jar
+#38 38.42 [INFO] Resolved plugin dependency:
+#38 41.27 [INFO]       maven-surefire-plugin-3.5.6.jar
+#38 41.27 [INFO]       surefire-api-3.5.6.jar
+#38 41.27 [INFO]       surefire-logger-api-3.5.6.jar
+#38 41.27 [INFO]       surefire-shared-utils-3.5.6.jar
+#38 41.27 [INFO]       surefire-extensions-api-3.5.6.jar
+#38 41.27 [INFO]       maven-surefire-common-3.5.6.jar
+#38 41.27 [INFO]       surefire-booter-3.5.6.jar
+#38 41.27 [INFO]       surefire-extensions-spi-3.5.6.jar
+#38 41.27 [INFO]       maven-resolver-util-1.4.1.jar
+#38 41.27 [INFO]       maven-resolver-api-1.4.1.jar
+#38 41.27 [INFO]       maven-common-artifact-filters-3.4.0.jar
+#38 41.27 [INFO]       slf4j-api-1.7.36.jar
+#38 41.27 [INFO]       plexus-java-1.5.2.jar
+#38 41.27 [INFO]       asm-9.9.1.jar
+#38 41.27 [INFO]       qdox-2.2.0.jar
+#38 41.36 [INFO] Resolved plugin: maven-jar-plugin-3.5.1.jar
+#38 41.36 [INFO] Resolved plugin dependency:
+#38 49.40 [INFO]       maven-jar-plugin-3.5.1.jar
+#38 49.40 [INFO]       file-management-3.2.0.jar
+#38 49.40 [INFO]       plexus-utils-4.0.3.jar
+#38 49.40 [INFO]       maven-archiver-3.6.6.jar
+#38 49.40 [INFO]       plexus-interpolation-1.29.jar
+#38 49.40 [INFO]       plexus-xml-3.0.1.jar
+#38 49.40 [INFO]       plexus-archiver-4.12.0.jar
+#38 49.40 [INFO]       plexus-io-3.6.0.jar
+#38 49.40 [INFO]       commons-compress-1.28.0.jar
+#38 49.40 [INFO]       commons-codec-1.19.0.jar
+#38 49.40 [INFO]       commons-lang3-3.18.0.jar
+#38 49.40 [INFO]       xz-1.12.jar
+#38 49.40 [INFO]       zstd-jni-1.5.7-9.jar
+#38 49.40 [INFO]       javax.inject-1.jar
+#38 49.40 [INFO]       slf4j-api-1.7.36.jar
+#38 49.40 [INFO]       commons-io-2.22.0.jar
+#38 49.67 [INFO] Resolved plugin: maven-clean-plugin-3.5.0.jar
+#38 49.67 [INFO] Resolved plugin dependency:
+#38 49.83 [INFO]       maven-clean-plugin-3.5.0.jar
+#38 49.83 [INFO]       plexus-utils-4.0.2.jar
+#38 49.94 [INFO] Resolved plugin: maven-install-plugin-3.1.4.jar
+#38 49.94 [INFO] Resolved plugin dependency:
+#38 50.81 [INFO]       maven-install-plugin-3.1.4.jar
+#38 50.81 [INFO]       maven-resolver-util-1.9.22.jar
+#38 50.81 [INFO]       maven-resolver-api-1.9.22.jar
+#38 50.81 [INFO]       plexus-utils-4.0.1.jar
+#38 50.81 [INFO]       plexus-xml-3.0.1.jar
+#38 50.96 [INFO] Resolved plugin: maven-site-plugin-3.12.1.jar
+#38 50.96 [INFO] Resolved plugin dependency:
+#38 ...
+
+#40 [order-orchestrator build 4/7] RUN go mod download && go mod verify
+#40 54.41 all modules verified
+#40 DONE 54.8s
+
+#47 [api-identity build 7/7] RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+#47 ...
+
+#48 [order-orchestrator build 5/7] COPY cmd ./cmd
+#48 DONE 0.2s
+
+#47 [api-identity build 7/7] RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+#47 ...
+
+#49 [order-orchestrator build 6/7] COPY internal ./internal
+#49 DONE 0.2s
+
+#47 [api-identity build 7/7] RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+#47 ...
+
+#50 [order-orchestrator build 7/7] RUN go build -ldflags="-s -w" -o /out/orchestrator ./cmd/orchestrator  && go build -ldflags="-s -w" -o /out/healthcheck ./cmd/healthcheck
+#50 ...
+
+#47 [api-identity build 7/7] RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+#47 53.91 
+#47 53.91 removed 400 packages in 51s
+#47 DONE 55.4s
+
+#38 [inventory build 5/7] RUN --mount=type=cache,id=orderflow-inventory-m2,target=/root/.m2     sh .mvn/ci/mvn-retry.sh mvn -B -ntp -Dmaven.repo.local=/root/.m2/repository dependency:go-offline  && cp -a /root/.m2/repository /deps
+#38 ...
+
+#51 [api-identity stage-1 3/5] COPY --from=build /app/package.json ./
+#51 DONE 0.5s
+
+#38 [inventory build 5/7] RUN --mount=type=cache,id=orderflow-inventory-m2,target=/root/.m2     sh .mvn/ci/mvn-retry.sh mvn -B -ntp -Dmaven.repo.local=/root/.m2/repository dependency:go-offline  && cp -a /root/.m2/repository /deps
+#38 ...
+
+#50 [order-orchestrator build 7/7] RUN go build -ldflags="-s -w" -o /out/orchestrator ./cmd/orchestrator  && go build -ldflags="-s -w" -o /out/healthcheck ./cmd/healthcheck
+#50 DONE 19.7s
+
+#52 [order-orchestrator stage-1 2/3] COPY --from=build /out/orchestrator /orchestrator
+#52 DONE 0.3s
+
+#53 [api-identity stage-1 4/5] COPY --from=build /app/node_modules ./node_modules
+#53 ...
+
+#54 [order-orchestrator stage-1 3/3] COPY --from=build /out/healthcheck /healthcheck
+#54 DONE 0.2s
+
+#55 [order-orchestrator] exporting to image
+#55 exporting layers
+#55 exporting layers 1.0s done
+#55 exporting manifest sha256:8b9fbf0ef792c67b677498d15892bc66bcaf9104ca549a8dfd6ca8d8c23d9ac3 0.1s done
+#55 exporting config sha256:573c77d0613908f68a40c58029d27f1c7b900fcc3ea29e65e93dba8e26026241 0.0s done
+#55 exporting attestation manifest sha256:f4856fde704cdaa291092ca8c0e1fc9cb210ed7103a403dcc3351fcebb9cac30 0.1s done
+#55 exporting manifest list sha256:cdf04353d3785f17b5852a02c1c1acf54a20c756004e050d9be45c41c63b6a45
+#55 exporting manifest list sha256:cdf04353d3785f17b5852a02c1c1acf54a20c756004e050d9be45c41c63b6a45 0.1s done
+#55 naming to docker.io/orderflow/order-orchestrator:local 0.0s done
+#55 unpacking to docker.io/orderflow/order-orchestrator:local
+#55 ...
+
+#53 [api-identity stage-1 4/5] COPY --from=build /app/node_modules ./node_modules
+#53 DONE 2.3s
+
+#55 [order-orchestrator] exporting to image
+#55 unpacking to docker.io/orderflow/order-orchestrator:local 0.5s done
+#55 DONE 1.9s
+
+#56 [api-identity stage-1 5/5] COPY --from=build /app/dist ./dist
+#56 DONE 0.5s
+
+#38 [inventory build 5/7] RUN --mount=type=cache,id=orderflow-inventory-m2,target=/root/.m2     sh .mvn/ci/mvn-retry.sh mvn -B -ntp -Dmaven.repo.local=/root/.m2/repository dependency:go-offline  && cp -a /root/.m2/repository /deps
+#38 ...
+
+#57 [api-identity] exporting to image
+#57 ...
+
+#58 [order-orchestrator] resolving provenance for metadata file
+#58 DONE 0.0s
+
+#57 [api-identity] exporting to image
+#57 exporting layers 2.1s done
+#57 exporting manifest sha256:edb56ea0300247115e8ffefe99cf43e8ff97d1fe52267c69d5833760966a114b 0.1s done
+#57 exporting config sha256:d9b56c9654f8caee02c6ee75a8f2c48d31d7739752d423a0d62bf538a9eb3e12 0.1s done
+#57 exporting attestation manifest sha256:e8ba6a25f21e9faa512b504f8d937a00a507dc16f1d052eb993bf1fdbf203e45 0.1s done
+#57 exporting manifest list sha256:6807085d6f623b5371cf6e62bc89a55ee4f213aaa108276f735058939688e3e6 0.1s done
+#57 naming to docker.io/orderflow/api-identity:local done
+#57 unpacking to docker.io/orderflow/api-identity:local
+#57 unpacking to docker.io/orderflow/api-identity:local 2.6s done
+#57 DONE 5.2s
+
+#38 [inventory build 5/7] RUN --mount=type=cache,id=orderflow-inventory-m2,target=/root/.m2     sh .mvn/ci/mvn-retry.sh mvn -B -ntp -Dmaven.repo.local=/root/.m2/repository dependency:go-offline  && cp -a /root/.m2/repository /deps
+#38 83.65 [INFO]       maven-site-plugin-3.12.1.jar
+#38 83.65 [INFO]       maven-reporting-api-3.1.1.jar
+#38 83.65 [INFO]       maven-reporting-exec-1.6.0.jar
+#38 83.65 [INFO]       maven-artifact-3.2.5.jar
+#38 83.65 [INFO]       maven-core-3.2.5.jar
+#38 83.65 [INFO]       maven-repository-metadata-3.2.5.jar
+#38 83.65 [INFO]       maven-model-builder-3.2.5.jar
+#38 83.65 [INFO]       maven-aether-provider-3.2.5.jar
+#38 83.65 [INFO]       aether-spi-1.0.0.v20140518.jar
+#38 83.65 [INFO]       aether-impl-1.0.0.v20140518.jar
+#38 83.65 [INFO]       aether-api-1.0.0.v20140518.jar
+#38 83.65 [INFO]       org.eclipse.sisu.plexus-0.3.5.jar
+#38 83.65 [INFO]       javax.annotation-api-1.2.jar
+#38 83.65 [INFO]       cdi-api-1.2.jar
+#38 83.65 [INFO]       org.eclipse.sisu.inject-0.3.5.jar
+#38 83.65 [INFO]       sisu-guice-3.2.3-no_aop.jar
+#38 83.65 [INFO]       javax.inject-1.jar
+#38 83.65 [INFO]       aopalliance-1.0.jar
+#38 83.65 [INFO]       guava-16.0.1.jar
+#38 83.65 [INFO]       plexus-classworlds-2.5.2.jar
+#38 83.65 [INFO]       plexus-sec-dispatcher-1.3.jar
+#38 83.65 [INFO]       plexus-cipher-1.4.jar
+#38 83.65 [INFO]       maven-model-3.2.5.jar
+#38 83.65 [INFO]       maven-plugin-api-3.2.5.jar
+#38 83.66 [INFO]       maven-settings-3.2.5.jar
+#38 83.66 [INFO]       maven-settings-builder-3.2.5.jar
+#38 83.66 [INFO]       aether-util-1.0.0.v20140518.jar
+#38 83.66 [INFO]       maven-shared-utils-3.3.4.jar
+#38 83.66 [INFO]       commons-io-2.6.jar
+#38 83.66 [INFO]       maven-archiver-3.5.2.jar
+#38 83.66 [INFO]       commons-compress-1.20.jar
+#38 83.66 [INFO]       plexus-interpolation-1.26.jar
+#38 83.66 [INFO]       plexus-archiver-4.2.7.jar
+#38 83.66 [INFO]       plexus-io-3.2.0.jar
+#38 83.66 [INFO]       snappy-0.4.jar
+#38 83.66 [INFO]       xz-1.9.jar
+#38 83.66 [INFO]       plexus-i18n-1.0-beta-10.jar
+#38 83.66 [INFO]       plexus-utils-3.4.2.jar
+#38 83.66 [INFO]       doxia-sink-api-1.11.1.jar
+#38 83.66 [INFO]       doxia-logging-api-1.11.1.jar
+#38 83.66 [INFO]       doxia-core-1.11.1.jar
+#38 83.66 [INFO]       plexus-container-default-2.1.0.jar
+#38 83.66 [INFO]       xbean-reflect-3.7.jar
+#38 83.66 [INFO]       google-collections-1.0.jar
+#38 83.66 [INFO]       plexus-component-annotations-2.1.1.jar
+#38 83.66 [INFO]       commons-lang3-3.8.1.jar
+#38 83.66 [INFO]       commons-text-1.3.jar
+#38 83.66 [INFO]       httpclient-4.5.13.jar
+#38 83.66 [INFO]       commons-logging-1.2.jar
+#38 83.66 [INFO]       commons-codec-1.11.jar
+#38 83.66 [INFO]       httpcore-4.4.14.jar
+#38 83.66 [INFO]       doxia-module-xhtml-1.11.1.jar
+#38 83.66 [INFO]       doxia-module-xhtml5-1.11.1.jar
+#38 83.66 [INFO]       doxia-module-apt-1.11.1.jar
+#38 83.66 [INFO]       doxia-module-xdoc-1.11.1.jar
+#38 83.66 [INFO]       doxia-module-fml-1.11.1.jar
+#38 83.66 [INFO]       doxia-module-markdown-1.11.1.jar
+#38 83.66 [INFO]       flexmark-all-0.42.14.jar
+#38 83.66 [INFO]       flexmark-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-abbreviation-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-admonition-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-anchorlink-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-aside-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-attributes-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-autolink-0.42.14.jar
+#38 83.66 [INFO]       autolink-0.6.0.jar
+#38 83.66 [INFO]       flexmark-ext-definition-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-emoji-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-enumerated-reference-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-escaped-character-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-footnotes-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-gfm-issues-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-gfm-strikethrough-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-gfm-tables-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-gfm-tasklist-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-gfm-users-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-gitlab-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-jekyll-front-matter-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-jekyll-tag-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-media-tags-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-macros-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-ins-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-xwiki-macros-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-superscript-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-tables-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-toc-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-typographic-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-wikilink-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-yaml-front-matter-0.42.14.jar
+#38 83.66 [INFO]       flexmark-ext-youtube-embedded-0.42.14.jar
+#38 83.66 [INFO]       flexmark-formatter-0.42.14.jar
+#38 83.66 [INFO]       flexmark-html-parser-0.42.14.jar
+#38 83.66 [INFO]       jsoup-1.10.2.jar
+#38 83.66 [INFO]       flexmark-jira-converter-0.42.14.jar
+#38 83.66 [INFO]       flexmark-profile-pegdown-0.42.14.jar
+#38 83.66 [INFO]       flexmark-util-0.42.14.jar
+#38 83.66 [INFO]       flexmark-youtrack-converter-0.42.14.jar
+#38 83.66 [INFO]       doxia-module-confluence-1.11.1.jar
+#38 83.66 [INFO]       doxia-module-docbook-simple-1.11.1.jar
+#38 83.66 [INFO]       doxia-module-twiki-1.11.1.jar
+#38 83.66 [INFO]       doxia-decoration-model-1.11.1.jar
+#38 83.66 [INFO]       doxia-site-renderer-1.11.1.jar
+#38 83.66 [INFO]       doxia-skin-model-1.11.1.jar
+#38 83.66 [INFO]       plexus-velocity-1.2.jar
+#38 83.66 [INFO]       velocity-1.7.jar
+#38 83.66 [INFO]       commons-lang-2.4.jar
+#38 83.66 [INFO]       velocity-tools-2.0.jar
+#38 83.66 [INFO]       commons-beanutils-1.7.0.jar
+#38 83.66 [INFO]       commons-digester-1.8.jar
+#38 83.66 [INFO]       commons-chain-1.1.jar
+#38 83.66 [INFO]       dom4j-1.1.jar
+#38 83.66 [INFO]       oro-2.0.8.jar
+#38 83.66 [INFO]       commons-collections-3.2.2.jar
+#38 83.66 [INFO]       doxia-integration-tools-1.11.1.jar
+#38 83.66 [INFO]       jetty-server-9.4.46.v20220331.jar
+#38 83.66 [INFO]       javax.servlet-api-3.1.0.jar
+#38 83.66 [INFO]       jetty-http-9.4.46.v20220331.jar
+#38 83.66 [INFO]       jetty-io-9.4.46.v20220331.jar
+#38 83.66 [INFO]       jetty-servlet-9.4.46.v20220331.jar
+#38 83.66 [INFO]       jetty-security-9.4.46.v20220331.jar
+#38 83.67 [INFO]       jetty-util-ajax-9.4.46.v20220331.jar
+#38 83.67 [INFO]       jetty-webapp-9.4.46.v20220331.jar
+#38 83.67 [INFO]       jetty-xml-9.4.46.v20220331.jar
+#38 83.67 [INFO]       jetty-util-9.4.46.v20220331.jar
+#38 83.74 [INFO] Resolved plugin: maven-resources-plugin-3.5.0.jar
+#38 83.74 [INFO] Resolved plugin dependency:
+#38 ...
+
+#59 [api-identity] resolving provenance for metadata file
+#59 DONE 0.0s
+
+#38 [inventory build 5/7] RUN --mount=type=cache,id=orderflow-inventory-m2,target=/root/.m2     sh .mvn/ci/mvn-retry.sh mvn -B -ntp -Dmaven.repo.local=/root/.m2/repository dependency:go-offline  && cp -a /root/.m2/repository /deps
+#38 84.51 [INFO]       maven-resources-plugin-3.5.0.jar
+#38 84.51 [INFO]       maven-filtering-3.5.0.jar
+#38 84.51 [INFO]       slf4j-api-1.7.36.jar
+#38 84.51 [INFO]       plexus-build-api-1.2.0.jar
+#38 84.51 [INFO]       javax.inject-1.jar
+#38 84.51 [INFO]       plexus-build-api-0.0.7.jar
+#38 84.51 [INFO]       org.eclipse.sisu.plexus-0.9.0.M4.jar
+#38 84.51 [INFO]       plexus-interpolation-1.29.jar
+#38 84.51 [INFO]       plexus-utils-3.6.0.jar
+#38 84.65 [INFO] Resolved plugin: spring-boot-maven-plugin-4.1.2.jar
+#38 84.65 [INFO] Resolved plugin dependency:
+#38 93.79 [INFO]       spring-boot-maven-plugin-4.1.2.jar
+#38 93.79 [INFO]       spring-boot-buildpack-platform-4.1.2.jar
+#38 93.79 [INFO]       jna-platform-5.17.0.jar
+#38 93.79 [INFO]       jna-5.17.0.jar
+#38 93.79 [INFO]       commons-compress-1.27.1.jar
+#38 93.79 [INFO]       commons-codec-1.17.1.jar
+#38 93.79 [INFO]       commons-lang3-3.16.0.jar
+#38 93.79 [INFO]       httpclient5-5.6.5.jar
+#38 93.79 [INFO]       httpcore5-5.4.4.jar
+#38 93.79 [INFO]       httpcore5-h2-5.4.4.jar
+#38 93.79 [INFO]       tomlj-1.0.0.jar
+#38 93.79 [INFO]       antlr4-runtime-4.7.2.jar
+#38 93.79 [INFO]       jsr305-3.0.2.jar
+#38 93.79 [INFO]       jackson-databind-3.1.7.jar
+#38 93.79 [INFO]       jackson-annotations-2.21.jar
+#38 93.79 [INFO]       jackson-core-3.1.7.jar
+#38 93.79 [INFO]       spring-boot-loader-tools-4.1.2.jar
+#38 93.79 [INFO]       maven-common-artifact-filters-3.4.0.jar
+#38 93.79 [INFO]       slf4j-api-1.7.36.jar
+#38 93.79 [INFO]       maven-resolver-util-1.4.1.jar
+#38 93.79 [INFO]       maven-resolver-api-1.4.1.jar
+#38 93.79 [INFO]       plexus-build-api-0.0.7.jar
+#38 93.79 [INFO]       spring-core-7.0.10.jar
+#38 93.79 [INFO]       commons-logging-1.3.5.jar
+#38 93.79 [INFO]       jspecify-1.0.1.jar
+#38 93.79 [INFO]       spring-context-7.0.10.jar
+#38 93.79 [INFO]       spring-aop-7.0.10.jar
+#38 93.79 [INFO]       spring-beans-7.0.10.jar
+#38 93.79 [INFO]       spring-expression-7.0.10.jar
+#38 93.79 [INFO]       micrometer-observation-1.16.8.jar
+#38 93.79 [INFO]       micrometer-commons-1.16.8.jar
+#38 93.79 [INFO]       maven-shade-plugin-3.6.0.jar
+#38 93.79 [INFO]       plexus-utils-3.5.1.jar
+#38 93.79 [INFO]       asm-9.7.jar
+#38 93.79 [INFO]       asm-commons-9.7.jar
+#38 93.79 [INFO]       asm-tree-9.7.jar
+#38 93.79 [INFO]       jdom2-2.0.6.1.jar
+#38 93.79 [INFO]       commons-io-2.16.1.jar
+#38 93.79 [INFO]       jdependency-2.10.jar
+#38 93.89 [INFO] Resolved plugin: maven-deploy-plugin-3.1.4.jar
+#38 93.89 [INFO] Resolved plugin dependency:
+#38 93.97 [INFO]       maven-deploy-plugin-3.1.4.jar
+#38 93.97 [INFO]       plexus-utils-4.0.1.jar
+#38 93.97 [INFO]       plexus-xml-3.0.1.jar
+#38 93.97 [INFO]       maven-resolver-util-1.9.22.jar
+#38 93.97 [INFO]       maven-resolver-api-1.9.22.jar
+#38 94.06 [INFO] Resolved plugin: maven-enforcer-plugin-3.6.3.jar
+#38 94.06 [INFO] Resolved plugin dependency:
+#38 95.79 [INFO]       maven-enforcer-plugin-3.6.3.jar
+#38 95.79 [INFO]       plexus-utils-4.0.3.jar
+#38 95.79 [INFO]       plexus-xml-3.0.1.jar
+#38 95.79 [INFO]       enforcer-api-3.6.3.jar
+#38 95.79 [INFO]       enforcer-rules-3.6.3.jar
+#38 95.79 [INFO]       maven-resolver-util-1.9.27.jar
+#38 95.79 [INFO]       maven-resolver-api-1.9.27.jar
+#38 95.79 [INFO]       commons-lang3-3.20.0.jar
+#38 95.79 [INFO]       commons-codec-1.22.0.jar
+#38 95.79 [INFO]       commons-io-2.22.0.jar
+#38 95.79 [INFO]       bsh-2.0b6.jar
+#38 120.5 [INFO] Resolved dependency: spring-boot-starter-flyway-4.1.2.jar
+#38 120.5 [INFO] Resolved dependency: spring-boot-starter-4.1.2.jar
+#38 120.5 [INFO] Resolved dependency: spring-boot-starter-logging-4.1.2.jar
+#38 120.5 [INFO] Resolved dependency: logback-classic-1.5.38.jar
+#38 120.5 [INFO] Resolved dependency: logback-core-1.5.38.jar
+#38 120.5 [INFO] Resolved dependency: log4j-to-slf4j-2.25.5.jar
+#38 120.5 [INFO] Resolved dependency: log4j-api-2.25.5.jar
+#38 120.5 [INFO] Resolved dependency: jul-to-slf4j-2.0.20.jar
+#38 120.5 [INFO] Resolved dependency: spring-boot-autoconfigure-4.1.2.jar
+#38 120.5 [INFO] Resolved dependency: jakarta.annotation-api-3.0.0.jar
+#38 120.5 [INFO] Resolved dependency: snakeyaml-2.6.jar
+#38 120.5 [INFO] Resolved dependency: spring-boot-flyway-4.1.2.jar
+#38 120.5 [INFO] Resolved dependency: spring-boot-4.1.2.jar
+#38 120.5 [INFO] Resolved dependency: spring-context-7.0.10.jar
+#38 120.5 [INFO] Resolved dependency: spring-boot-jdbc-4.1.2.jar
+#38 120.5 [INFO] Resolved dependency: spring-boot-sql-4.1.2.jar
+#38 120.5 [INFO] Resolved dependency: spring-boot-transaction-4.1.2.jar
+#38 120.5 [INFO] Resolved dependency: spring-boot-persistence-4.1.2.jar
+#38 120.5 [INFO] Resolved dependency: spring-tx-7.0.10.jar
+#38 120.5 [INFO] Resolved dependency: spring-jdbc-7.0.10.jar
+#38 120.5 [INFO] Resolved dependency: spring-beans-7.0.10.jar
+#38 120.5 [INFO] Resolved dependency: spring-boot-starter-test-4.1.2.jar
+#38 120.5 [INFO] Resolved dependency: spring-boot-test-4.1.2.jar
+#38 120.5 [INFO] Resolved dependency: spring-boot-test-autoconfigure-4.1.2.jar
+#38 120.5 [INFO] Resolved dependency: json-path-2.10.0.jar
+#38 120.5 [INFO] Resolved dependency: slf4j-api-2.0.20.jar
+#38 120.5 [INFO] Resolved dependency: jakarta.xml.bind-api-4.0.5.jar
+#38 120.5 [INFO] Resolved dependency: jakarta.activation-api-2.1.4.jar
+#38 120.5 [INFO] Resolved dependency: json-smart-2.6.0.jar
+#38 120.5 [INFO] Resolved dependency: accessors-smart-2.6.0.jar
+#38 120.5 [INFO] Resolved dependency: asm-9.7.1.jar
+#38 120.5 [INFO] Resolved dependency: assertj-core-3.27.7.jar
+#38 120.5 [INFO] Resolved dependency: byte-buddy-1.18.15.jar
+#38 120.5 [INFO] Resolved dependency: awaitility-4.3.0.jar
+#38 120.5 [INFO] Resolved dependency: hamcrest-3.0.jar
+#38 120.5 [INFO] Resolved dependency: junit-jupiter-6.0.3.jar
+#38 120.5 [INFO] Resolved dependency: junit-jupiter-api-6.0.3.jar
+#38 120.5 [INFO] Resolved dependency: opentest4j-1.3.0.jar
+#38 120.5 [INFO] Resolved dependency: junit-platform-commons-6.0.3.jar
+#38 120.5 [INFO] Resolved dependency: apiguardian-api-1.1.2.jar
+#38 120.5 [INFO] Resolved dependency: junit-jupiter-params-6.0.3.jar
+#38 120.5 [INFO] Resolved dependency: junit-jupiter-engine-6.0.3.jar
+#38 120.5 [INFO] Resolved dependency: junit-platform-engine-6.0.3.jar
+#38 120.5 [INFO] Resolved dependency: mockito-core-5.23.0.jar
+#38 120.5 [INFO] Resolved dependency: byte-buddy-agent-1.18.15.jar
+#38 120.5 [INFO] Resolved dependency: objenesis-3.3.jar
+#38 120.5 [INFO] Resolved dependency: mockito-junit-jupiter-5.23.0.jar
+#38 120.5 [INFO] Resolved dependency: jsonassert-1.5.3.jar
+#38 120.5 [INFO] Resolved dependency: android-json-0.0.20131108.vaadin1.jar
+#38 120.5 [INFO] Resolved dependency: spring-core-7.0.10.jar
+#38 120.5 [INFO] Resolved dependency: commons-logging-1.3.6.jar
+#38 120.5 [INFO] Resolved dependency: spring-test-7.0.10.jar
+#38 120.5 [INFO] Resolved dependency: xmlunit-core-2.11.0.jar
+#38 120.5 [INFO] Resolved dependency: micrometer-registry-prometheus-1.17.2.jar
+#38 120.5 [INFO] Resolved dependency: jspecify-1.0.1.jar
+#38 120.5 [INFO] Resolved dependency: micrometer-core-1.17.2.jar
+#38 120.5 [INFO] Resolved dependency: micrometer-commons-1.17.2.jar
+#38 120.5 [INFO] Resolved dependency: HdrHistogram-2.2.2.jar
+#38 120.5 [INFO] Resolved dependency: prometheus-metrics-core-1.7.0.jar
+#38 120.5 [INFO] Resolved dependency: prometheus-metrics-model-1.7.0.jar
+#38 120.5 [INFO] Resolved dependency: prometheus-metrics-config-1.7.0.jar
+#38 120.6 [INFO] Resolved dependency: prometheus-metrics-tracer-common-1.7.0.jar
+#38 120.6 [INFO] Resolved dependency: prometheus-metrics-exposition-formats-1.7.0.jar
+#38 120.6 [INFO] Resolved dependency: prometheus-metrics-exposition-textformats-1.7.0.jar
+#38 120.6 [INFO] Resolved dependency: postgresql-42.7.14.jar
+#38 120.6 [INFO] Resolved dependency: checker-qual-3.55.1.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-starter-jdbc-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: HikariCP-7.0.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-starter-kafka-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-kafka-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-kafka-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-messaging-7.0.10.jar
+#38 120.6 [INFO] Resolved dependency: kafka-clients-4.2.2.jar
+#38 120.6 [INFO] Resolved dependency: zstd-jni-1.5.6-10.jar
+#38 120.6 [INFO] Resolved dependency: lz4-java-1.11.2.jar
+#38 120.6 [INFO] Resolved dependency: snappy-java-1.1.10.7.jar
+#38 120.6 [INFO] Resolved dependency: flyway-database-postgresql-12.4.0.jar
+#38 120.6 [INFO] Resolved dependency: flyway-core-12.4.0.jar
+#38 120.6 [INFO] Resolved dependency: jackson-databind-3.1.7.jar
+#38 120.6 [INFO] Resolved dependency: jackson-annotations-2.21.jar
+#38 120.6 [INFO] Resolved dependency: jackson-core-3.1.7.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-starter-actuator-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-starter-micrometer-metrics-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-micrometer-metrics-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-micrometer-observation-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-actuator-autoconfigure-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-actuator-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-health-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: micrometer-observation-1.17.2.jar
+#38 120.6 [INFO] Resolved dependency: micrometer-jakarta9-1.17.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-starter-webmvc-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-starter-jackson-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-jackson-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-starter-tomcat-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-starter-tomcat-runtime-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-web-server-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: tomcat-embed-core-11.0.27.jar
+#38 120.6 [INFO] Resolved dependency: tomcat-embed-el-11.0.27.jar
+#38 120.6 [INFO] Resolved dependency: tomcat-embed-websocket-11.0.27.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-tomcat-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-http-converter-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-web-7.0.10.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-webmvc-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-boot-servlet-4.1.2.jar
+#38 120.6 [INFO] Resolved dependency: spring-webmvc-7.0.10.jar
+#38 120.6 [INFO] Resolved dependency: spring-aop-7.0.10.jar
+#38 120.6 [INFO] Resolved dependency: spring-expression-7.0.10.jar
+#38 120.6 [INFO] ------------------------------------------------------------------------
+#38 120.6 [INFO] BUILD SUCCESS
+#38 120.6 [INFO] ------------------------------------------------------------------------
+#38 120.6 [INFO] Total time:  01:58 min
+#38 120.6 [INFO] Finished at: 2026-12-08T18:54:59Z
+#38 120.6 [INFO] ------------------------------------------------------------------------
+#38 DONE 123.1s
+
+#60 [inventory build 6/7] COPY src ./src
+#60 DONE 0.2s
+
+#61 [inventory build 7/7] RUN sh .mvn/ci/mvn-retry.sh mvn -B -ntp -Dmaven.repo.local=/deps -DskipTests package  && mkdir /out && cp "$(ls target/inventory-*.jar | grep -v original)" /out/app.jar
+#61 0.351 mvn-retry: try 1 of 5, Maven Central
+#61 1.792 [INFO] Scanning for projects...
+#61 2.064 [INFO] 
+#61 2.064 [INFO] ----------------------< com.orderflow:inventory >-----------------------
+#61 2.064 [INFO] Building inventory 0.1.0-SNAPSHOT
+#61 2.064 [INFO]   from pom.xml
+#61 2.065 [INFO] --------------------------------[ jar ]---------------------------------
+#61 2.611 [INFO] 
+#61 2.612 [INFO] --- enforcer:3.6.3:enforce (require-jdk-21) @ inventory ---
+#61 2.837 [INFO] Rule 0: org.apache.maven.enforcer.rules.version.RequireJavaVersion passed
+#61 2.838 [INFO] Rule 1: org.apache.maven.enforcer.rules.version.RequireMavenVersion passed
+#61 2.838 [INFO] 
+#61 2.838 [INFO] --- resources:3.5.0:resources (default-resources) @ inventory ---
+#61 2.923 [INFO] Copying 1 resource from src/main/resources to target/classes
+#61 2.941 [INFO] Copying 4 resources from src/main/resources to target/classes
+#61 2.944 [INFO] 
+#61 2.944 [INFO] --- compiler:3.15.0:compile (default-compile) @ inventory ---
+#61 3.068 [INFO] Recompiling the module because of changed source code.
+#61 3.078 [INFO] Compiling 44 source files with javac [debug parameters release 21] to target/classes
+#61 5.076 [INFO] 
+#61 5.076 [INFO] --- resources:3.5.0:testResources (default-testResources) @ inventory ---
+#61 5.086 [INFO] skip non existing resourceDirectory /src/src/test/resources
+#61 5.087 [INFO] 
+#61 5.087 [INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ inventory ---
+#61 5.097 [INFO] No sources to compile
+#61 5.097 [INFO] 
+#61 5.097 [INFO] --- surefire:3.5.6:test (default-test) @ inventory ---
+#61 5.320 [INFO] Tests are skipped.
+#61 5.321 [INFO] 
+#61 5.321 [INFO] --- jar:3.5.1:jar (default-jar) @ inventory ---
+#61 5.659 [INFO] Building jar: /src/target/inventory-0.1.0-SNAPSHOT.jar
+#61 5.740 [INFO] 
+#61 5.740 [INFO] --- spring-boot:4.1.2:repackage (repackage) @ inventory ---
+#61 6.279 [INFO] Replacing main artifact /src/target/inventory-0.1.0-SNAPSHOT.jar with repackaged archive, adding nested dependencies in BOOT-INF/.
+#61 6.280 [INFO] The original artifact has been renamed to /src/target/inventory-0.1.0-SNAPSHOT.jar.original
+#61 6.280 [INFO] ------------------------------------------------------------------------
+#61 6.280 [INFO] BUILD SUCCESS
+#61 6.280 [INFO] ------------------------------------------------------------------------
+#61 6.282 [INFO] Total time:  4.510 s
+#61 6.282 [INFO] Finished at: 2026-12-08T18:55:08Z
+#61 6.282 [INFO] ------------------------------------------------------------------------
+#61 DONE 6.8s
+
+#62 [inventory stage-1 4/4] COPY --from=build /out/app.jar /app/app.jar
+#62 DONE 0.3s
+
+#63 [inventory] exporting to image
+#63 exporting layers
+#63 exporting layers 1.7s done
+#63 exporting manifest sha256:beb5374ec8eb9252584557f44b04efcba472f09e89eed316dccf1b17e73c6c43 0.1s done
+#63 exporting config sha256:a3376b21a50b83ca21bb72979da4d9056a1a6787b05edfdc4e02750c17543e6d 0.1s done
+#63 exporting attestation manifest sha256:b8ea908d2384fb38106a24d145370b6e2fa62583e73b314416f654ce6da80f47 0.1s done
+#63 exporting manifest list sha256:8d97c2d355213e7b64fd825be3ed196eb81f97165e9a6ecc0a3c6bfd9d00f66e
+#63 exporting manifest list sha256:8d97c2d355213e7b64fd825be3ed196eb81f97165e9a6ecc0a3c6bfd9d00f66e 0.0s done
+#63 naming to docker.io/orderflow/inventory:local done
+#63 unpacking to docker.io/orderflow/inventory:local
+#63 unpacking to docker.io/orderflow/inventory:local 0.3s done
+#63 DONE 2.4s
+
+#64 [inventory] resolving provenance for metadata file
+#64 DONE 0.0s
+ orderflow/order-orchestrator:local  Built
+ orderflow/payment-adapter:local  Built
+ orderflow/api-identity:local  Built
+ orderflow/inventory:local  Built

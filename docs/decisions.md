@@ -1049,7 +1049,7 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
 - **Date:** 2026-12-08 (Task 32)
 - **Images**, all multi-stage, non-root, with no dev dependencies in the final stage:
   - **Orchestrator:** a static Go build (no test hooks) on distroless as uid 65532. The image has no shell, so a tiny `cmd/healthcheck` binary does the HTTP check.
-  - **Inventory:** built with the Maven wrapper on JDK 21, run on JRE 21 as uid 10001.
+  - **Inventory:** built with the Maven wrapper on JDK 21, run on JRE 21 as uid 10001. **Amended by ADR-054:** the image and the CI integration job now build with the pinned Maven image instead of the wrapper; the wrapper stays for local development.
   - **Gateway:** built with dev dependencies, then `npm prune --omit=dev`; runs as `node`.
   - **Adapter:** `npm ci --omit=dev`; runs as `node`.
 - **Pinning:**
@@ -1071,3 +1071,39 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
 - **Why smoke, not the full e2e, on the runner:** `scripts/e2e.ps1` drives host processes through Windows PID files and the adapter's test API, which the hardened stack turns off. The smoke covers the same main path through the gateway (order to CONFIRMED, idempotent replay, cancel, 401, cross-customer 404, the callback route not exposed). The full e2e keeps running locally (Task 31).
 - **Not changed:** repository settings. The branch-protection command is in the PR body for the owner to run.
 - **Amends ADR-052 (found by the Task 32 CI smoke):** Inventory's `/tmp` tmpfs is mounted `exec`. The Kafka client unpacks its native snappy library there, and the Orchestrator's producer compresses with snappy. With the default `noexec`, every fetch of `orderflow.orders.v1` failed (`UnsatisfiedLinkError: failed to map segment`), so orders stayed PENDING; the CI smoke found it. The root filesystem stays read-only.
+
+## ADR-054: CI stops failing on Maven Central downloads (after v1.0.0)
+
+- **Date:** 2026-12-08 (after the v1.0.0 release; PR "CI: stop failing on Maven Central downloads")
+- **Why:** two `ci` runs on main failed at stack-smoke, "Build the four images" (47967732419, 47976549306), and two Dependabot runs failed in the integration job (47956847147, 47956723161). In each, the Maven wrapper could not fetch the Maven distribution from `repo.maven.apache.org` (`wget: Failed to fetch ...apache-maven-3.9.16-bin.zip` three times in about 40 s). Every other download in those jobs worked, and the same files built green in later runs. The cause was outside the code, but it failed the pipeline. The run ids and log lines are in `docs/release/ci-reliability.md`.
+- **Decision:**
+  1. **No Maven download in CI or in the image build.** The Inventory image's build stage is `maven:3.9.16-eclipse-temurin-21`, pinned by digest (`maven@sha256:99e61abc...`, the readable tag in a comment). 3.9.16 is the version of `distributionUrl` in `.mvn/wrapper/maven-wrapper.properties`, so CI, the image and `./mvnw` use the same Maven. The CI integration job copies Maven (`/usr/share/maven`) out of that same image, read from the Dockerfile's `FROM` line so the digest has one source, and runs the Inventory suite on the runner with JDK 21 from `setup-java`. The suite cannot run inside the image: its handler tests call `node` (the contract validator), and `RelayBrokerOutageTest` stops and starts the broker with `docker compose`. Both were found by this PR's first CI runs. The wrapper stays in the repository for local development (`dev.ps1 test-inventory`).
+  2. **Downloads retried, and only downloads.** `services/inventory/.mvn/ci/mvn-retry.sh` runs one Maven command:
+     - at most 5 tries, with waits of 5, 15, 30 and 60 s (110 s of waiting at most);
+     - it retries only when the output shows a download failure (`Could not transfer`, `Failed to fetch`, a 5xx or 429, a timeout, an unknown host...). A compile or test failure fails at once.
+     - It is used only for steps that download: `dependency:go-offline` and `package -DskipTests` in the image, and in CI a dependency step that runs one pure unit test (`UtcLogTimestampsTest`) so the test runner's own plugins are fetched too.
+     - The real Inventory suite then runs **offline (`-o`) and is never retried**, so a flaky test still fails the build.
+  3. **A fallback mirror.** Tries 2, 4 and 5 use `.mvn/ci/mirror-settings.xml`, which sends requests for Maven Central to Google's mirror, `https://maven-central.storage-download.googleapis.com/maven2/`. The settings file is used only inside the image build and the CI dependency step. The mirror's id is `central`, the id of the repository it mirrors. Maven records each downloaded file's source id, and a file recorded under another id counts as missing in a later build without that file (also offline). With the same id, the local repository is identical whichever source served it.
+  4. **Caches.**
+     - **Image build:** a BuildKit cache mount keeps `~/.m2` between local builds. The dependency layer copies the repository into `/deps`, so the layer itself holds the dependencies.
+     - **stack-smoke:** `docker/setup-buildx-action` (pinned SHA) plus `actions/cache` keep that layer between runs, through `.github/compose.ci-cache.yml` (`cache_from` and `cache_to` of type `local`, CI only).
+     - **integration job:** `actions/cache` keeps `~/.m2/repository`, replacing `setup-java`'s Maven cache (`setup-java` now only installs the JDK).
+     - **stack-smoke cache folder:** `.ci-cache/` inside the workspace (git-ignored). `docker compose build` goes through Bake, which may write the working directory but needs an explicit grant for any folder outside it (the first CI run failed with `additional privileges requested: pass "--allow=fs=/home/runner/work/_temp"`). Turning Bake's check off was rejected.
+- **Checksums stay on:** every try runs with `--strict-checksums`, so a checksum mismatch fails the download from either source. No flag that weakens verification is passed.
+- **Rejected:**
+  - **Leaving it as is:** the existing retry (3 tries in about 40 s, Task 32) did not outlast the outages, and a red main teaches people to ignore red.
+  - **Vendoring the dependencies** (committing the Maven repository, or a `go-offline` archive, to git): it would add hundreds of MB to the history, every Dependabot bump would add a binary diff, and reviewing jars in pull requests is not realistic. The caches give most of the benefit without that.
+  - **Retrying the whole `verify`:** it would also retry failing tests and hide flaky ones (D-72 and D-78 were found because they failed).
+- **Supply-chain trade-off of the mirror:**
+  - A second source can serve an artifact. Google's mirror is a copy of Maven Central, not a different repository: same coordinates, same `.sha1` and `.md5` files.
+  - Strict checksums make a corrupted or truncated download fail. They do **not** protect against a mirror that serves a consistent but different artifact together with matching checksum files: Maven checksums prove integrity, not origin.
+  - The exposure is limited:
+    - the mirror is used only after Maven Central failed on that try;
+    - only in CI and the image build, never locally;
+    - every version is exact (the Spring Boot parent BOM), so nothing new is resolved through it;
+    - a Dependabot bump is still resolved and reviewed in its own pull request.
+  - Signature verification (PGP) of every artifact would close the gap. It is not set up; see "Assumptions to confirm".
+- **Assumptions to confirm:**
+  - Google's Maven Central mirror is acceptable as a second source for CI and image builds, as above.
+  - Maven 3.9.16 stays the version of both the wrapper and the image. Dependabot proposes the two separately (maven-wrapper and docker), so a bump should move both together.
+  - The CI cache keys: the image cache by `pom.xml`, the Dockerfile and `.mvn/**`; the Maven repository cache by `pom.xml`.

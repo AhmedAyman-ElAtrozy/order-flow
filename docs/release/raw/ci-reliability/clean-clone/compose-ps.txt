@@ -1,0 +1,9 @@
+SERVICE              STATUS                      PORTS
+api-identity         Up 30 seconds (healthy)     127.0.0.1:3000->3000/tcp
+inventory            Up 36 seconds (healthy)     8081/tcp
+kafka                Up 58 seconds (healthy)     9092/tcp
+kafka-init           Exited (0) 36 seconds ago   
+order-orchestrator   Up 36 seconds (healthy)     8080/tcp
+payment-adapter      Up 52 seconds (healthy)     8080/tcp
+postgres             Up 58 seconds (healthy)     5432/tcp
+redis                Up 58 seconds (healthy)     6379/tcp

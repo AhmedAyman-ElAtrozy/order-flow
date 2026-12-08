@@ -1,0 +1,7 @@
+## before the fix (scripts/dev.ps1 as in v1.0.0 / eb96ff0), Windows PowerShell 5.1
+[FAIL] Ensure-Env returns nothing (its node output goes to the host, not the pipeline) (returned 2 object(s))
+[FAIL] Read-DevEnv returns one hashtable (returned Object[])
+[FAIL] Read-DevEnv gives INVENTORY_DB_PASSWORD from .env (not empty) (empty)
+[FAIL] Read-DevEnv gives POSTGRES_HOST_PORT (empty)
+dev-env.test: 4 check(s) FAILED
+exit=1

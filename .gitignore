@@ -26,3 +26,6 @@ coverage/
 
 # Task 33: database backups made by the runbook (never committed)
 backups/
+
+# ADR-054: the CI stack-smoke image layer cache folder (CI only)
+.ci-cache/

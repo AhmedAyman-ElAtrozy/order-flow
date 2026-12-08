@@ -1,0 +1,6 @@
+18:50:47Z clone: branch ci/maven-central-reliability at 76c5e8d
+18:50:51Z clone HEAD 76c5e8d
+18:50:53Z init-env exit=0
+18:51:02Z npm ci scripts exit=0
+18:51:05Z before build: memgate: 3080 MB free
+18:52:03Z docker compose build --no-cache exit=1

@@ -1,0 +1,14 @@
+18:52:35Z clone: branch ci/maven-central-reliability at 76c5e8d
+18:52:38Z clone HEAD 76c5e8d
+18:52:40Z init-env exit=0
+18:52:47Z npm ci scripts exit=0
+18:52:50Z before build: memgate: 3208 MB free
+18:55:12Z docker compose build --no-cache exit=0
+18:55:17Z compose-check (all rules, incl. secrets) exit=0
+18:56:24Z before up: memgate: not run: memory (1301 MB free)
+18:56:46Z STOP: before up not run: memory
+18:57:34Z second attempt at up and smoke (Docker VM page cache dropped first)
+18:58:39Z before up: memgate: 3571 MB free (retry)
+18:59:38Z up --wait exit=0
+18:59:44Z smoke exit=0
+19:00:00Z down -v (project ofcimaven only) exit=0

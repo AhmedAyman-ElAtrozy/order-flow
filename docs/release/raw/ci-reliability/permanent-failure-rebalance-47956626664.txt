@@ -1,0 +1,19 @@
+# Run 47956626664 (Dependabot spring-boot-starter-parent 4.2.0), integration job, PermanentFailureTest
+# Partition assignment lines of the test's consumer group, from: gh run view 47956626664 --log-failed
+2026-12-08T00:49:32.884Z test-permanent-e0e648f5: partitions assigned: [test.permanent.e0e648f5-0, test.permanent.e0e648f5-1, test.permanent.e0e648f5-2]
+2026-12-08T00:49:36.412Z test-permanent-e0e648f5: partitions revoked: [test.permanent.e0e648f5-0, test.permanent.e0e648f5-1, test.permanent.e0e648f5-2]
+2026-12-08T00:49:36.419Z test-permanent-e0e648f5: partitions assigned: [test.permanent.e0e648f5-1]
+2026-12-08T00:49:36.421Z test-permanent-e0e648f5: partitions assigned: [test.permanent.e0e648f5-0]
+2026-12-08T00:49:36.422Z test-permanent-e0e648f5: partitions assigned: [test.permanent.e0e648f5-2]
+2026-12-08T00:49:44.632Z test-permanent-e0e648f5: partitions revoked: [test.permanent.e0e648f5-0]
+2026-12-08T00:49:44.633Z test-permanent-e0e648f5: partitions revoked: [test.permanent.e0e648f5-1]
+2026-12-08T00:49:44.634Z test-permanent-e0e648f5: partitions revoked: [test.permanent.e0e648f5-2]
+
+# Failure
+[ERROR]   PermanentFailureTest.permanentFailureGoesToTheDlqAfterBoundedRetriesAndThePartitionKeepsMoving:102 
+Expecting actual:
+  [1L, 2L, 3L, 1L, 2L, 3L, 4L, 5L]
+to contain exactly (and in same order):
+  [1L, 2L, 3L, 4L, 5L]
+but some elements were not expected:
+  [1L, 2L, 3L]

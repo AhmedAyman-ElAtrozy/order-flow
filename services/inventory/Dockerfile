@@ -1,22 +1,25 @@
 # syntax=docker/dockerfile:1
-# Inventory image (Task 32). Build the Spring Boot jar with the Maven wrapper (its distribution is
-# checked against distributionSha256Sum) on JDK 21, run it on a JRE 21 as a dedicated non-root user.
+# Inventory image (Task 32; build stage changed by ADR-054). Build the Spring Boot jar with Maven on
+# JDK 21, run it on a JRE 21 as a dedicated non-root user.
 
-# eclipse-temurin:21-jdk-noble
-FROM eclipse-temurin@sha256:43151467884a80872f6b3683c08969a8d07188ce3d0c357da52bb7e931c350c1 AS build
+# maven:3.9.16-eclipse-temurin-21 (Ubuntu noble). Maven 3.9.16 is the version in distributionUrl of
+# .mvn/wrapper/maven-wrapper.properties, so the image builds with the same Maven that ./mvnw uses
+# in local development. The image already contains Maven: the build never downloads Maven itself.
+FROM maven@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 AS build
 WORKDIR /src
-# unzip: without it the wrapper script falls back to the .tar.gz distribution, whose checksum is
-# not the pinned distributionSha256Sum (that one is for the .zip), and the build stops (Task 32).
-RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf /var/lib/apt/lists/*
 COPY .mvn ./.mvn
-COPY mvnw pom.xml ./
-# The wrapper downloads Maven once (checked against distributionSha256Sum). A transient download
-# failure stopped one CI build, so the step is tried at most 3 times; a 3rd failure fails the build.
-RUN chmod +x mvnw \
- && (./mvnw -B -ntp -q dependency:resolve || (sleep 10 && ./mvnw -B -ntp -q dependency:resolve) \
-     || (sleep 30 && ./mvnw -B -ntp -q dependency:resolve))
+COPY pom.xml ./
+# Dependencies and plugins first, so this layer is reused (and kept by the CI layer cache) until
+# pom.xml changes. The BuildKit cache mount keeps ~/.m2 between local builds; the copy to /deps
+# puts the dependencies into the layer itself, which is what the CI layer cache can store.
+# .mvn/ci/mvn-retry.sh: at most 5 tries over about 2 minutes, retried only on a download failure,
+# with Google's mirror of Maven Central as the fallback, and strict checksums on every try.
+RUN --mount=type=cache,id=orderflow-inventory-m2,target=/root/.m2 \
+    sh .mvn/ci/mvn-retry.sh mvn -B -ntp -Dmaven.repo.local=/root/.m2/repository dependency:go-offline \
+ && cp -a /root/.m2/repository /deps
 COPY src ./src
-RUN ./mvnw -B -ntp -DskipTests package \
+# Anything go-offline did not fetch (a plugin resolved only at build time) goes through the same retry.
+RUN sh .mvn/ci/mvn-retry.sh mvn -B -ntp -Dmaven.repo.local=/deps -DskipTests package \
  && mkdir /out && cp "$(ls target/inventory-*.jar | grep -v original)" /out/app.jar
 
 # eclipse-temurin:21-jre-noble

@@ -1,0 +1,18 @@
+PASS C1 only the gateway publishes a port, only on 127.0.0.1: api-identity 127.0.0.1:3000->3000
+PASS C2 no metrics port is published: none of 9101-9104 published
+PASS C3 payment adapter test API is off: PAYMENT_ENABLE_TEST_API=false
+PASS C4a .env.example documents names only: no values
+PASS C4b no secrets in git (tree and history): secret scan: 802 tracked files (109957 lines), 111 commits (134236 added lines): 104 hits, 62 distinct explained, 0 distinct unexplained -> PASS
+PASS C5 api-identity runs as non-root: image orderflow/api-identity:local user "node"
+PASS C5 order-orchestrator runs as non-root: image orderflow/order-orchestrator:local user "65532:65532"
+PASS C5 inventory runs as non-root: image orderflow/inventory:local user "10001:10001"
+PASS C5 payment-adapter runs as non-root: image orderflow/payment-adapter:local user "node"
+PASS C5 redis runs as non-root: user "redis"
+PASS C6 api-identity hardening: ok
+PASS C6 inventory hardening: ok
+PASS C6 kafka hardening: ok
+PASS C6 order-orchestrator hardening: ok
+PASS C6 payment-adapter hardening: ok
+PASS C6 postgres hardening: ok
+PASS C6 redis hardening: ok
+compose-check: 17 PASS, 0 FAIL

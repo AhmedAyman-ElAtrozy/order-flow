@@ -1,0 +1,20 @@
+memory before run: memgate: 2773 MB free
+== 1. prefetch as a non-root user: Maven Central blocked (--add-host repo.maven.apache.org:127.0.0.1), empty repository
+prefetch exit=0
+mvn-retry: try 1 of 5, Maven Central
+[FATAL] Non-resolvable parent POM for com.orderflow:inventory:0.1.0-SNAPSHOT: The following artifacts could not be resolved: org.springframework.boot:spring-boot-starter-parent:pom:4.1.2 (absent): Could not transfer artifact org.springframework.boot:spring-boo
+[ERROR]     Non-resolvable parent POM for com.orderflow:inventory:0.1.0-SNAPSHOT: The following artifacts could not be resolved: org.springframework.boot:spring-boot-starter-parent:pom:4.1.2 (absent): Could not transfer artifact org.springframework.boot:spring
+mvn-retry: try 1 failed with a download error (exit 1); next try in 5 s
+mvn-retry: try 2 of 5, Google mirror of Maven Central (https://maven-central.storage-download.googleapis.com/maven2)
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+== 2. offline verify with plain settings (the real test step)
+offline exit=0
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+== 3. a compile error is not retried
+compile exit=1
+mvn-retry: try 1 of 5, Maven Central
+[ERROR] COMPILATION ERROR : 
+[INFO] BUILD FAILURE
+mvn-retry: try 1 failed (exit 1) and it was not a download failure: not retried

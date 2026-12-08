@@ -65,7 +65,9 @@ function Step([string]$msg) { Write-Host "==> $msg" -ForegroundColor Cyan }
 function Ensure-Env {
     # Task 32: .env.example holds names only; init-env.mjs writes a complete .env with random dev
     # secrets (existing values are kept, only missing names are added) and the dev key pair.
-    & node (Join-Path $PSScriptRoot 'init-env.mjs')
+    # Out-Host: init-env's status lines go to the console. Left on the pipeline they became part of
+    # the return value of every caller, and Read-DevEnv returned @(<line>, <hashtable>) (D-79).
+    & node (Join-Path $PSScriptRoot 'init-env.mjs') | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Host 'init-env.mjs failed' -ForegroundColor Red; exit 1 }
 }
 

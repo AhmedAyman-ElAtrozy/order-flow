@@ -1,0 +1,22 @@
+# DatabaseOutageTest, PermanentFailureTest and StableGroupCheckTest: 3 runs against the dev infra (mvnw.cmd -B -ntp test -Dtest=...)
+## run 1 (memgate: 2897 MB free)
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 -- in com.orderflow.inventory.messaging.DatabaseOutageTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 -- in com.orderflow.inventory.messaging.PermanentFailureTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 -- in com.orderflow.inventory.messaging.StableGroupCheckTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+exit=0
+## run 2 (memgate: 2819 MB free)
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 -- in com.orderflow.inventory.messaging.DatabaseOutageTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 -- in com.orderflow.inventory.messaging.PermanentFailureTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 -- in com.orderflow.inventory.messaging.StableGroupCheckTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+exit=0
+## run 3 (memgate: 2711 MB free)
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 -- in com.orderflow.inventory.messaging.DatabaseOutageTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 -- in com.orderflow.inventory.messaging.PermanentFailureTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 -- in com.orderflow.inventory.messaging.StableGroupCheckTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+exit=0

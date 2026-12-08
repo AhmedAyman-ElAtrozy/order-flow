@@ -81,6 +81,10 @@ class PermanentFailureTest {
         List<long[]> attempts = Collections.synchronizedList(new ArrayList<>());
         retryObserver.subscribe((rec, ex, attempt) -> attempts.add(new long[] {attempt, System.nanoTime()}));
 
+        // Wait for a stable group first (D-78, same cause as D-72): CI saw [1, 2, 3, 1, 2, 3, 4, 5]
+        // when a consumer joined mid-retry and the rebalance restarted the poison record's counter.
+        KafkaTestSupport.awaitStableGroup(registry, 3);
+
         UUID poisonOrder = UUID.randomUUID();
         UUID behindOrder = UUID.randomUUID();
         String poisonValue = Envelopes.orderCreated(POISON_EVENT, poisonOrder, UUID.randomUUID(), List.of(new Line(sku, 1)));

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Fallback for downloads only (ADR-054): .mvn/ci/mvn-retry.sh passes this file with -s on its
+  tries 2, 4 and 5, inside the Inventory image build and the CI integration job. Local development
+  never uses it. It sends every request for Maven Central to Google's mirror of Maven Central.
+  The same artifacts are verified the same way: mvn-retry.sh runs every try with strict checksums.
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+  <mirrors>
+    <mirror>
+      <!-- id "central", the id of the repository it mirrors: Maven records the source id of every
+           downloaded file, and a file recorded under another id counts as missing (also with -o)
+           in a later build that does not use this file. With the same id, the local repository
+           is the same whichever source served it. The URL in the log shows which one did. -->
+      <id>central</id>
+      <name>Google Cloud Storage mirror of Maven Central</name>
+      <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+      <mirrorOf>central</mirrorOf>
+    </mirror>
+  </mirrors>
+</settings>

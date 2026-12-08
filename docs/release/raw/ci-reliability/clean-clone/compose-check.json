@@ -1,0 +1,107 @@
+{
+  "results": [
+    {
+      "id": "C1",
+      "title": "only the gateway publishes a port, only on 127.0.0.1",
+      "result": "PASS",
+      "detail": "api-identity 127.0.0.1:3000->3000"
+    },
+    {
+      "id": "C2",
+      "title": "no metrics port is published",
+      "result": "PASS",
+      "detail": "none of 9101-9104 published"
+    },
+    {
+      "id": "C3",
+      "title": "payment adapter test API is off",
+      "result": "PASS",
+      "detail": "PAYMENT_ENABLE_TEST_API=false"
+    },
+    {
+      "id": "C4a",
+      "title": ".env.example documents names only",
+      "result": "PASS",
+      "detail": "no values"
+    },
+    {
+      "id": "C4b",
+      "title": "no secrets in git (tree and history)",
+      "result": "PASS",
+      "detail": "secret scan: 802 tracked files (109957 lines), 111 commits (134236 added lines): 104 hits, 62 distinct explained, 0 distinct unexplained -> PASS"
+    },
+    {
+      "id": "C5",
+      "title": "api-identity runs as non-root",
+      "result": "PASS",
+      "detail": "image orderflow/api-identity:local user \"node\""
+    },
+    {
+      "id": "C5",
+      "title": "order-orchestrator runs as non-root",
+      "result": "PASS",
+      "detail": "image orderflow/order-orchestrator:local user \"65532:65532\""
+    },
+    {
+      "id": "C5",
+      "title": "inventory runs as non-root",
+      "result": "PASS",
+      "detail": "image orderflow/inventory:local user \"10001:10001\""
+    },
+    {
+      "id": "C5",
+      "title": "payment-adapter runs as non-root",
+      "result": "PASS",
+      "detail": "image orderflow/payment-adapter:local user \"node\""
+    },
+    {
+      "id": "C5",
+      "title": "redis runs as non-root",
+      "result": "PASS",
+      "detail": "user \"redis\""
+    },
+    {
+      "id": "C6",
+      "title": "api-identity hardening",
+      "result": "PASS",
+      "detail": "ok"
+    },
+    {
+      "id": "C6",
+      "title": "inventory hardening",
+      "result": "PASS",
+      "detail": "ok"
+    },
+    {
+      "id": "C6",
+      "title": "kafka hardening",
+      "result": "PASS",
+      "detail": "ok"
+    },
+    {
+      "id": "C6",
+      "title": "order-orchestrator hardening",
+      "result": "PASS",
+      "detail": "ok"
+    },
+    {
+      "id": "C6",
+      "title": "payment-adapter hardening",
+      "result": "PASS",
+      "detail": "ok"
+    },
+    {
+      "id": "C6",
+      "title": "postgres hardening",
+      "result": "PASS",
+      "detail": "ok"
+    },
+    {
+      "id": "C6",
+      "title": "redis hardening",
+      "result": "PASS",
+      "detail": "ok"
+    }
+  ],
+  "failed": 0
+}

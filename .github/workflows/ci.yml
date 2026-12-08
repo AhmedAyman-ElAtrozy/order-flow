@@ -88,6 +88,9 @@ jobs:
       - name: docs-check
         shell: pwsh
         run: ./scripts/docs-check.ps1
+      - name: dev.ps1 env helpers return one hashtable (D-79 regression test)
+        shell: pwsh
+        run: ./scripts/dev-env.test.ps1
       - name: release-check (version, open Critical/Major, scorecard evidence)
         run: node scripts/release/release-check.mjs
 
@@ -109,12 +112,19 @@ jobs:
             services/api-identity/package-lock.json
             services/payment-adapter/package-lock.json
             scripts/package-lock.json
+      # ADR-054: the Inventory suite runs on the runner (its tests need node, and docker for the
+      # broker-outage test) with JDK 21 from setup-java and Maven 3.9.16 copied out of the pinned
+      # Maven image of services/inventory/Dockerfile, so CI never downloads Maven itself.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
-          cache-dependency-path: services/inventory/pom.xml
+      - name: Cache the Inventory Maven repository
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: inventory-m2-${{ hashFiles('services/inventory/pom.xml') }}
+          restore-keys: inventory-m2-
       - name: Dev secrets and keys (generated in the job, masked)
         run: |
           node scripts/init-env.mjs
@@ -138,9 +148,25 @@ jobs:
       - name: Adapter tests against real Postgres
         working-directory: services/payment-adapter
         run: node --test --test-concurrency=1 'test/*.test.js'
-      - name: Inventory mvnw verify against real Postgres and Kafka
+      # Downloads only, retried (ADR-054): at most 5 tries over about 2 minutes, only on a download
+      # failure, with Google's mirror of Maven Central as the fallback and strict checksums. One
+      # pure unit test runs so the test runner's own plugin dependencies are fetched here too.
+      - name: Inventory dependencies (retried on download failure, mirror fallback)
         working-directory: services/inventory
-        run: ./mvnw -B -ntp verify
+        run: |
+          image=$(sed -n 's/^FROM \(maven@sha256:[0-9a-f]\{64\}\) AS build$/\1/p' Dockerfile)
+          test -n "$image" || { echo "no pinned maven image in services/inventory/Dockerfile"; exit 1; }
+          cid=$(docker create "$image")
+          docker cp "$cid:/usr/share/maven" "$RUNNER_TEMP/maven"
+          docker rm "$cid" >/dev/null
+          echo "INVENTORY_MVN=$RUNNER_TEMP/maven/bin/mvn" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/maven/bin/mvn" -v
+          sh .mvn/ci/mvn-retry.sh "$RUNNER_TEMP/maven/bin/mvn" -B -ntp verify \
+            -Dtest=UtcLogTimestampsTest -Dsurefire.failIfNoSpecifiedTests=false
+      # The real suite, offline (-o): every download happened above, and a test is never retried.
+      - name: Inventory verify against real Postgres and Kafka
+        working-directory: services/inventory
+        run: '"$INVENTORY_MVN" -B -ntp -o verify'
       - name: Container logs on failure
         if: failure()
         run: docker compose -f docker-compose.yml -f docker-compose.dev.yml logs --no-color --tail 300
@@ -190,8 +216,24 @@ jobs:
         run: |
           node scripts/init-env.mjs
           node scripts/ci-env.mjs --mask
+      # ADR-054: a BuildKit builder plus a local layer cache that actions/cache keeps between runs,
+      # so the Inventory dependency layer is normally reused instead of downloaded.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The cache folder is inside the workspace: compose builds through Bake, which may read and
+      # write the working directory but needs an explicit fs grant for any folder outside it.
+      - name: Restore the Inventory image build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/.ci-cache/buildx-inventory
+          key: inventory-image-${{ hashFiles('services/inventory/pom.xml', 'services/inventory/Dockerfile', 'services/inventory/.mvn/**') }}
+          restore-keys: inventory-image-
       - name: Build the four images
-        run: docker compose build
+        env:
+          BUILDX_CACHE_DIR: ${{ github.workspace }}/.ci-cache/buildx-inventory
+        run: |
+          docker compose -f docker-compose.yml -f .github/compose.ci-cache.yml build
+          # cache_to writes a new directory; swap it in so the saved cache does not grow run by run
+          rm -rf "$BUILDX_CACHE_DIR" && mv "$BUILDX_CACHE_DIR-new" "$BUILDX_CACHE_DIR"
       - name: Compose hardening check (ports, metrics, test API, non-root images, limits)
         run: node scripts/compose-check.mjs --skip-secrets
       - name: Start the stack and wait until every service is healthy

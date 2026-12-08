@@ -1,0 +1,7 @@
+## after the fix (Ensure-Env pipes init-env.mjs to Out-Host), Windows PowerShell 5.1
+[PASS] Ensure-Env returns nothing (its node output goes to the host, not the pipeline)
+[PASS] Read-DevEnv returns one hashtable
+[PASS] Read-DevEnv gives INVENTORY_DB_PASSWORD from .env (not empty)
+[PASS] Read-DevEnv gives POSTGRES_HOST_PORT
+dev-env.test: all checks PASS
+exit=0

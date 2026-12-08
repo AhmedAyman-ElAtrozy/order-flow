@@ -3,6 +3,7 @@ package com.orderflow.inventory.messaging;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -24,6 +25,9 @@ import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.ByteArrayDeserializer;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
+import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
+import org.springframework.kafka.listener.MessageListenerContainer;
 
 /**
  * Real Kafka for tests (the compose broker on 127.0.0.1:9092). Each test class gets its own
@@ -141,6 +145,50 @@ public final class KafkaTestSupport implements AutoCloseable {
             }
         }
         throw new AssertionError("timed out waiting for: " + what);
+    }
+
+    /**
+     * Waits until the listener container's consumer group is STABLE: {@code consumers} consumers,
+     * each owning exactly one partition, seen twice in a row 500 ms apart (D-72, D-78).
+     *
+     * <p>Call it before a test counts retry attempts. The container's consumers join the group at
+     * different times; a later join rebalances, and a revoked partition gives its in-flight record a
+     * fresh retry state, so the attempt counter rightly starts again at 1. That is Kafka semantics,
+     * not a product bug, but it breaks any assertion on the attempt sequence (CI saw [1, 2, 3, 1]
+     * and [1, 2, 3, 1, 2, 3, 4, 5]).
+     */
+    public static void awaitStableGroup(KafkaListenerEndpointRegistry registry, int consumers) {
+        int[] stableChecks = {0};
+        await("the consumer group is stable: " + consumers + " consumers, one partition each", Duration.ofSeconds(60), () -> {
+            MessageListenerContainer c = registry.getListenerContainers().iterator().next();
+            Map<String, Collection<TopicPartition>> byClient = c instanceof ConcurrentMessageListenerContainer<?, ?> cc
+                    ? cc.getAssignmentsByClientId()
+                    : null;
+            if (!oneConsumerPerPartition(byClient, consumers)) {
+                stableChecks[0] = 0;
+                return false;
+            }
+            if (++stableChecks[0] < 2) {
+                sleepMs(500);
+                return false;
+            }
+            return true;
+        });
+    }
+
+    /** True when there are exactly {@code consumers} consumers and each owns exactly one partition. */
+    static boolean oneConsumerPerPartition(Map<String, ? extends Collection<TopicPartition>> byClient, int consumers) {
+        return byClient != null && byClient.size() == consumers
+                && byClient.values().stream().allMatch(p -> p != null && p.size() == 1);
+    }
+
+    private static void sleepMs(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     @Override
