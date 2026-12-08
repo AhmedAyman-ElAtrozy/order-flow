@@ -1,0 +1,25 @@
+# Task 32: weekly dependency updates. The cooldown keeps brand-new releases out for a week
+# (a release that is yanked or compromised in its first days is never proposed).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: ["/services/api-identity", "/services/payment-adapter", "/scripts"]
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
+  - package-ecosystem: gomod
+    directory: /services/order-orchestrator
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: maven
+    directory: /services/inventory
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: docker
+    directories: ["/services/api-identity", "/services/payment-adapter", "/services/inventory", "/services/order-orchestrator", "/"]
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }

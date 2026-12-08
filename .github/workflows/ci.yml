@@ -1,0 +1,192 @@
+# OrderFlow CI (Task 32). Every secret is generated inside the job by scripts/init-env.mjs and
+# masked (scripts/ci-env.mjs --mask); nothing secret lives in this file or in repository settings.
+# Actions are pinned to full commit SHAs; the readable tag is in the comment.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GO_VERSION: "1.26.11"
+  JAVA_VERSION: "21"
+  GOVULNCHECK_VERSION: "v1.10.0"
+
+jobs:
+  # (1) lint and unit tests per service, no infrastructure.
+  lint-unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: services/order-orchestrator/go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            services/api-identity/package-lock.json
+            services/payment-adapter/package-lock.json
+            scripts/package-lock.json
+      - name: Go gofmt and vet
+        working-directory: services/order-orchestrator
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; echo "not gofmt-formatted"; exit 1; }
+          go vet ./...
+      - name: Go unit tests (integration tests skip without ORDERFLOW_INTEGRATION)
+        working-directory: services/order-orchestrator
+        run: go test -count=1 ./...
+      - name: npm ci (gateway, adapter, scripts)
+        run: |
+          npm ci --prefix services/api-identity --no-audit --no-fund
+          npm ci --prefix services/payment-adapter --no-audit --no-fund
+          npm ci --prefix scripts --no-audit --no-fund
+      - name: Gateway lint and strict typecheck
+        working-directory: services/api-identity
+        run: npm run lint && npm run typecheck
+      - name: Adapter lint
+        working-directory: services/payment-adapter
+        run: npm run lint
+      - name: Script tests (security harness)
+        run: node --test scripts/security/lib.test.mjs
+
+  # (2) contracts: samples against schemas, invalid samples rejected.
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: scripts/package-lock.json
+      - run: npm ci --prefix scripts --no-audit --no-fund
+      - run: node scripts/validate-contracts.mjs
+
+  # (3) integration: real Postgres, Kafka and Redis from the dev overlay on this runner.
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: services/order-orchestrator/go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            services/api-identity/package-lock.json
+            services/payment-adapter/package-lock.json
+            scripts/package-lock.json
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+          cache-dependency-path: services/inventory/pom.xml
+      - name: Dev secrets and keys (generated in the job, masked)
+        run: |
+          node scripts/init-env.mjs
+          node scripts/ci-env.mjs --mask
+          node scripts/ci-env.mjs >> "$GITHUB_ENV"
+      - name: Start Postgres, Kafka, Redis and create the topics
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait --wait-timeout 180 postgres kafka redis
+          docker compose -f docker-compose.yml -f docker-compose.dev.yml run --rm kafka-init
+      - name: npm ci (gateway, adapter, scripts)
+        run: |
+          npm ci --prefix services/api-identity --no-audit --no-fund
+          npm ci --prefix services/payment-adapter --no-audit --no-fund
+          npm ci --prefix scripts --no-audit --no-fund
+      - name: Go tests against real Postgres and Kafka
+        working-directory: services/order-orchestrator
+        run: go test -count=1 ./...
+      - name: Gateway jest against real Postgres and Redis
+        working-directory: services/api-identity
+        run: npx jest --runInBand
+      - name: Adapter tests against real Postgres
+        working-directory: services/payment-adapter
+        run: node --test --test-concurrency=1 'test/*.test.js'
+      - name: Inventory mvnw verify against real Postgres and Kafka
+        working-directory: services/inventory
+        run: ./mvnw -B -ntp verify
+      - name: Container logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.dev.yml logs --no-color --tail 300
+      - name: Stop
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.dev.yml down -v
+
+  # (4) security: dependency audits, Go vulnerability check, secret scan of tree and history.
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the secret scan reads every line ever added
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: services/order-orchestrator/go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: npm audit (production dependencies)
+        run: |
+          (cd services/api-identity && npm audit --omit=dev --audit-level=high)
+          (cd services/payment-adapter && npm audit --omit=dev --audit-level=high)
+      - name: govulncheck
+        working-directory: services/order-orchestrator
+        run: |
+          go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+          "$(go env GOPATH)/bin/govulncheck" ./...
+      - name: Secret scan (tracked tree and git history)
+        run: |
+          node scripts/init-env.mjs
+          node scripts/security/scan-secrets.mjs --out "$RUNNER_TEMP/scan-secrets.json"
+
+  # (5) the whole system from its Docker images, smoke-tested through the gateway only.
+  stack-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Dev secrets and keys (generated in the job, masked)
+        run: |
+          node scripts/init-env.mjs
+          node scripts/ci-env.mjs --mask
+      - name: Build the four images
+        run: docker compose build
+      - name: Compose hardening check (ports, metrics, test API, non-root images, limits)
+        run: node scripts/compose-check.mjs --skip-secrets
+      - name: Start the stack and wait until every service is healthy
+        run: docker compose up -d --wait --wait-timeout 300
+      - name: Smoke test through the gateway
+        run: node scripts/smoke.mjs --out "$RUNNER_TEMP/smoke.json"
+      - name: Container state and logs on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail 300
+      - name: Stop and remove volumes
+        if: always()
+        run: docker compose down -v

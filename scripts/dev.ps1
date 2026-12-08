@@ -3,7 +3,8 @@
   OrderFlow dev entry point (replaces a Makefile on Windows).
 
 .EXAMPLE
-  .\scripts\dev.ps1 up              # start platform (dev ports on 127.0.0.1), wait healthy, create topics
+  .\scripts\dev.ps1 init            # .env with random dev secrets + dev JWT keys (existing values kept; Task 32)
+  .\scripts\dev.ps1 up             # start platform (dev ports on 127.0.0.1), wait healthy, create topics
   .\scripts\dev.ps1 verify          # run platform checks (PASS/FAIL)
   .\scripts\dev.ps1 logs kafka      # follow logs (all services if omitted)
   .\scripts\dev.ps1 down            # stop, KEEP data
@@ -35,7 +36,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory', 'demo-saga', 'demo-confirm-release', 'test-payment-adapter', 'run-payment-adapter', 'demo-payment', 'e2e', 'demo-e2e', 'security', 'faults', 'observability')]
+    [ValidateSet('init', 'up', 'down', 'logs', 'reset', 'verify', 'contracts', 'test', 'run-orchestrator', 'test-gateway', 'run-gateway', 'test-inventory', 'run-inventory', 'demo-saga', 'demo-confirm-release', 'test-payment-adapter', 'run-payment-adapter', 'demo-payment', 'e2e', 'demo-e2e', 'security', 'faults', 'observability')]
     [string]$Command,
 
     [Parameter(Position = 1)]
@@ -62,10 +63,10 @@ $ComposeFiles = @('-f', 'docker-compose.yml', '-f', 'docker-compose.dev.yml')
 function Step([string]$msg) { Write-Host "==> $msg" -ForegroundColor Cyan }
 
 function Ensure-Env {
-    if (-not (Test-Path (Join-Path $Root '.env'))) {
-        Copy-Item (Join-Path $Root '.env.example') (Join-Path $Root '.env')
-        Write-Host '    created .env from .env.example (dev defaults)' -ForegroundColor Yellow
-    }
+    # Task 32: .env.example holds names only; init-env.mjs writes a complete .env with random dev
+    # secrets (existing values are kept, only missing names are added) and the dev key pair.
+    & node (Join-Path $PSScriptRoot 'init-env.mjs')
+    if ($LASTEXITCODE -ne 0) { Write-Host 'init-env.mjs failed' -ForegroundColor Red; exit 1 }
 }
 
 function Ensure-Keys {
@@ -82,7 +83,9 @@ function Invoke-Up {
     Step 'Ensuring dev RS256 keys in ./keys'
     Ensure-Keys
     Step 'Starting kafka, postgres, redis (waiting for healthchecks)'
-    & docker compose @ComposeFiles up -d --quiet-pull --wait --wait-timeout 180
+    # Only the platform: the four services run on the host in dev (docker-compose.yml also defines
+    # them as images, Task 32; `docker compose up -d --wait` without names starts the whole stack).
+    & docker compose @ComposeFiles up -d --quiet-pull --wait --wait-timeout 180 postgres kafka redis
     if ($LASTEXITCODE -ne 0) {
         Write-Host 'compose up failed or a service is unhealthy. See: .\scripts\dev.ps1 logs' -ForegroundColor Red
         exit 1
@@ -502,6 +505,7 @@ function Read-DotEnv([string]$path) {
 Push-Location $Root
 try {
     switch ($Command) {
+        'init' { Ensure-Env }
         'up' { Invoke-Up }
         'down' {
             Step 'Stopping (data volumes kept)'

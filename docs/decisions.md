@@ -1009,3 +1009,63 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - a relay with every send failing with retriable, timeout, network and unknown errors while the ping succeeds, for 3x the threshold: the row stays unquarantined, `failure_count` 0, and it is published when the errors stop (Go `TestRetriableErrorsWithABrokerAnsweringAreNeverCountedTowardQuarantine`, Java `RelayTransientErrorTest`);
   - the poison tests now fail with a real permanent error type (`kerr.MessageTooLarge`, `RecordTooLargeException`);
   - **real broker, real client, no fake:** a 1.1 MB record is quarantined while another order flows (Go `TestOversizedRecordIsQuarantinedByTheRealClientWhileOtherOrdersFlow`, Java `RelayTransientErrorTest.aRecordTooLargeForTheBrokerIsQuarantinedByTheRealClientWhileOtherOrdersFlow`). Both clients reject it before sending, at their own size limits (franz-go 1000012-byte batch, Java `max.request.size` 1048576), which sit below the broker's `max.message.bytes` default; a broker-side rejection was not produced, because that needs a topic config change.
+
+## ADR-051: Dev secrets are generated, never committed; .env.example lists names only (Task 32)
+
+- **Date:** 2026-12-08 (Task 32)
+- **Decision:**
+  - `scripts/init-env.mjs` (also `dev.ps1 init`, and the first step of `dev.ps1 up`) writes a complete `.env` with **random** values for every name in `.env.example`, and creates the dev JWT key pair with `scripts/gen-keys.mjs`.
+  - An existing `.env` is never overwritten: its values are kept and only missing names are added. That way the database passwords keep matching the Postgres volume they were created with.
+  - `.env.example` now holds names and meaning only; no value, secret or not.
+  - CI runs the same script inside the job and masks every secret (`scripts/ci-env.mjs --mask`); the workflow file holds no secret.
+- **Keys and non-root containers:** compose bind-mounts `keys/*.pem` as secrets, and a bind mount keeps the host owner. On Linux and macOS, `init-env.mjs` therefore sets both dev PEM files to mode 0644, so the containers' non-root users can read them. These are dev keys; a real deployment uses a secret store.
+- **Default chosen unattended (assumption to confirm):** the 0644 mode on the dev private key. **Rejected:** running the gateway as the host user's uid (non-portable), or baking keys into images (a secret in an image layer).
+- **Local consequence:** six local passwords still equal the old public `.env.example` defaults, which the secret scan now flags as values found in git history. They were rotated in place (`ALTER ROLE`, then a Redis restart), with no data wiped.
+
+## ADR-052: Compose hardening, and the exceptions (Task 32)
+
+- **Date:** 2026-12-08 (Task 32)
+- **Every long-running service has:**
+  - `restart: unless-stopped`;
+  - `security_opt: no-new-privileges:true`;
+  - a memory limit;
+  - a healthcheck: in compose for the infrastructure, in the image (`HEALTHCHECK`) for the four apps;
+  - `depends_on: condition: service_healthy`, or `service_completed_successfully` for the topic init.
+- **The four app containers also have** `cap_drop: [ALL]`, a read-only root filesystem and a 64 MB tmpfs `/tmp`.
+- **Exceptions:**
+  - **postgres** keeps `CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID`. Its entrypoint fixes the data directory's ownership and switches from root to the postgres user. Its root filesystem stays writable (sockets, run directory).
+  - **redis** runs as the image's `redis` user from the start (the custom command bypasses the entrypoint's own privilege drop), with no capabilities. It has **no persistence and no volume**: Redis is a rate limiter and a 2 s cache, never authoritative (rule 15), so a restart simply starts empty. An old root-owned `dump.rdb` in the previous volume made the non-root Redis fail to start; that is how this was found.
+  - **kafka** runs as the image's non-root `appuser` with no capabilities. Its root filesystem stays writable (the image writes its config at start).
+  - **kafka-init** is a one-shot that creates exactly the four contract topics (rule 18), the same settings as `scripts/create-topics.ps1`. It has no healthcheck or restart policy.
+- **Named volumes:** `pg-data` and `kafka-data` (the stateful services).
+- **Images are pinned by digest**, the readable tag in a comment: postgres 16.10-alpine, apache/kafka 3.9.1, redis 7.4.5-alpine, golang 1.26 (Go 1.26.11), distroless static-debian12 nonroot, node 24.12.0-bookworm-slim, eclipse-temurin 21 JDK and JRE (noble).
+- **Ports:** only the gateway publishes one, on `127.0.0.1` (rule 17). Inside the containers the metrics listeners bind `0.0.0.0` (`METRICS_HOST`), because the default `127.0.0.1` would be unreachable from other containers; the ports are not published. `scripts/compose-check.mjs` checks all of this from the resolved compose model.
+- **Stock in the Docker stack:** Inventory runs its default profile, so the test-only stock endpoint does not exist. `scripts/smoke.mjs` puts stock in with admin SQL through `docker compose exec postgres`, as setup; the tested path is HTTP through the gateway only.
+
+## ADR-053: Container images and the CI pipeline (Task 32)
+
+- **Date:** 2026-12-08 (Task 32)
+- **Images**, all multi-stage, non-root, with no dev dependencies in the final stage:
+  - **Orchestrator:** a static Go build (no test hooks) on distroless as uid 65532. The image has no shell, so a tiny `cmd/healthcheck` binary does the HTTP check.
+  - **Inventory:** built with the Maven wrapper on JDK 21, run on JRE 21 as uid 10001.
+  - **Gateway:** built with dev dependencies, then `npm prune --omit=dev`; runs as `node`.
+  - **Adapter:** `npm ci --omit=dev`; runs as `node`.
+- **Pinning:**
+  - committed lockfiles, used with `npm ci`;
+  - `go.sum` and `toolchain go1.26.11`, `GOTOOLCHAIN=local` in the image build;
+  - `.nvmrc` 24.12.0 and `.java-version` 21;
+  - the Maven wrapper with `distributionSha256Sum`;
+  - `.gitattributes` forces LF for everything that runs in Linux containers or CI;
+  - Dependabot weekly for npm, gomod, maven, docker and github-actions, with a 7-day cooldown.
+- **Maven wrapper (assumption to confirm):** the wrapper is `distributionType=only-script`, which downloads and checks the Maven distribution by `distributionSha256Sum`. There is no `maven-wrapper.jar`, so there is nothing for `wrapperSha256Sum` to verify; it is not set. Dependency versions are exact through the Spring Boot parent BOM 4.1.2.
+- **CI (`.github/workflows/ci.yml`):**
+  - `permissions: contents: read`, a concurrency group, a timeout per job, actions pinned to full SHAs.
+  - Jobs:
+    1. lint and unit;
+    2. contracts;
+    3. integration: the real Postgres, Kafka and Redis of the dev overlay on the runner, with the Go, gateway, adapter and Inventory suites;
+    4. security: npm audit of production dependencies, govulncheck, and the secret scan over the tree and history;
+    5. stack-smoke: build the four images, run the compose check, `up --wait`, `scripts/smoke.mjs`, dump logs on failure, `down -v`.
+- **Why smoke, not the full e2e, on the runner:** `scripts/e2e.ps1` drives host processes through Windows PID files and the adapter's test API, which the hardened stack turns off. The smoke covers the same main path through the gateway (order to CONFIRMED, idempotent replay, cancel, 401, cross-customer 404, the callback route not exposed). The full e2e keeps running locally (Task 31).
+- **Not changed:** repository settings. The branch-protection command is in the PR body for the owner to run.
+- **Amends ADR-052 (found by the Task 32 CI smoke):** Inventory's `/tmp` tmpfs is mounted `exec`. The Kafka client unpacks its native snappy library there, and the Orchestrator's producer compresses with snappy. With the default `noexec`, every fetch of `orderflow.orders.v1` failed (`UnsatisfiedLinkError: failed to map segment`), so orders stayed PENDING; the CI smoke found it. The root filesystem stays read-only.

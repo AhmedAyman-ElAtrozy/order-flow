@@ -1,0 +1,36 @@
+==> Checking .env
+.env: complete, nothing changed
+[SKIP] keys already exist in D:\dev\order-flow\keys (use --force to replace)
+==> Ensuring dev RS256 keys in ./keys
+[SKIP] keys already exist in D:\dev\order-flow\keys (use --force to replace)
+==> Starting kafka, postgres, redis (waiting for healthchecks)
+ Network orderflow-net  Creating
+ Network orderflow-net  Created
+ Container orderflow-postgres-1  Creating
+ Container orderflow-redis-1  Creating
+ Container orderflow-kafka-1  Creating
+ Container orderflow-kafka-1  Created
+ Container orderflow-postgres-1  Created
+ Container orderflow-redis-1  Created
+ Container orderflow-redis-1  Starting
+ Container orderflow-postgres-1  Starting
+ Container orderflow-kafka-1  Starting
+ Container orderflow-redis-1  Started
+ Container orderflow-postgres-1  Started
+ Container orderflow-kafka-1  Started
+ Container orderflow-redis-1  Waiting
+ Container orderflow-kafka-1  Waiting
+ Container orderflow-postgres-1  Waiting
+ Container orderflow-redis-1  Healthy
+ Container orderflow-postgres-1  Healthy
+ Container orderflow-kafka-1  Healthy
+==> Creating Kafka topics (idempotent)
+[OK]   orderflow.orders.v1 (partitions=3, retention.ms=604800000 = 7 days)
+[OK]   orderflow.inventory.v1 (partitions=3, retention.ms=604800000 = 7 days)
+[OK]   orderflow.orders.v1.dlq (partitions=3, retention.ms=604800000 = 7 days)
+[OK]   orderflow.inventory.v1.dlq (partitions=3, retention.ms=604800000 = 7 days)
+NAME                   IMAGE                                                                                  COMMAND                  SERVICE    CREATED          STATUS                    PORTS
+orderflow-kafka-1      apache/kafka@sha256:4ceccc577f03f51f6af8dbfda55194d0d892f4fa7913ffbded567ce3895622ed   "/__cacert_entrypoin…"   kafka      48 seconds ago   Up 47 seconds (healthy)   127.0.0.1:9092->9092/tcp
+orderflow-postgres-1   postgres@sha256:029660641a0cfc575b14f336ba448fb8a75fd595d42e1fa316b9fb4378742297       "docker-entrypoint.s…"   postgres   48 seconds ago   Up 47 seconds (healthy)   127.0.0.1:5433->5432/tcp
+orderflow-redis-1      redis@sha256:bb186d083732f669da90be8b0f975a37812b15e913465bb14d845db72a4e3e08          "docker-entrypoint.s…"   redis      48 seconds ago   Up 47 seconds (healthy)   127.0.0.1:6379->6379/tcp
+==> Platform is up. Next: .\scripts\dev.ps1 verify

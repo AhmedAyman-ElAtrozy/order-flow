@@ -15,3 +15,15 @@
 *.go    text eol=lf
 go.mod  text eol=lf
 go.sum  text eol=lf
+
+# Task 32: files that run inside Linux containers or CI must keep LF on every OS, so a clean clone
+# builds the same everywhere.
+Dockerfile        text eol=lf
+.dockerignore     text eol=lf
+*.mjs             text eol=lf
+*.js              text eol=lf
+*.cjs             text eol=lf
+*.ts              text eol=lf
+*.json            text eol=lf
+.nvmrc            text eol=lf
+.java-version     text eol=lf
