@@ -16,9 +16,9 @@
     "seed": "node dist/users/seed.cli.js"
   },
   "dependencies": {
-    "@nestjs/common": "11.2.10",
-    "@nestjs/core": "11.2.10",
-    "@nestjs/platform-express": "11.2.10",
+    "@nestjs/common": "11.2.12",
+    "@nestjs/core": "11.2.12",
+    "@nestjs/platform-express": "11.2.12",
     "argon2": "0.45.2",
     "class-transformer": "0.5.1",
     "class-validator": "0.15.1",
