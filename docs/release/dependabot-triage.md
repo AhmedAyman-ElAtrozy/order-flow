@@ -59,3 +59,44 @@ Filled in after each PR, in the order acted on.
 - **Not reverted:** reverting #38 would not have made main green; the commit would still be scanned.
 - **The fix:** a narrow allowlist entry, high-entropy, this file only, prefix `com/Ah`, in the configuration PR. With it the local scan passes: 0 unexplained.
 - **Lesson:** a branch pushed to the repository is part of the history scan of every later run.
+
+## Second round: #54-#60 (2026-12-09)
+
+Opened by Dependabot at 12:39Z on 2026-12-09, after the configuration of #53. Written **before** acting. Main was green on `b4d0f5a`.
+
+**Rules for this round:**
+- **Evidence:** CI only (the Go, gateway, adapter and Inventory suites against real Postgres, Kafka and Redis; the image build; compose-check; the stack smoke). No local e2e and no heavy local runs (memory).
+- **Merges:** one at a time, with main CI green before the next.
+- **Run links:** CI run ids go only into the PR comments and the final report, never into this document.
+
+| PR | Package (where) | Old -> new | Kind | Decision | Reason |
+|---|---|---|---|---|---|
+| #54 | `github.com/twmb/franz-go` (order-orchestrator) | 1.22.3 -> 1.22.4 | patch | **MERGE** | **Runtime:** the Orchestrator's Kafka client (relay producer, inventory consumer). Go suites against real Kafka, stack smoke. |
+| #55 | `github.com/twmb/franz-go/pkg/kadm` (order-orchestrator) | 1.20.0 -> 1.20.1 | patch | **MERGE** | Kafka admin client: the DLQ tool's offset listing (`internal/dlqtool`, `scripts/dlq.ps1`) and the consumer tests; same Go suites. |
+| #56 | `undici` (api-identity) | 7.30.2 -> 7.30.3 | patch | **MERGE** | **Runtime:** the gateway's client to the Orchestrator (`OrderServiceClient`). Gateway suite and stack smoke. Same major as before (majors are ignored, #53). |
+| #57 | `@types/node` (api-identity, dev) | 24.19.2 -> 24.19.4 | patch | **MERGE** | Type definitions only, same major as the Node 24 runtime. |
+| #59 | `ioredis` (api-identity) | 6.0.0 -> 6.1.1 | minor | **MERGE** (gateway suite and smoke must pass) | **Runtime:** the gateway's Redis client (rate limit, which fails open, and the 2 s status cache). Gateway jest against real Redis, stack smoke. |
+| #58 | `@nestjs/core` (api-identity) | 11.2.10 -> 12.6.3 | **major** | **CLOSE ("framework major; revisit deliberately")** | The gateway's framework. A major is a migration, not a weekly bump, and it would also split `@nestjs/core` 12 from `@nestjs/common` and `@nestjs/platform-express` 11. |
+| #60 | `typescript` (api-identity, dev) | 6.0.3 -> 7.0.2 | **major** | **CLOSE ("framework major; revisit deliberately")** | The compiler of the gateway. A major changes type checking and emit, and must move with `typescript-eslint` and `ts-jest`. |
+
+**Then, `.github/dependabot.yml`** (its own PR, "chore(dependabot): monthly, ignore NestJS and TypeScript majors"):
+- every schedule monthly;
+- `open-pull-requests-limit: 3`;
+- ignore semver-major updates of `@nestjs/*` and `typescript`;
+- the existing ignores (`@types/node`, `undici` majors) and the eslint group stay.
+
+### Results (second round)
+
+| PR | Decision | Result |
+|---|---|---|
+| #54 | MERGE | merged as 02df31a; PR CI and main CI green |
+| #55 | MERGE | merged as 0ee1817; PR CI (Dependabot's own rebase onto 02df31a) and main CI green |
+| #56 | MERGE | merged as 031965d; PR CI green: gateway jest 119 passed and 1 skipped (same as main), compose-check 17 PASS, smoke 9/9; main CI green |
+| #57 | MERGE | merged as 553f894; PR CI and main CI green |
+| #59 | MERGE | merged as ff73063; PR CI green: gateway jest 119 passed and 1 skipped against real Redis, compose-check 17 PASS, smoke 9/9; main CI green |
+| #58 | CLOSE | closed with comment (framework major; revisit deliberately); branch deleted |
+| #60 | CLOSE | closed with comment (framework major; revisit deliberately); branch deleted |
+
+- **CI run ids:** in a comment on each merged PR, by design: run links stay out of the docs, so the secret scanner's allowlist is unchanged.
+- **Local e2e:** not run in this round (memory). The evidence is CI: the Go, gateway, adapter and Inventory suites against real Postgres, Kafka and Redis, the image builds, compose-check and the stack smoke.
+- **Configuration PR:** `.github/dependabot.yml` monthly, `open-pull-requests-limit: 3`, ignore `@nestjs/*` and `typescript` majors, with the existing ignores and the eslint group kept. It merges after the PRs above.
