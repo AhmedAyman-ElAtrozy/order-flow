@@ -29,6 +29,10 @@ updates:
       # eslint and typescript-eslint are released and tested together: one PR per directory.
       eslint:
         patterns: ["eslint", "@eslint/*", "typescript-eslint", "@typescript-eslint/*"]
+      # NestJS packages are released together and must run at the same version: one PR, never a
+      # mix (third round: #63-#65 came as three PRs and were combined by hand in #66).
+      nestjs:
+        patterns: ["@nestjs/*"]
   - package-ecosystem: gomod
     directory: /services/order-orchestrator
     schedule: { interval: monthly }
@@ -44,6 +48,11 @@ updates:
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
     open-pull-requests-limit: 3
+    ignore:
+      # The Inventory build stage's Maven image (only services/inventory/Dockerfile uses it) is
+      # pinned together with the Maven wrapper (ADR-054): both use the same Maven, so it is changed
+      # deliberately, never by a digest bump (third round: #62 pointed at a different image).
+      - dependency-name: "maven"
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }

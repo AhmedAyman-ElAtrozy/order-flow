@@ -100,3 +100,44 @@ Opened by Dependabot at 12:39Z on 2026-12-09, after the configuration of #53. Wr
 - **CI run ids:** in a comment on each merged PR, by design: run links stay out of the docs, so the secret scanner's allowlist is unchanged.
 - **Local e2e:** not run in this round (memory). The evidence is CI: the Go, gateway, adapter and Inventory suites against real Postgres, Kafka and Redis, the image builds, compose-check and the stack smoke.
 - **Configuration PR:** `.github/dependabot.yml` monthly, `open-pull-requests-limit: 3`, ignore `@nestjs/*` and `typescript` majors, with the existing ignores and the eslint group kept. It merges after the PRs above.
+
+## Third round: #62-#65, then freeze (2026-12-09)
+
+Opened by Dependabot after the configuration of #61 reached main. Written **before** acting. Main was green on `03d57e9`.
+
+**Rules for this round:**
+- **Evidence:** CI only; no local e2e and no heavy local runs (memory).
+- **No CI links or run ids in this document.**
+- **After this round, Dependabot is frozen until v1.0.1.**
+
+| PR | Package (where) | Old -> new | Kind | Decision | Reason |
+|---|---|---|---|---|---|
+| #62 | `maven` image digest (Inventory build stage) | `99e61ab` -> `6cf6dbf` | digest | **CLOSE** | The `maven:3.9.16-eclipse-temurin-21` tag still resolves to `99e61ab`, so `6cf6dbf` is a different image. The wrapper (`.mvn/wrapper/maven-wrapper.properties`) and the image must use the same Maven (ADR-054), so the image is changed deliberately only. |
+| #63 | `@nestjs/core` (api-identity) | 11.2.10 -> 11.2.12 | patch | **COMBINE** into one PR, `chore/nestjs-11.2.12`, then close this one pointing at it | NestJS packages are released together and must run at the same version. Merged one by one, the gateway would run on mixed NestJS versions in between. |
+| #64 | `@nestjs/common` (api-identity) | 11.2.10 -> 11.2.12 | patch | **COMBINE** (as #63) | Same. |
+| #65 | `@nestjs/platform-express` (api-identity) | 11.2.10 -> 11.2.12 | patch | **COMBINE** (as #63) | Same. |
+
+**How the combined PR is built and checked:**
+- **Build:** one `npm install` of the three exact versions in `services/api-identity`.
+- **Lockfile check:** the diff may touch only these packages and their own transitive dependencies.
+- **Local checks:** the gateway's lint, `tsc` and tests.
+- **CI:** gateway jest against real Postgres and Redis, the image build, compose-check, the stack smoke.
+
+**Then, `.github/dependabot.yml`** (its own PR, "chore(dependabot): group NestJS, ignore the Maven image"):
+- a `nestjs` group (`@nestjs/*`), so its packages come in one PR;
+- an ignore rule for the `maven` image in the Inventory docker entry (pinned together with the wrapper, changed deliberately);
+- monthly schedules, the limit of 3 and every earlier rule stay.
+
+### Results (third round)
+
+| PR | Decision | Result |
+|---|---|---|
+| #62 | CLOSE | closed with comment (the 3.9.16 tag still resolves to the current digest; a different image; the wrapper and the image use the same Maven; changed deliberately only); branch deleted |
+| #63, #64, #65 | COMBINE | combined in #66 (merged as ed99a24): `@nestjs/core`, `@nestjs/common`, `@nestjs/platform-express` 11.2.10 -> 11.2.12 together. The lockfile diff touches only the root entry and these three entries; no transitive dependency changed version. Local: lint and `tsc` clean, gateway tests 119 passed and 1 skipped. CI on the PR: gateway jest 119 passed and 1 skipped against real Postgres and Redis, adapter 82/82, Inventory 132/0, compose-check 17 PASS, smoke 9/9; main CI green. Dependabot closed the three PRs itself once main had 11.2.12, and deleted their branches; each has a comment pointing at #66 |
+
+- **Configuration PR:**
+  - a `nestjs` group (`@nestjs/*`);
+  - an ignore rule for the `maven` image in the docker entry (only the Inventory Dockerfile uses it);
+  - monthly schedules, the limit of 3 and every earlier rule kept.
+- **Local e2e:** not run (memory). The evidence is CI.
+- **Dependabot is frozen until v1.0.1:** no more triage rounds before that release.
