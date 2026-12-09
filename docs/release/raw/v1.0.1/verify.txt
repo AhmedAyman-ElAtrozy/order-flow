@@ -1,0 +1,4 @@
+# dev.ps1 verify for v1.0.1: not run: memory
+attempt 1: memgate: not run: memory (2303 MB free)
+attempt 2: memgate: not run: memory (2309 MB free)
+(each attempt waits 60 s once and retries once below the 2500 MB floor)

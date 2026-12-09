@@ -1,6 +1,10 @@
-# OrderFlow v1.0.0: known limitations
+# OrderFlow v1.0.1: known limitations
 
-**An honest list.** Each item says what it means and where the evidence or the decision is. The defect register ([defects.md](defects.md)) has the full triage: 76 items, **no open Critical or Major**.
+**An honest list.** Each item says what it means and where the evidence or the decision is. The defect register ([defects.md](defects.md)) has the full triage: 79 items, **no open Critical or Major**.
+
+**Since v1.0.0** ([RELEASE_NOTES_v1.0.1.md](RELEASE_NOTES_v1.0.1.md)):
+- three defects were found and fixed: D-77 (CI failed on Maven Central downloads), D-78 (`PermanentFailureTest` flaky on a consumer-group rebalance) and D-79 (local `dev.ps1` commands ran without their passwords, Major);
+- runtime dependencies were updated: the distroless base image, express in the gateway and the adapter, Spring Boot 4.2.0, franz-go, undici, ioredis, NestJS 11.2.12.
 
 ## By design (what this project is)
 
@@ -41,12 +45,20 @@
 
 ## Evidence gaps
 
-- **Restart/replay scenarios S2, S3, S3b, S4, S5, S6, S7 and S8 were NOT run for this release:**
+- **Restart/replay scenarios S2, S3, S3b, S4, S5, S6, S7 and S8 were NOT run for v1.0.0, and have not been run since (v1.0.1 neither):**
   - refused below the 2.5 GB memory floor in the final regression (three attempts);
   - refused again at Gate #4: one scenario at a time, after a 60 s wait and one retry each, at 2420-2495 MB free ([raw/gate4/scenarios-driver.log](raw/gate4/scenarios-driver.log)).
 
   S1 ran and passed; S1-S8 passed in Week 3; F1-F7 passed in the final regression ([regression-report.md](regression-report.md)). This is why the scorecard rates "Correctness and invariants" and "Failure recovery" Partially met.
+- **The runtime updates of v1.0.1 were verified by the CI suites and the stack smoke test, not by a local e2e:**
+  - **the updates:** the distroless base image, express in the gateway and the adapter, Spring Boot 4.2.0, franz-go, undici, ioredis, NestJS 11.2.12;
+  - **CI on the released code:** the Go, gateway, adapter and Inventory suites against real Postgres, Kafka and Redis, the four images, compose-check and the smoke test, all green ([raw/v1.0.1/ci-main-fcd9814.txt](raw/v1.0.1/ci-main-fcd9814.txt));
+  - **local e2e E1-E11:** not rerun, memory (2189 MB free; [raw/v1.0.1/e2e-not-run.txt](raw/v1.0.1/e2e-not-run.txt)). The last e2e is v1.0.0's.
 - **One flaky test, not reproduced and with the root cause unknown:** `TestRetentionDeletesOnlyOldPublishedOutboxRowsAndOldInboxRows` failed once in three runs (D-66). Its setup now fails loudly with the cause.
+  - The two other flaky tests are fixed at the cause, a consumer-group rebalance mid-retry: `DatabaseOutageTest` (D-72) and `PermanentFailureTest` (D-78). Both wait for a stable group, and `StableGroupCheckTest` pins the check.
+- **CI reliability:**
+  - **Fixed:** CI no longer fails when Maven Central refuses a download (D-77, ADR-054). Maven comes from a pinned image; downloads are retried, with Google's mirror of Maven Central as the fallback and strict checksums. That mirror is a second source: checksums prove integrity, not origin.
+  - **Still possible:** CI still depends on Docker Hub and npm, without a mirror. A local clean-clone image build failed once on a Docker Hub error while verifying the fix ([ci-reliability.md](ci-reliability.md)).
 
 ## Still open in the defect register
 

@@ -1,0 +1,44 @@
+==> Validating contracts/samples against contracts/schemas
+Schemas: envelope + 6 event schemas (InventoryRejected v1, InventoryReleased v1, InventoryReserved v1, OrderCancelled v1, OrderConfirmed v1, OrderCreated v1)
+
+Valid samples (expect PASS, or SKIP for unknown type/version):
+  PASS      inventory-rejected-out-of-stock.json           InventoryRejected v1
+  PASS      inventory-released.json                        InventoryReleased v1
+  PASS      inventory-reserved.json                        InventoryReserved v1
+  PASS      order-cancelled-customer.json                  OrderCancelled v1
+  PASS      order-cancelled-expired.json                   OrderCancelled v1
+  PASS      order-confirmed.json                           OrderConfirmed v1
+  PASS      order-created.json                             OrderCreated v1
+  SKIP      unknown-type.json                              InventoryRecounted v1: unknown (type, version): consumer commits offset, writes nothing
+  SKIP      unknown-version-order-created-v2.json          OrderCreated v2: unknown (type, version): consumer commits offset, writes nothing
+
+Invalid samples (expect REJECTED):
+  REJECTED  envelope-data-null.json                        envelope: /data must be object
+  REJECTED  envelope-event-id-not-uuid.json                envelope: /eventId must match format "uuid"
+  REJECTED  envelope-missing-event-id.json                 envelope: / must have required property 'eventId'
+  REJECTED  envelope-occurred-at-not-utc.json              envelope: /occurredAt must match pattern "Z$"
+  REJECTED  envelope-order-id-misspelled.json              envelope: / must have required property 'orderId'
+  REJECTED  envelope-producer-payment-adapter.json         envelope: /producer must be equal to one of the allowed values (["order-orchestrator","inventory"])
+  REJECTED  envelope-version-string.json                   envelope: /version must be integer
+  REJECTED  envelope-version-zero.json                     envelope: /version must be >= 1
+  REJECTED  inventory-rejected-missing-sku.json            InventoryRejected v1: /data must have required property 'sku'
+  REJECTED  inventory-rejected-unknown-reason.json         InventoryRejected v1: /data/reason must be equal to one of the allowed values (["OUT_OF_STOCK","UNKNOWN_SKU","INVALID_QUANTITY"])
+  REJECTED  inventory-released-extra-top-level-field.json  InventoryReleased v1: / must NOT have unevaluated properties ("partition")
+  REJECTED  inventory-released-wrong-producer.json         InventoryReleased v1: /producer must be equal to constant ("inventory")
+  REJECTED  inventory-reserved-missing-items.json          InventoryReserved v1: /data must have required property 'items'
+  REJECTED  not-json.json                                  not JSON: Expected double-quoted property name in JSON at position 78 (line 2 column 1)
+  REJECTED  order-cancelled-reason-out-of-stock.json       OrderCancelled v1: /data/reason must be equal to one of the allowed values (["CUSTOMER","EXPIRED","PAYMENT_FAILED","OPS"])
+  REJECTED  order-confirmed-data-not-empty.json            OrderConfirmed v1: /data must NOT have additional properties ("paymentStatus")
+  REJECTED  order-created-currency-lowercase.json          OrderCreated v1: /data/currency must match pattern "^[A-Z]{3}$"
+  REJECTED  order-created-items-empty.json                 OrderCreated v1: /data/items must NOT have fewer than 1 items
+  REJECTED  order-created-missing-customer-id.json         OrderCreated v1: /data must have required property 'customerId'
+  REJECTED  order-created-quantity-zero.json               OrderCreated v1: /data/items/0/quantity must be >= 1
+  REJECTED  order-created-total-not-integer.json           OrderCreated v1: /data/totalMinor must be integer
+  REJECTED  order-created-unit-price-in-event.json         OrderCreated v1: /data/items/0 must NOT have additional properties ("unitPriceMinor")
+  REJECTED  order-created-wrong-producer.json              OrderCreated v1: /producer must be equal to constant ("order-orchestrator")
+  REJECTED  unknown-type-missing-correlation-id.json       envelope: / must have required property 'correlationId'
+
+Coverage (every event schema has a passing valid sample):
+  OK
+
+Result: 7 passed, 2 skipped, 24/24 invalid rejected, 0 failure(s)

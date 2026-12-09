@@ -141,3 +141,12 @@ Opened by Dependabot after the configuration of #61 reached main. Written **befo
   - monthly schedules, the limit of 3 and every earlier rule kept.
 - **Local e2e:** not run (memory). The evidence is CI.
 - **Dependabot is frozen until v1.0.1:** no more triage rounds before that release.
+
+## Maven: the wrapper and the image are bumped together (v1.0.1)
+
+- **Two places, one version:** the Maven of `services/inventory/.mvn/wrapper/maven-wrapper.properties` (local development, `./mvnw`) and the Maven of the pinned image in `services/inventory/Dockerfile` (image build and CI, ADR-054) must be the same version.
+- **Bump both in one PR:** the image tag in the comment, the digest of that tag, and the wrapper's `distributionUrl` with its `distributionSha256Sum`.
+- **Dependabot ignores the `maven` image** since PR #67, so it never proposes one side alone. It still proposes wrapper bumps; those are closed or combined by hand (#41 was closed for this reason).
+- **Checks:**
+  - release-check R6 (`scripts/release/maven-consistency.mjs`) fails when the wrapper's version and the image tag differ;
+  - CI also checks that the tag resolves to the pinned digest (`--resolve-digest`), so a digest from a different image (#62) fails too.

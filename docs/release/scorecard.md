@@ -1,4 +1,9 @@
-# OrderFlow v1.0.0 release scorecard
+# OrderFlow v1.0.1 release scorecard
+
+**v1.0.1:** the ratings are unchanged from v1.0.0. The rows that changed:
+- **CI and packaging:** the CI reliability fix (D-77, ADR-054) and the Maven consistency check (release-check R6) are added to its evidence.
+- **Correctness and invariants, Failure recovery:** they still lack S2-S8, which have not been run since v1.0.0.
+- **The runtime updates** were verified by the CI suites and the stack smoke test; the local e2e was not rerun (memory). See [LIMITATIONS.md](LIMITATIONS.md).
 
 **Ratings:** Met / Partially met / Not met. Every rating names the evidence it rests on; `scripts/release/release-check.mjs` checks that every evidence path exists. The last column says what is missing.
 
@@ -11,7 +16,7 @@
 | Security | Partially met | `docs/security-checklist.md`, `docs/release/raw/security/results.md`, `docs/release/raw/security/scan-secrets.json`, `docs/release/raw/compose/compose-check.json` | No TLS between services, no Kafka authentication, one JWT key without rotation, and no Maven vulnerability scanner. |
 | Observability | Met | `docs/observability/results.md`, `ops/alerts.yml`, `docs/runbook.md`, `docs/release/raw/cold-read/fault2-kafka-down.txt` | No Prometheus or alert manager runs in the default stack; the rules are checked with promtool, and a scraper is optional (`docker-compose.observability.yml`). |
 | Performance evidence | Partially met | `docs/perf/baseline-2026-12-07.md`, `docs/perf/after-2026-12-07.md`, `docs/perf/raw/analysis/compare.json` | Latency on one shared laptop only: the load never saturated the system, each level ran once, so there is no capacity number. |
-| CI and packaging | Met | `.github/workflows/ci.yml`, `docs/release/raw/compose/README.md`, `docs/release/clean-checkout.md`, `scripts/compose-check.mjs` | Branch protection requiring CI is not configured; the command for the owner is in the Task 36 PR. |
+| CI and packaging | Met | `.github/workflows/ci.yml`, `docs/release/raw/compose/README.md`, `docs/release/clean-checkout.md`, `scripts/compose-check.mjs`, `docs/release/ci-reliability.md`, `scripts/release/maven-consistency.mjs`, `docs/release/raw/v1.0.1/ci-main-fcd9814.txt` | Branch protection requiring CI is not configured; the command for the owner is in the Task 36 PR. |
 | Documentation | Met | `README.md`, `docs/adr/README.md`, `docs/runbook.md`, `docs/release/raw/docs-check/docs-check.txt` | The admin scripts are PowerShell-first; a Linux operator needs pwsh. |
 | Demo readiness | Met | `docs/demo.md`, `scripts/demo-interview.ps1`, `docs/release/raw/clean-checkout/run2/demo-results.json` | The demo needs Windows PowerShell or pwsh, and about 4 GB of free memory. |
 

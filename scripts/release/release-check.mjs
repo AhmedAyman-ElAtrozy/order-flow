@@ -3,21 +3,30 @@
 //
 //   node scripts/release/release-check.mjs
 //
-// R1 version: RELEASE_NOTES.md, LIMITATIONS.md and scorecard.md name v1.0.0, and every
-//    "OrderFlow v<x.y.z>" in README.md and docs/**/*.md (raw output excluded) is v1.0.0.
+// R1 version (v1.0.1: several releases): every "OrderFlow v<x.y.z>" in README.md and docs/**/*.md
+//    (raw output excluded) is the CURRENT version, except inside a release's own notes file, where
+//    it is that release's version (RELEASE_NOTES.md stays the record of v1.0.0). The current notes,
+//    LIMITATIONS.md and scorecard.md name the current version (scripts/release/version-check.mjs).
 // R2 defects: no Critical or Major row of docs/release/defects.md is open (status must be Fixed,
 //    Closed or Not a defect), and the totals table counts 0 Critical.
 // R3 scorecard: every row has a valid rating (Met / Partially met / Not met), at least one
 //    evidence path, every evidence path exists, and a "what is missing" sentence.
 // R4 the release files exist.
-// R5 every release-notes link is absolute, pinned to the tag, and its path exists.
+// R5 every link in every release's notes is absolute, pinned to THAT release's tag, and its path exists.
+// R6 (v1.0.1, ADR-054) the Maven wrapper and the pinned Maven image use the same Maven version
+//    (scripts/release/maven-consistency.mjs; CI also checks the tag resolves to the pinned digest).
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkPinnedLinks } from './pinned-links.mjs';
+import { checkVersions } from './version-check.mjs';
+import { checkMavenConsistency, DOCKERFILE_PATH, WRAPPER_PATH } from './maven-consistency.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
+// Every release's notes file and its version. A new release adds a line; an old line never changes.
+const NOTES = { 'docs/release/RELEASE_NOTES.md': '1.0.0', 'docs/release/RELEASE_NOTES_v1.0.1.md': '1.0.1' };
+const CURRENT_NOTES = Object.keys(NOTES).find((f) => NOTES[f] === VERSION);
 const read = (p) => readFileSync(join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
 let fails = 0;
 const result = (id, title, ok, detail) => {
@@ -26,7 +35,7 @@ const result = (id, title, ok, detail) => {
 };
 
 // R4 first: the others read these files.
-const required = ['README.md', 'LICENSE', 'docs/release/RELEASE_NOTES.md', 'docs/release/LIMITATIONS.md', 'docs/release/scorecard.md',
+const required = ['README.md', 'LICENSE', ...Object.keys(NOTES), 'docs/release/LIMITATIONS.md', 'docs/release/scorecard.md',
   'docs/release/defects.md', 'docs/release/regression-report.md', 'docs/release/clean-checkout.md', 'docs/runbook.md', 'docs/demo.md'];
 const missingFiles = required.filter((f) => !existsSync(join(ROOT, f)));
 result('R4', 'release files exist', missingFiles.length === 0, missingFiles.length ? `missing: ${missingFiles.join(', ')}` : `${required.length} files`);
@@ -42,14 +51,10 @@ const walk = (d) => {
 };
 walk('docs');
 mdFiles.push('README.md');
-const wrong = [];
-let mentions = 0;
-for (const f of mdFiles) {
-  for (const m of read(f).matchAll(/OrderFlow v(\d+\.\d+\.\d+)/g)) { mentions++; if (m[1] !== VERSION) wrong.push(`${f}: v${m[1]}`); }
-}
-const named = ['docs/release/RELEASE_NOTES.md', 'docs/release/LIMITATIONS.md', 'docs/release/scorecard.md'].filter((f) => !read(f).includes(`v${VERSION}`));
-result('R1', `version v${VERSION} is consistent`, wrong.length === 0 && named.length === 0,
-  wrong.length || named.length ? `other versions: [${wrong.join('; ')}]; release docs without v${VERSION}: [${named.join(', ')}]` : `${mentions} "OrderFlow v..." mentions, all v${VERSION}`);
+const vc = checkVersions(mdFiles.map((f) => ({ path: f.replace(/\\/g, '/'), text: read(f) })),
+  { current: VERSION, notes: NOTES, mustName: [CURRENT_NOTES, 'docs/release/LIMITATIONS.md', 'docs/release/scorecard.md'] });
+result('R1', `version v${VERSION} is consistent`, vc.ok,
+  vc.ok ? `${vc.mentions} "OrderFlow v..." mentions: v${VERSION}, and each release's notes name their own version` : vc.problems.join('; '));
 
 // R2
 const rows = read('docs/release/defects.md').split('\n').filter((l) => /^\| D-\d+ \|/.test(l)).map((l) => l.split('|').map((c) => c.trim()));
@@ -75,9 +80,21 @@ result('R3', 'scorecard ratings have existing evidence', sc.length === 10 && pro
 
 // R5 (Gate #4): every link in the release notes is absolute, pinned to the tag, and its path
 // exists in the repository.
-const pl = checkPinnedLinks(read('docs/release/RELEASE_NOTES.md'), ROOT, `v${VERSION}`);
-result('R5', `release-notes links are absolute, pinned to v${VERSION}, and exist`, pl.problems.length === 0 && pl.pinned > 0,
-  pl.problems.length ? pl.problems.join('; ') : `${pl.pinned} pinned links, every path exists`);
+const linkProblems = [];
+const linkCounts = [];
+for (const [notes, version] of Object.entries(NOTES)) {
+  const pl = checkPinnedLinks(read(notes), ROOT, `v${version}`);
+  if (pl.pinned === 0) linkProblems.push(`${notes}: no pinned link`);
+  linkProblems.push(...pl.problems.map((x) => `${notes}: ${x}`));
+  linkCounts.push(`v${version} ${pl.pinned}`);
+}
+result('R5', "release-notes links are absolute, pinned to each release's tag, and exist", linkProblems.length === 0,
+  linkProblems.length ? linkProblems.join('; ') : `pinned links: ${linkCounts.join(', ')}; every path exists`);
+
+// R6 (v1.0.1, ADR-054): the wrapper and the pinned image use the same Maven.
+const mc = checkMavenConsistency(read(WRAPPER_PATH), read(DOCKERFILE_PATH));
+result('R6', 'Maven wrapper and pinned Maven image use the same Maven', mc.ok,
+  mc.ok ? `wrapper ${mc.wrapper} = image maven:${mc.image.tag}` : mc.problems.join('; '));
 
 console.log(`release-check: ${fails ? `FAIL (${fails})` : 'PASS'}`);
 process.exit(fails ? 1 : 0);

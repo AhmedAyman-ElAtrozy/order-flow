@@ -1,0 +1,20 @@
+# Planted failures on the real repository files, changed in memory only (no file written).
+
+## 0. unchanged repository: Maven consistency
+PASS: 
+
+## 0. unchanged repository: versions
+PASS: 
+
+## 1. wrapper bumped alone to 3.10.2 (as Dependabot #41 did)
+FAIL: wrapper Maven 3.10.2 != image Maven 3.9.16 (maven:3.9.16-eclipse-temurin-21); bump both together (ADR-054)
+
+## 2. README names OrderFlow v1.0.0 as current
+FAIL: README.md: "OrderFlow v1.0.0", expected v1.0.1
+
+## 3. the v1.0.0 notes rewritten to name OrderFlow v1.0.1
+FAIL: docs/release/RELEASE_NOTES.md: "OrderFlow v1.0.1", expected v1.0.0
+
+## 4. LIMITATIONS.md still titled OrderFlow v1.0.0
+FAIL: docs/release/LIMITATIONS.md: "OrderFlow v1.0.0", expected v1.0.1; docs/release/LIMITATIONS.md: does not name v1.0.1
+

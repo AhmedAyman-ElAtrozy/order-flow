@@ -59,7 +59,7 @@ jobs:
         working-directory: services/payment-adapter
         run: npm run lint
       - name: Script tests (security harness)
-        run: node --test scripts/security/lib.test.mjs scripts/release/pinned-links.test.mjs
+        run: node --test scripts/security/lib.test.mjs scripts/release/pinned-links.test.mjs scripts/release/version-check.test.mjs scripts/release/maven-consistency.test.mjs
 
   # (2) contracts: samples against schemas, invalid samples rejected.
   contracts:
@@ -91,8 +91,12 @@ jobs:
       - name: dev.ps1 env helpers return one hashtable (D-79 regression test)
         shell: pwsh
         run: ./scripts/dev-env.test.ps1
-      - name: release-check (version, open Critical/Major, scorecard evidence)
+      - name: release-check (version, open Critical/Major, scorecard evidence, Maven consistency)
         run: node scripts/release/release-check.mjs
+      # v1.0.1 (ADR-054): the Maven tag named in the Dockerfile resolves to the pinned digest, so the
+      # wrapper and the image really use the same Maven (release-check R6 checks the versions offline).
+      - name: Maven image tag resolves to the pinned digest
+        run: node scripts/release/maven-consistency.mjs --resolve-digest
 
   # (3) integration: real Postgres, Kafka and Redis from the dev overlay on this runner.
   integration:

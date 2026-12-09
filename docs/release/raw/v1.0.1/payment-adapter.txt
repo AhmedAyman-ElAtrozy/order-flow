@@ -1,0 +1,1 @@
+payment-adapter: memgate: not run: memory (1970 MB free)

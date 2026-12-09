@@ -1,0 +1,1 @@
+gateway: memgate: not run: memory (2304 MB free)

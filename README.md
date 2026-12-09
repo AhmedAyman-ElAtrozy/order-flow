@@ -230,7 +230,7 @@ Every number below is from a raw file produced by a run. `scripts/docs-check.ps1
 | Fault injection F1-F7 (Kafka, Postgres, Redis stopped; adapter killed; duplicates; two instances; poison records) | 7 of 7 PASS, I1-I9 PASS each | `docs/release/raw/faults/` |
 | Security tests (cross-user access, role escalation, token forgery, injection, callback forgery, SSRF, leakage, secret scans) | 114 PASS, 0 FAIL, 1 INFO | `docs/release/raw/security/results.md` |
 | Go race detector, all Orchestrator packages | 16 packages ok, 0 DATA RACE reports | `docs/release/raw/go-race.txt` |
-| Inventory suite (`mvnw verify`) | 127 tests, 0 failures | `docs/release/raw/inventory.txt` |
+| Inventory suite (`mvnw verify`) | 132 tests, 0 failures | `docs/release/raw/v1.0.1/inventory.txt` |
 | Backup, wipe and restore of the four schemas | 23 tables identical, invariants PASS before and after | `docs/release/raw/restore-drill/drill.log` |
 <!-- evidence:end -->
 

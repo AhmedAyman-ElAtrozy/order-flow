@@ -1,0 +1,7 @@
+PASS R4 release files exist: 11 files
+PASS R1 version v1.0.1 is consistent: 4 "OrderFlow v..." mentions: v1.0.1, and each release's notes name their own version
+PASS R2 no open Critical or Major defect: 79 register rows; Critical total 0; every Major fixed
+PASS R3 scorecard ratings have existing evidence: 10 criteria, every evidence path exists
+PASS R5 release-notes links are absolute, pinned to each release's tag, and exist: pinned links: v1.0.0 14, v1.0.1 13; every path exists
+PASS R6 Maven wrapper and pinned Maven image use the same Maven: wrapper 3.9.16 = image maven:3.9.16-eclipse-temurin-21
+release-check: PASS
