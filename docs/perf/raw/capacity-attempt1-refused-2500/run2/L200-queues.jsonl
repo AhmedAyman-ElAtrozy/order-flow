@@ -1,0 +1,11 @@
+{"t":"2026-12-14T19:24:02.895Z","lag":{"inventoryOrders":0,"orchestratorInventory":0},"waiting":{"PENDING":216,"STOCK_RESERVED":1,"PAYMENT_PENDING":2,"PAYMENT_UNKNOWN":0},"sampleSeconds":8.8}
+{"t":"2026-12-14T19:24:12.923Z","lag":{"inventoryOrders":333,"orchestratorInventory":435},"waiting":{"PENDING":1478,"STOCK_RESERVED":1,"PAYMENT_PENDING":2,"PAYMENT_UNKNOWN":0},"sampleSeconds":13.6}
+{"t":"2026-12-14T19:24:26.492Z","lag":{"inventoryOrders":664,"orchestratorInventory":769},"waiting":{"PENDING":2458,"STOCK_RESERVED":0,"PAYMENT_PENDING":2,"PAYMENT_UNKNOWN":0},"sampleSeconds":12.4}
+{"t":"2026-12-14T19:24:38.871Z","lag":{"inventoryOrders":765,"orchestratorInventory":1147},"waiting":{"PENDING":3681,"STOCK_RESERVED":0,"PAYMENT_PENDING":3,"PAYMENT_UNKNOWN":0},"sampleSeconds":11.4}
+{"t":"2026-12-14T19:24:50.261Z","lag":{"inventoryOrders":994,"orchestratorInventory":1591},"waiting":{"PENDING":4652,"STOCK_RESERVED":1,"PAYMENT_PENDING":2,"PAYMENT_UNKNOWN":0},"sampleSeconds":11.4}
+{"t":"2026-12-14T19:25:01.627Z","lag":{"inventoryOrders":1116,"orchestratorInventory":2043},"waiting":{"PENDING":5887,"STOCK_RESERVED":1,"PAYMENT_PENDING":3,"PAYMENT_UNKNOWN":0},"sampleSeconds":12}
+{"t":"2026-12-14T19:25:13.630Z","lag":{"inventoryOrders":1400,"orchestratorInventory":2476},"waiting":{"PENDING":6403,"STOCK_RESERVED":1,"PAYMENT_PENDING":3,"PAYMENT_UNKNOWN":0},"sampleSeconds":10.4}
+{"t":"2026-12-14T19:25:24.010Z","lag":{"inventoryOrders":1549,"orchestratorInventory":2758},"waiting":{"PENDING":6326,"STOCK_RESERVED":1,"PAYMENT_PENDING":2,"PAYMENT_UNKNOWN":0},"sampleSeconds":11.3}
+{"t":"2026-12-14T19:25:35.279Z","lag":{"inventoryOrders":1675,"orchestratorInventory":3158},"waiting":{"PENDING":7302,"STOCK_RESERVED":0,"PAYMENT_PENDING":3,"PAYMENT_UNKNOWN":0},"sampleSeconds":10.7}
+{"t":"2026-12-14T19:25:46.019Z","lag":{"inventoryOrders":1976,"orchestratorInventory":3564},"waiting":{"PENDING":7558,"STOCK_RESERVED":1,"PAYMENT_PENDING":2,"PAYMENT_UNKNOWN":0},"sampleSeconds":10.8}
+{"t":"2026-12-14T19:25:56.857Z","lag":{"inventoryOrders":2250,"orchestratorInventory":3976},"waiting":{"PENDING":7967,"STOCK_RESERVED":1,"PAYMENT_PENDING":2,"PAYMENT_UNKNOWN":0},"sampleSeconds":10.6}

@@ -1,0 +1,20 @@
+{
+    "users":  200,
+    "loginCapacity":  250,
+    "idleTimeoutSec":  900,
+    "minFreeMB":  2500,
+    "gatewayEnv":  {
+                       "RATE_LIMIT_ENABLED":  "true",
+                       "RATE_LIMIT_USER_CAPACITY":  "30",
+                       "RATE_LIMIT_USER_REFILL_PER_SEC":  "5",
+                       "RATE_LIMIT_LOGIN_CAPACITY":  "250",
+                       "RATE_LIMIT_LOGIN_REFILL_PER_SEC":  "0.2"
+                   },
+    "orchestratorEnv":  {
+                            "PAYMENT_INITIATOR_ENABLED":  "true"
+                        },
+    "changedFromDefaults":  [
+                                "RATE_LIMIT_LOGIN_CAPACITY=250 (default 10)"
+                            ],
+    "note":  "Per-user limit at its documented default (burst 30, 5/s). Only the login burst may differ from its default, so that k6 setup can log in every user from one IP within its 300 s setupTimeout."
+}
