@@ -97,11 +97,13 @@ L.push(`**Steps: ${main.length} run records, ${pass} PASS, ${fail} FAIL, ${notRu
 L.push('');
 L.push('## Per suite');
 L.push('');
-L.push('| Step | Result | Counts (from the raw output) | Duration, s | Free MB before / after | Raw |');
-L.push('|---|---|---|---|---|---|');
+L.push('Each step record carries its own start date (UTC): a step rerun later (Task 37: the scenarios, 2026-12-14) replaces only its own row.');
+L.push('');
+L.push('| Step | Run date (UTC) | Result | Counts (from the raw output) | Duration, s | Free MB before / after | Raw |');
+L.push('|---|---|---|---|---|---|---|');
 for (const s of main) {
   const text = read(s.raw);
-  L.push(`| ${s.name} | ${s.status} | ${countsOf(s.name, text) || ''} | ${s.durationS ?? ''} | ${s.freeMBBefore} / ${s.freeMBAfter ?? ''} | \`raw/${s.raw}\` |`);
+  L.push(`| ${s.name} | ${String(s.startedAt || '').slice(0, 10)} | ${s.status} | ${countsOf(s.name, text) || ''} | ${s.durationS ?? ''} | ${s.freeMBBefore} / ${s.freeMBAfter ?? ''} | \`raw/${s.raw}\` |`);
 }
 L.push('');
 if (missing.length) { L.push(`Not in this run (no step record): ${missing.join(', ')}.`); L.push(''); }
