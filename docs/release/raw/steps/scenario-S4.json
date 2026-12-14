@@ -2,9 +2,20 @@
     "name":  "scenario-S4",
     "step":  "scenario-S4",
     "heavy":  true,
-    "startedAt":  "2026-12-08T14:26:13.2988142Z",
-    "freeMBBefore":  2495,
+    "startedAt":  "2026-12-14T16:01:47.1481604Z",
+    "freeMBBefore":  4540,
     "minFreeMB":  2500,
     "raw":  "scenario-S4.txt",
-    "status":  "not run: memory (2495 MB free)"
+    "exitCode":  0,
+    "durationS":  229.2,
+    "status":  "PASS",
+    "freeMBAfter":  4540,
+    "selfTests":  [
+                      {
+                          "prefix":  "SKU-S4R1-29CE-",
+                          "exitCode":  0,
+                          "status":  "PASS",
+                          "raw":  "invariants/scenario-S4-SKU-S4R1-29CE.txt"
+                      }
+                  ]
 }

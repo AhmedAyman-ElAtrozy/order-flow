@@ -1,2 +1,21 @@
-STOP: free memory 2481 MB is under the 2500 MB floor; next run would be S3b run 1
+==> S3b run 1 (free memory 4432 MB)
+    started inventory pid 17772
+    started orchestrator pid 33532
+{"level":"info","timestamp":"2026-12-14T15:53:44.609Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 20028
+    consumer groups assigned after 6 s
+    killed orchestrator pid 33532
+    started orchestrator pid 30060
+    started orchestrator pid 38044
+    [PASS] I1 stock conserved  skus=5 violations=0 [initial/available+held: A=60/43+17 B=60/51+9 C=60/42+18 D=8/3+5 E=3/0+3]
+    [PASS] I2 one reservation, one answer per order  orders=42 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=42
+    [PASS] I3 outboxes drained, topic = outbox, valid envelopes  unpublished orders=0 inventory=0 topic: outboxIds=97 records=98 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=1 envelopes=97 invalid=0
+    [PASS] I4 state = history = reservation  orders=42 [reserved=24 rejected=10 cancelled=8] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0
+    [PASS] I5 inbox = distinct events handled  Order* events=50 in inventory inbox=50; Inventory* events=47 in orchestrator inbox=47; dup inbox ids (PK,sanity) inventory=0 orchestrator=0
+    [PASS] I6 confirmed = one confirmed attempt + one charge + committed  confirmed=0 violations: attemptNotOneConfirmed=0 chargesNotOne=0 reservationNotCommitted=0
+    [PASS] I7 no charge without a confirmed order  violations: cancelledWithCharge=0 chargeNotConfirmed=0; listed (charged, outcome still open)=0
+    [PASS] I8 attempts final, none INITIATING, delivered callbacks received  attempts=0 delivered callbacks=0 violations: openAttemptOnFinalOrder=0 initiating=0 deliveredNotInInbox=0 dupInboxIds(PK,sanity)=0
+    [PASS] I9 final orders with a RESERVED reservation and an unreplayed DLQ record (warning)  warnings=0 finalWithReserved=0 unreplayedDlqKeys=0
+==> S3b run 1: PASS (idle after 110 s) halted=True orderCreatedOnTopicTwice=1 inventoryDuplicateSkipped=1 created=42 refusedWhileDown=8 cancels=[200 x8]
 Results: D:\dev\order-flow\.run\scenario-results-S3b.md
+SCENARIOS: PASS

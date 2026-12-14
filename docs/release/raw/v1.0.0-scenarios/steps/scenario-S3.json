@@ -1,0 +1,10 @@
+{
+    "name":  "scenario-S3",
+    "step":  "scenario-S3",
+    "heavy":  true,
+    "startedAt":  "2026-12-08T14:23:50.0570918Z",
+    "freeMBBefore":  2420,
+    "minFreeMB":  2500,
+    "raw":  "scenario-S3.txt",
+    "status":  "not run: memory (2420 MB free)"
+}

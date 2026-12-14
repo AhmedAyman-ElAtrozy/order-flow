@@ -1,15 +1,21 @@
 {
-  "name": "scenario-S2",
-  "step": "scenario-S2",
-  "heavy": true,
-  "startedAt": "2026-12-08T14:22:14.3709121Z",
-  "freeMBBefore": 2508,
-  "minFreeMB": 2500,
-  "raw": "scenario-S2.txt",
-  "exitCode": 3,
-  "durationS": 0.6,
-  "status": "not run: memory (2481 MB free)",
-  "freeMBAfter": 2518,
-  "selfTests": [],
-  "note": "refused by scenarios.ps1 own floor (raw scenario-S2.txt); recorded as FAIL by the runner before its Gate #4 fix, corrected from the raw output"
+    "name":  "scenario-S2",
+    "step":  "scenario-S2",
+    "heavy":  true,
+    "startedAt":  "2026-12-14T15:38:11.4820040Z",
+    "freeMBBefore":  4656,
+    "minFreeMB":  2500,
+    "raw":  "scenario-S2.txt",
+    "exitCode":  0,
+    "durationS":  135.1,
+    "status":  "PASS",
+    "freeMBAfter":  4751,
+    "selfTests":  [
+                      {
+                          "prefix":  "SKU-S2R1-27B5-",
+                          "exitCode":  0,
+                          "status":  "PASS",
+                          "raw":  "invariants/scenario-S2-SKU-S2R1-27B5.txt"
+                      }
+                  ]
 }

@@ -1,0 +1,16 @@
+{
+    "name":  "scenario-S6",
+    "step":  "scenario-S6",
+    "heavy":  true,
+    "startedAt":  "2026-12-08T14:26:56.8562799Z",
+    "freeMBBefore":  2513,
+    "minFreeMB":  2500,
+    "raw":  "scenario-S6.txt",
+    "exitCode":  3,
+    "durationS":  0.6,
+    "status":  "not run: memory (2483 MB free)",
+    "freeMBAfter":  2528,
+    "selfTests":  [
+
+                  ]
+}

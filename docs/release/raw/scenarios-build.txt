@@ -1,4 +1,8 @@
 ==> build inventory jar (JDK 21)
 ==> build orchestrator (-tags testhooks: the crash hook is compiled in, OFF unless its env var is set)
+go: downloading github.com/twmb/franz-go v1.22.4
+go: downloading github.com/klauspost/compress v1.20.5
+go: downloading github.com/pierrec/lz4/v4 v4.1.34
+go: downloading github.com/twmb/franz-go/pkg/kmsg v1.15.2
 ==> payment adapter dependencies (npm ci; plain JavaScript, no build step)
 ==> build gateway

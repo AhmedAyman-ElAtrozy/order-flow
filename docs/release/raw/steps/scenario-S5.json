@@ -2,15 +2,20 @@
     "name":  "scenario-S5",
     "step":  "scenario-S5",
     "heavy":  true,
-    "startedAt":  "2026-12-08T14:26:34.8009248Z",
-    "freeMBBefore":  2504,
+    "startedAt":  "2026-12-14T16:10:44.3318807Z",
+    "freeMBBefore":  4493,
     "minFreeMB":  2500,
     "raw":  "scenario-S5.txt",
-    "exitCode":  3,
-    "durationS":  0.6,
-    "status":  "not run: memory (2471 MB free)",
-    "freeMBAfter":  2498,
+    "exitCode":  0,
+    "durationS":  105,
+    "status":  "PASS",
+    "freeMBAfter":  4582,
     "selfTests":  [
-
+                      {
+                          "prefix":  "SKU-S5R1-CD2E-",
+                          "exitCode":  0,
+                          "status":  "PASS",
+                          "raw":  "invariants/scenario-S5-SKU-S5R1-CD2E.txt"
+                      }
                   ]
 }

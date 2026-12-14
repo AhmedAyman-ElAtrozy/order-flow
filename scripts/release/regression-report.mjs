@@ -79,6 +79,11 @@ const derived = {}; // computed counts, also written to raw/derived-counts.json 
 const countsOf = (name, text) => (derived[name] = counts(name, text));
 const main = order.map((n) => byName[n]).filter(Boolean);
 const missing = order.filter((n) => !byName[n]);
+// Task 37: a step rerun after a fix (`regression.ps1 -Only <step> -Tag rerunN`) is listed right
+// below the step it reruns; the failed record stays in the table.
+const rerunsOf = (n) => steps.filter((s) => new RegExp(`^${n}-rerun\\d+$`).test(s.name)).sort((a, b) => a.name.localeCompare(b.name));
+const withReruns = main.flatMap((s) => [s, ...rerunsOf(s.name)]);
+const reruns = withReruns.filter((s) => !main.includes(s));
 
 const L = [];
 L.push('# Regression report (Task 31)');
@@ -95,13 +100,19 @@ const fail = main.filter((s) => s.status === 'FAIL').length;
 const notRun = main.filter((s) => `${s.status}`.startsWith('not run'));
 L.push(`**Steps: ${main.length} run records, ${pass} PASS, ${fail} FAIL, ${notRun.length} not run.** A memory refusal is retried once at the end of the run; the retry overwrites the step's record.`);
 L.push('');
+if (reruns.length) {
+  L.push(`**Reruns after a fix (${reruns.length}):** ${reruns.map((s) => `${s.name} ${s.status}`).join(', ')}. Each is listed below the step it reruns; the original record is kept.`);
+  L.push('');
+}
 L.push('## Per suite');
 L.push('');
-L.push('| Step | Result | Counts (from the raw output) | Duration, s | Free MB before / after | Raw |');
-L.push('|---|---|---|---|---|---|');
-for (const s of main) {
+L.push('Each step record carries its own start date (UTC): a step rerun later (Task 37: the scenarios, 2026-12-14) replaces only its own row.');
+L.push('');
+L.push('| Step | Run date (UTC) | Result | Counts (from the raw output) | Duration, s | Free MB before / after | Raw |');
+L.push('|---|---|---|---|---|---|---|');
+for (const s of withReruns) {
   const text = read(s.raw);
-  L.push(`| ${s.name} | ${s.status} | ${countsOf(s.name, text) || ''} | ${s.durationS ?? ''} | ${s.freeMBBefore} / ${s.freeMBAfter ?? ''} | \`raw/${s.raw}\` |`);
+  L.push(`| ${s.name} | ${String(s.startedAt || '').slice(0, 10)} | ${s.status} | ${countsOf(s.name, text) || ''} | ${s.durationS ?? ''} | ${s.freeMBBefore} / ${s.freeMBAfter ?? ''} | \`raw/${s.raw}\` |`);
 }
 L.push('');
 if (missing.length) { L.push(`Not in this run (no step record): ${missing.join(', ')}.`); L.push(''); }
@@ -112,7 +123,7 @@ L.push('`check-invariants.ps1 -SelfTest` for every prefix the step created: it p
 L.push('');
 L.push('| Step | Prefix | Self-test | Tampers caught | Tampers skipped (no sample in the run) | Raw |');
 L.push('|---|---|---|---|---|---|');
-for (const s of main) for (const t of s.selfTests || []) {
+for (const s of withReruns) for (const t of s.selfTests || []) {
   const txt = read(t.raw);
   const caught = (txt.match(/^\s+\[PASS\] .* is (caught|listed) by/gm) || []).length;
   const skipped = (txt.match(/^\s+\[SKIP\] (.*)$/gm) || []).map((l) => l.replace(/^\s+\[SKIP\] /, '').replace(/\|/g, '/').trim());

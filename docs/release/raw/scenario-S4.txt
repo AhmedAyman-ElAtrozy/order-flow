@@ -1,2 +1,24 @@
-STOP: free memory 2460 MB is under the 2500 MB floor; next run would be S4 run 1
+==> S4 run 1 (free memory 4494 MB)
+    started inventory pid 5540
+    started orchestrator pid 25872
+{"level":"info","timestamp":"2026-12-14T16:01:56.307Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 37756
+    consumer groups assigned after 6 s
+    killed inventory pid 5540
+    started inventory pid 30536
+    started inventory pid 26948
+    killed orchestrator pid 25872
+    started orchestrator pid 18148
+    started orchestrator pid 18144
+    [PASS] I1 stock conserved  skus=5 violations=0 [initial/available+held: A=60/41+19 B=60/44+16 C=60/41+19 D=8/2+6 E=3/0+3]
+    [PASS] I2 one reservation, one answer per order  orders=46 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=46
+    [PASS] I3 outboxes drained, topic = outbox, valid envelopes  unpublished orders=0 inventory=0 topic: outboxIds=105 records=105 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=0 envelopes=105 invalid=0
+    [PASS] I4 state = history = reservation  orders=46 [reserved=31 rejected=7 cancelled=8] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0
+    [PASS] I5 inbox = distinct events handled  Order* events=54 in inventory inbox=54; Inventory* events=51 in orchestrator inbox=51; dup inbox ids (PK,sanity) inventory=0 orchestrator=0
+    [PASS] I6 confirmed = one confirmed attempt + one charge + committed  confirmed=0 violations: attemptNotOneConfirmed=0 chargesNotOne=0 reservationNotCommitted=0
+    [PASS] I7 no charge without a confirmed order  violations: cancelledWithCharge=0 chargeNotConfirmed=0; listed (charged, outcome still open)=0
+    [PASS] I8 attempts final, none INITIATING, delivered callbacks received  attempts=0 delivered callbacks=0 violations: openAttemptOnFinalOrder=0 initiating=0 deliveredNotInInbox=0 dupInboxIds(PK,sanity)=0
+    [PASS] I9 final orders with a RESERVED reservation and an unreplayed DLQ record (warning)  warnings=0 finalWithReserved=0 unreplayedDlqKeys=0
+==> S4 run 1: PASS (idle after 63 s) haltedInventory=True haltedOrchestrator=True redeliveredDuplicates: inventory=3 orchestrator=1 created=46 cancels=[200 x8]
 Results: D:\dev\order-flow\.run\scenario-results-S4.md
+SCENARIOS: PASS

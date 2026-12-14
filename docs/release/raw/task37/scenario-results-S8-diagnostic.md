@@ -1,0 +1,7 @@
+| Scenario | Run | Result | Killed | Evidence | Idle (s) | Invariants |
+|---|---|---|---|---|---|---|
+| S8 | 2 | PASS | postgres container (stop at order 25, start at order 30; services NOT restarted) | samePids=True dbDownS=10 invStepDown=11 invLeader=1 orchStepDown=11 orchLeader=1 invRetry=2 orchRetry=4 invDupSkip=1 orchDupSkip=1 created=33 refusedWhileDown=17 cancels=[200 x7, 409 x1] | 23 | I1=PASS I2=PASS I3=PASS I4=PASS I5=PASS I6=PASS I7=PASS I8=PASS I9=PASS |
+
+| Scenario | Run | I1 numbers | I2 numbers | I3 numbers | I4 numbers | I5 numbers |
+|---|---|---|---|---|---|---|
+| S8 | 2 | skus=5 violations=0 [initial/available+held: A=60/49+11 B=60/55+5 C=60/47+13 D=8/4+4 E=3/0+3] | orders=33 multiReservation=0(UNIQUE,sanity) multiAnswer=0 answers=33 | unpublished orders=0 inventory=0 topic: outboxIds=80 records=82 missingOnTopic=0 ghosts=0 onTopicMoreThanOnce=2 envelopes=80 invalid=0 | orders=33 [reserved=16 rejected=10 cancelled=7] violations: lastHistory=0 createdRows=0 multiCancel=0 pending=0 reservedNoRes=0 rejectedNoTomb=0 cancelledHolding=0 releasedRows=0 | Order* events=40 in inventory inbox=40; Inventory* events=40 in orchestrator inbox=40; dup inbox ids (PK,sanity) inventory=0 orchestrator=0 |

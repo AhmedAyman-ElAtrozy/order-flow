@@ -1,0 +1,22 @@
+{
+  "name": "scenario-S1",
+  "step": "scenario-S1",
+  "heavy": true,
+  "startedAt": "2026-12-07T21:17:58.5600692Z",
+  "freeMBBefore": 3803,
+  "minFreeMB": 2500,
+  "raw": "scenario-S1.txt",
+  "exitCode": 0,
+  "durationS": 1758.5,
+  "status": "PASS",
+  "freeMBAfter": 3758,
+  "selfTests": [
+    {
+      "prefix": "SKU-S1R1-C73D-",
+      "exitCode": 0,
+      "status": "PASS",
+      "raw": "invariants/scenario-S1-SKU-S1R1-C73D.txt",
+      "note": "rerun after the checker fix and the restore in first-run/selftest-interrupted-restore.md"
+    }
+  ]
+}

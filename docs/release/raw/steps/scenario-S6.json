@@ -2,15 +2,20 @@
     "name":  "scenario-S6",
     "step":  "scenario-S6",
     "heavy":  true,
-    "startedAt":  "2026-12-08T14:26:56.8562799Z",
-    "freeMBBefore":  2513,
+    "startedAt":  "2026-12-14T16:17:18.3355832Z",
+    "freeMBBefore":  4469,
     "minFreeMB":  2500,
     "raw":  "scenario-S6.txt",
-    "exitCode":  3,
-    "durationS":  0.6,
-    "status":  "not run: memory (2483 MB free)",
-    "freeMBAfter":  2528,
+    "exitCode":  0,
+    "durationS":  218.2,
+    "status":  "PASS",
+    "freeMBAfter":  4567,
     "selfTests":  [
-
+                      {
+                          "prefix":  "SKU-S6R1-6374-",
+                          "exitCode":  0,
+                          "status":  "PASS",
+                          "raw":  "invariants/scenario-S6-SKU-S6R1-6374.txt"
+                      }
                   ]
 }

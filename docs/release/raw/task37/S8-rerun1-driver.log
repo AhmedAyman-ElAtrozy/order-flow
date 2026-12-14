@@ -1,0 +1,16 @@
+commit d306ebf 2026-12-14T17:44:51Z; orchestrator.exe go1.26.11
+S8 rerun1: starting with 3589 MB free (17:45:13)
+==> scenario-S8-rerun1 (3630 MB free)
+    killed orchestrator pid 31808
+    orchestrator2 not running
+    killed inventory pid 11920
+    inventory2 not running
+    payment not running
+    killed gateway pid 12548
+    PASS in 112 s
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+regression: done (summaries in docs\release\raw\steps\)
+S8 rerun1: finished (17:51:39), 3589 MB free

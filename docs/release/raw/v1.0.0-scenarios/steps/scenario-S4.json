@@ -1,0 +1,10 @@
+{
+    "name":  "scenario-S4",
+    "step":  "scenario-S4",
+    "heavy":  true,
+    "startedAt":  "2026-12-08T14:26:13.2988142Z",
+    "freeMBBefore":  2495,
+    "minFreeMB":  2500,
+    "raw":  "scenario-S4.txt",
+    "status":  "not run: memory (2495 MB free)"
+}
