@@ -1,0 +1,14 @@
+# D-80 check after the S8 rerun (2026-12-14): every record key on the two topics that starts with a UTF-8 BOM (EF BB BF), read as bytes by task37/bom-keys.mjs. The checker finds the known record of the failed run (orders.v1 partition 2 offset 147).
+## orderflow.orders.v1
+records read: 990; keys starting with a BOM: 2
+  Partition:1 Offset:135 key=<BOM>6ae35859-e6df-4bb7-bb23-b9555ed22a56
+  Partition:2 Offset:147 key=<BOM>13494a59-723c-4bc2-9cdf-ee0e3549ef77
+## orderflow.inventory.v1
+records read: 659; keys starting with a BOM: 2
+  Partition:1 Offset:130 key=<BOM>0e0e47f3-ec86-481a-b141-a4ed2e18bd00
+  Partition:1 Offset:150 key=<BOM>39eb0224-9c5f-4998-81bb-9c3c1b7175e4
+
+## Attribution (from the service logs of each run, .run/logs/)
+- orders.v1 p1/o135 and inventory.v1 p1/o130: S7's poison records (16:26Z; logged NOT_JSON at offset 135 and ENVELOPE_INVALID at offset 130). Poison either way; S7 PASSED.
+- orders.v1 p2/o147 and inventory.v1 p1/o150: the FAILED S8 run's duplicates (16:33Z; logged KEY_MISMATCH at those offsets). This is D-80.
+- The S8 rerun after the fix (17:45Z, commit d306ebf) added NO key with a BOM; its two duplicates were received, retried while Postgres was down and skipped as duplicates (invRetry=2 orchRetry=4 invDupSkip=1 orchDupSkip=1, raw/scenario-S8-rerun1.txt).

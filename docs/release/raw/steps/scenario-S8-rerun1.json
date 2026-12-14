@@ -1,0 +1,21 @@
+{
+    "name":  "scenario-S8-rerun1",
+    "step":  "scenario-S8",
+    "heavy":  true,
+    "startedAt":  "2026-12-14T17:45:14.5961061Z",
+    "freeMBBefore":  3630,
+    "minFreeMB":  2500,
+    "raw":  "scenario-S8-rerun1.txt",
+    "exitCode":  0,
+    "durationS":  112,
+    "status":  "PASS",
+    "freeMBAfter":  3684,
+    "selfTests":  [
+                      {
+                          "prefix":  "SKU-S8R1-B839-",
+                          "exitCode":  0,
+                          "status":  "PASS",
+                          "raw":  "invariants/scenario-S8-rerun1-SKU-S8R1-B839.txt"
+                      }
+                  ]
+}

@@ -6,6 +6,8 @@ Machine: AMD Ryzen 7 5800H with Radeon Graphics, 8 cores / 16 threads, 16236 MB 
 
 **Steps: 28 run records, 27 PASS, 1 FAIL, 0 not run.** A memory refusal is retried once at the end of the run; the retry overwrites the step's record.
 
+**Reruns after a fix (1):** scenario-S8-rerun1 PASS. Each is listed below the step it reruns; the original record is kept.
+
 ## Per suite
 
 Each step record carries its own start date (UTC): a step rerun later (Task 37: the scenarios, 2026-12-14) replaces only its own row.
@@ -40,6 +42,7 @@ Each step record carries its own start date (UTC): a step rerun later (Task 37: 
 | scenario-S6 | 2026-12-14 | PASS | S6 run 1: PASS; invariants: I1=PASS I2=PASS I3=PASS I4=PASS I5=PASS I6=PASS I7=PASS I8=PASS I9=PASS | 218.2 | 4469 / 4567 | `raw/scenario-S6.txt` |
 | scenario-S7 | 2026-12-14 | PASS | S7 run 1: PASS; invariants: I1=PASS I2=PASS I3=PASS I4=PASS I5=PASS I6=PASS I7=PASS I8=PASS I9=PASS | 120.7 | 4226 / 4429 | `raw/scenario-S7.txt` |
 | scenario-S8 | 2026-12-14 | FAIL | S8 run 1: FAIL; invariants: I1=PASS I2=PASS I3=PASS I4=PASS I5=PASS I6=PASS I7=PASS I8=PASS I9=PASS | 112.8 | 4022 / 4103 | `raw/scenario-S8.txt` |
+| scenario-S8-rerun1 | 2026-12-14 | PASS | S8 run 1: PASS; invariants: I1=PASS I2=PASS I3=PASS I4=PASS I5=PASS I6=PASS I7=PASS I8=PASS I9=PASS | 112 | 3630 / 3684 | `raw/scenario-S8-rerun1.txt` |
 
 ## Invariants I1-I9 self-test after each seeded step
 
@@ -64,6 +67,7 @@ Each step record carries its own start date (UTC): a step rerun later (Task 37: 
 | scenario-S6 | `SKU-S6R1-6374-` | PASS | 4 | I6-I8 tampers: no payment attempts in this run | `raw/invariants/scenario-S6-SKU-S6R1-6374.txt` |
 | scenario-S7 | `SKU-S7R1-338A-` | PASS | 4 | I6-I8 tampers: no payment attempts in this run | `raw/invariants/scenario-S7-SKU-S7R1-338A.txt` |
 | scenario-S8 | `SKU-S8R1-A73A-` | PASS | 4 | I6-I8 tampers: no payment attempts in this run | `raw/invariants/scenario-S8-SKU-S8R1-A73A.txt` |
+| scenario-S8-rerun1 | `SKU-S8R1-B839-` | PASS | 4 | I6-I8 tampers: no payment attempts in this run | `raw/invariants/scenario-S8-rerun1-SKU-S8R1-B839.txt` |
 
 ## Flaky-test check (fast suites, three runs each)
 
@@ -80,8 +84,10 @@ Run 1 is the main run above; runs 2 and 3 are `regression.ps1 -Only go-test,gate
 - Nothing in the step list was left unrun.
 - **Task 37 (2026-12-14), restart and replay scenarios on the v1.0.1 code (commit d9c3b44):** S1, S2, S3, S3b, S4, S5, S6, S7 and S8 all RAN, one at a time, through `scripts/regression.ps1 -Only scenario-<S>` with the Gate #4 rules (page cache dropped before each, 2.5 GB floor, one retry for memory). None was refused for memory (4022-5011 MB free at the start of each). Driver and full console: `task37/run-scenarios.sh`, `task37/scenarios-driver.log`; per scenario `scenario-S*.txt`, `scenario-results-S*.md`, `steps/scenario-S*.json`, and the invariants self-test after each in `invariants/scenario-S*-SKU-*.txt`.
   - **S1-S7: PASS**, I1-I9 PASS, self-test PASS.
-  - **S8: FAIL** (D-80). I1-I9 PASS and its self-test PASS, but the scenario's own recovery check failed: `invRetry=0 orchRetry=0 invDupSkip=0 orchDupSkip=0`. The cause is the harness, not the services: `Run-Cmd` runs every step under `chcp 65001`, and Windows PowerShell 5.1 then writes a UTF-8 BOM in front of anything piped to a native command, so `Send-Raw` re-sent the duplicate events with the key `EF BB BF` + orderId. Both consumers sent them to the DLQ as `KEY_MISMATCH` (`.run` logs quoted in D-80), before touching the database, so the retry-and-skip path the scenario must prove was never exercised. Reproduction: `task37/bom-repro.txt`.
-  - **S8 diagnostic (not the scenario's record):** the same `scenarios.ps1 -Scenario S8` run directly, without `chcp 65001` (how Week 3 ran it): PASS with `invRetry=2 orchRetry=4 invDupSkip=1 orchDupSkip=1 samePids=True`, I1-I9 PASS, self-test PASS (`task37/S8-diagnostic-direct.txt`, `task37/scenario-results-S8-diagnostic.md`, `task37/S8-diagnostic-selftest-SKU-S8R2-A04D.txt`). It shows the services recover; it does not replace the runner's FAIL, which stays open as D-80.
+  - The services were the v1.0.1 code (commit d9c3b44) built by the `scenarios-build` step with **Go 1.26.11** (`.run/orchestrator.exe`); the Go 1.26.12 update (four `net/http` advisories) came after these runs and was not run through the scenarios.
+  - **S8: FAIL** (D-80, now Fixed; this record is kept). I1-I9 PASS and its self-test PASS, but the scenario's own recovery check failed: `invRetry=0 orchRetry=0 invDupSkip=0 orchDupSkip=0`. The cause is the harness, not the services: `Run-Cmd` runs every step under `chcp 65001`, and Windows PowerShell 5.1 then writes a UTF-8 BOM in front of anything piped to a native command, so `Send-Raw` re-sent the duplicate events with the key `EF BB BF` + orderId. Both consumers sent them to the DLQ as `KEY_MISMATCH` (`.run` logs quoted in D-80), before touching the database, so the retry-and-skip path the scenario must prove was never exercised. Reproduction: `task37/bom-repro.txt`.
+  - **S8 diagnostic (not the scenario's record):** the same `scenarios.ps1 -Scenario S8` run directly, without `chcp 65001` (how Week 3 ran it): PASS with `invRetry=2 orchRetry=4 invDupSkip=1 orchDupSkip=1 samePids=True`, I1-I9 PASS, self-test PASS (`task37/S8-diagnostic-direct.txt`, `task37/scenario-results-S8-diagnostic.md`, `task37/S8-diagnostic-selftest-SKU-S8R2-A04D.txt`). It shows the services recover; it does not replace the runner's record.
+  - **S8 rerun through the runner after the harness fix (D-80, commit d306ebf: `Send-Raw` pipes without a BOM): PASS** with `invRetry=2 orchRetry=4 invDupSkip=1 orchDupSkip=1 samePids=True`, I1-I9 PASS, self-test PASS, same service build as the failed run (`scenario-S8-rerun1.txt`, `scenario-results-S8-rerun1.md`, `steps/scenario-S8-rerun1.json`, `invariants/scenario-S8-rerun1-SKU-S8R1-B839.txt`, driver `task37/run-s8-rerun.sh`, `task37/S8-rerun1-driver.log`). Byte check of every key on both topics: the rerun added no key with a BOM; the only four are S7's two poison records and the failed S8 run's two duplicates (`task37/S8-rerun1-bom-check.txt`).
 - **Before Task 37 (v1.0.0 final regression and Gate #4, 2026-12-08):** S2, S3, S3b, S4, S5, S6, S7 and S8 were refused below the 2.5 GB floor (three attempts in the final regression; at Gate #4 one at a time, 60 s wait and one retry each, 2420-2495 MB free). Those records are kept in `v1.0.0-scenarios/` (`scenario-S*.txt`, `scenario-results-S*.md`, `steps/scenario-S*.json`) and `gate4/scenarios-driver.log`.
   - `gate4/scenarios-driver-attempt1.log` is a first Gate #4 attempt whose log was written by two drivers at once (a stopped driver kept running); it was discarded and rerun.
   - S2 was first recorded as FAIL by the runner; the raw output showed the floor refusal, so it was corrected to not run (D-75; the runner is fixed).
