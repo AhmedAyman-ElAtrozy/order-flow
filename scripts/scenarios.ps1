@@ -145,13 +145,23 @@ SELECT (SELECT count(*) FROM orders.orders o WHERE o.status = 'PENDING' AND o.id
     throw "not idle after $IdleTimeout s"
 }
 
+# Send-Raw writes one record exactly as given. D-80: Windows PowerShell 5.1 writes text piped to a
+# native command with [Console]::InputEncoding, and under code page 65001 (scripts\regression.ps1
+# runs every step after `chcp 65001`) that encoding emits a UTF-8 BOM, so the key became
+# EF BB BF + key and the consumers rightly sent S8's "byte for byte" duplicates to the DLQ
+# (KEY_MISMATCH). Pipe with UTF-8 WITHOUT a BOM, for this call only, then restore the encoding.
 function Send-Raw([string]$topic, [string]$key, [string]$value) {
     $ErrorActionPreference = 'Continue'
     Push-Location $script:Root
+    $savedIn = [Console]::InputEncoding
     try {
+        [Console]::InputEncoding = New-Object System.Text.UTF8Encoding($false)
         ($key + '|' + $value) | & docker compose @script:ComposeFiles exec -T kafka /opt/kafka/bin/kafka-console-producer.sh `
             --bootstrap-server kafka:19092 --topic $topic --producer-property acks=all --property parse.key=true --property 'key.separator=|' 2>$null
-    } finally { Pop-Location }
+    } finally {
+        [Console]::InputEncoding = $savedIn
+        Pop-Location
+    }
 }
 
 function Read-Topic([string]$topic, [switch]$Headers) {
