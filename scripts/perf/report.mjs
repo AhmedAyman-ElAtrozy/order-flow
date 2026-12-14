@@ -18,6 +18,13 @@ if (!label || !out) { console.error('usage: report.mjs <label> <out.md> [title]'
 const dir = join(ROOT, 'docs', 'perf', 'raw', label);
 const env = JSON.parse(readFileSync(join(dir, 'env.json'), 'utf8'));
 const levels = readdirSync(dir).filter((n) => /^L\d+\.json$/.test(n)).sort().map((n) => JSON.parse(readFileSync(join(dir, n), 'utf8')));
+// Task 38 (D-81): say which gateway limits the run really had. A run without run-config.json was made
+// before Task 38: perf.ps1 then inherited the process harness's limits (scripts/lib/services.ps1), 100000.
+const rcFile = join(dir, 'run-config.json');
+const rc = existsSync(rcFile) ? JSON.parse(readFileSync(rcFile, 'utf8').replace(/^﻿/, '')) : null;
+const limitsText = rc
+  ? `Gateway rate limits: per user burst ${rc.gatewayEnv.RATE_LIMIT_USER_CAPACITY}, ${rc.gatewayEnv.RATE_LIMIT_USER_REFILL_PER_SEC}/s; login burst ${rc.gatewayEnv.RATE_LIMIT_LOGIN_CAPACITY}, ${rc.gatewayEnv.RATE_LIMIT_LOGIN_REFILL_PER_SEC}/s (\`run-config.json\`).`
+  : 'Gateway rate limits: **effectively off**. This run predates Task 38: `perf.ps1` inherited the process harness\'s per-user and login limits of 100000 (`scripts/lib/services.ps1`), not the documented defaults (burst 30, 5/s); found in Task 38 (D-81). The run had 0 429s, so the limiter was not exercised.';
 const v = (x) => (x === null || x === undefined ? 'n/a' : String(x));
 const ran = levels.filter((l) => l.table);
 const freeList = ran.map((l) => l.table.machine.freeMBBefore);
@@ -54,7 +61,7 @@ L.push(`> ${env.note}`);
 L.push('');
 L.push('## Load shape');
 L.push('');
-L.push('`perf/k6/orderflow.js`: 25 synthetic customers (`loadtest-01..25`), all logged in once in `setup()`; `constant-arrival-rate` at the target rate, 30 s warm-up (excluded) then 120 s measured; mix 70% `POST /orders` (unique Idempotency-Key, 1-3 lines, payment scenario SUCCESS), 20% `GET /orders/{id}`, 10% `GET /orders/{id}/history` of orders created in the run; plus 1 login every 10 s. Each level ran ONCE, on freshly restarted services, with its own SKUs (1,000,000 units each, so out-of-stock never happens). Default gateway rate limits (per user burst 30, 5/s); 429s are counted apart from errors.');
+L.push('`perf/k6/orderflow.js`: 25 synthetic customers (`loadtest-01..25`), all logged in once in `setup()`; `constant-arrival-rate` at the target rate, 30 s warm-up (excluded) then 120 s measured; mix 70% `POST /orders` (unique Idempotency-Key, 1-3 lines, payment scenario SUCCESS), 20% `GET /orders/{id}`, 10% `GET /orders/{id}/history` of orders created in the run; plus 1 login every 10 s. Each level ran ONCE, on freshly restarted services, with its own SKUs (1,000,000 units each, so out-of-stock never happens). ' + limitsText + ' 429s are counted apart from errors.');
 L.push('');
 L.push('## Results per level');
 L.push('');
