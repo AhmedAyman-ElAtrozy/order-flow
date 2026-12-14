@@ -1,0 +1,21 @@
+{
+    "name":  "scenario-S3",
+    "step":  "scenario-S3",
+    "heavy":  true,
+    "startedAt":  "2026-12-14T15:45:14.2043392Z",
+    "freeMBBefore":  4758,
+    "minFreeMB":  2500,
+    "raw":  "scenario-S3.txt",
+    "exitCode":  0,
+    "durationS":  205.6,
+    "status":  "PASS",
+    "freeMBAfter":  4389,
+    "selfTests":  [
+                      {
+                          "prefix":  "SKU-S3R1-FFD7-",
+                          "exitCode":  0,
+                          "status":  "PASS",
+                          "raw":  "invariants/scenario-S3-SKU-S3R1-FFD7.txt"
+                      }
+                  ]
+}

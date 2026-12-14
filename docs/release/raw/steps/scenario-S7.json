@@ -1,0 +1,21 @@
+{
+    "name":  "scenario-S7",
+    "step":  "scenario-S7",
+    "heavy":  true,
+    "startedAt":  "2026-12-14T16:25:41.8301898Z",
+    "freeMBBefore":  4226,
+    "minFreeMB":  2500,
+    "raw":  "scenario-S7.txt",
+    "exitCode":  0,
+    "durationS":  120.7,
+    "status":  "PASS",
+    "freeMBAfter":  4429,
+    "selfTests":  [
+                      {
+                          "prefix":  "SKU-S7R1-338A-",
+                          "exitCode":  0,
+                          "status":  "PASS",
+                          "raw":  "invariants/scenario-S7-SKU-S7R1-338A.txt"
+                      }
+                  ]
+}

@@ -1,0 +1,137 @@
+commit d9c3b44 2026-12-14T15:30:31Z
+S1: starting with 5016 MB free (15:30:51)
+==> scenario-S1 (5011 MB free)
+    killed orchestrator pid 19028
+    orchestrator2 not running
+    killed inventory pid 40368
+    inventory2 not running
+    payment not running
+    killed gateway pid 39432
+    PASS in 140.5 s
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+regression: done (summaries in docs\release\raw\steps\)
+S1: finished (15:37:49), 4301 MB free
+S2: starting with 4668 MB free (15:38:10)
+==> scenario-S2 (4656 MB free)
+    killed orchestrator pid 38364
+    orchestrator2 not running
+    killed inventory pid 20264
+    inventory2 not running
+    payment not running
+    killed gateway pid 32348
+    PASS in 135.1 s
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+regression: done (summaries in docs\release\raw\steps\)
+S2: finished (15:44:52), 4707 MB free
+S3: starting with 4771 MB free (15:45:13)
+==> scenario-S3 (4758 MB free)
+    killed orchestrator pid 25252
+    orchestrator2 not running
+    killed inventory pid 41788
+    inventory2 not running
+    payment not running
+    killed gateway pid 4392
+    PASS in 205.6 s
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+regression: done (summaries in docs\release\raw\steps\)
+S3: finished (15:53:14), 4510 MB free
+S3b: starting with 4518 MB free (15:53:35)
+==> scenario-S3b (4503 MB free)
+    killed orchestrator pid 38044
+    orchestrator2 not running
+    killed inventory pid 17772
+    inventory2 not running
+    payment not running
+    killed gateway pid 20028
+    PASS in 197.1 s
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+regression: done (summaries in docs\release\raw\steps\)
+S3b: finished (16:01:25), 4491 MB free
+S4: starting with 4556 MB free (16:01:46)
+==> scenario-S4 (4540 MB free)
+    killed orchestrator pid 18144
+    orchestrator2 not running
+    killed inventory pid 26948
+    inventory2 not running
+    payment not running
+    killed gateway pid 37756
+    PASS in 229.2 s
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+regression: done (summaries in docs\release\raw\steps\)
+S4: finished (16:10:22), 4588 MB free
+S5: starting with 4538 MB free (16:10:43)
+==> scenario-S5 (4493 MB free)
+    killed orchestrator pid 5260
+    orchestrator2 not running
+    killed inventory pid 22196
+    inventory2 not running
+    payment not running
+    killed gateway pid 19444
+    PASS in 105 s
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+regression: done (summaries in docs\release\raw\steps\)
+S5: finished (16:16:55), 4557 MB free
+S6: starting with 4487 MB free (16:17:17)
+==> scenario-S6 (4469 MB free)
+    killed orchestrator pid 40260
+    orchestrator2 not running
+    killed inventory pid 9112
+    inventory2 not running
+    payment not running
+    killed gateway pid 20540
+    PASS in 218.2 s
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+regression: done (summaries in docs\release\raw\steps\)
+S6: finished (16:25:20), 4322 MB free
+S7: starting with 4235 MB free (16:25:40)
+==> scenario-S7 (4226 MB free)
+    killed orchestrator pid 34864
+    orchestrator2 not running
+    killed inventory pid 6028
+    inventory2 not running
+    payment not running
+    killed gateway pid 28860
+    PASS in 120.7 s
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+regression: done (summaries in docs\release\raw\steps\)
+S7: finished (16:32:19), 3822 MB free
+S8: starting with 4066 MB free (16:32:45)
+==> scenario-S8 (4022 MB free)
+    killed orchestrator pid 36972
+    orchestrator2 not running
+    killed inventory pid 7512
+    inventory2 not running
+    payment not running
+    killed gateway pid 40052
+    FAIL in 112.8 s
+    orchestrator not running
+    inventory not running
+    payment not running
+    gateway not running
+regression: done (summaries in docs\release\raw\steps\)
+S8: finished (16:39:05), 4343 MB free
+ALL DONE 16:39:06

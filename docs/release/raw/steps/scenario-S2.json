@@ -1,0 +1,21 @@
+{
+    "name":  "scenario-S2",
+    "step":  "scenario-S2",
+    "heavy":  true,
+    "startedAt":  "2026-12-14T15:38:11.4820040Z",
+    "freeMBBefore":  4656,
+    "minFreeMB":  2500,
+    "raw":  "scenario-S2.txt",
+    "exitCode":  0,
+    "durationS":  135.1,
+    "status":  "PASS",
+    "freeMBAfter":  4751,
+    "selfTests":  [
+                      {
+                          "prefix":  "SKU-S2R1-27B5-",
+                          "exitCode":  0,
+                          "status":  "PASS",
+                          "raw":  "invariants/scenario-S2-SKU-S2R1-27B5.txt"
+                      }
+                  ]
+}

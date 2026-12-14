@@ -1,0 +1,21 @@
+{
+    "name":  "scenario-S3b",
+    "step":  "scenario-S3b",
+    "heavy":  true,
+    "startedAt":  "2026-12-14T15:53:35.8439315Z",
+    "freeMBBefore":  4503,
+    "minFreeMB":  2500,
+    "raw":  "scenario-S3b.txt",
+    "exitCode":  0,
+    "durationS":  197.1,
+    "status":  "PASS",
+    "freeMBAfter":  4608,
+    "selfTests":  [
+                      {
+                          "prefix":  "SKU-S3BR1-E818-",
+                          "exitCode":  0,
+                          "status":  "PASS",
+                          "raw":  "invariants/scenario-S3b-SKU-S3BR1-E818.txt"
+                      }
+                  ]
+}

@@ -1,0 +1,32 @@
+# D-80 reproduction (2026-12-14). Windows PowerShell 5.1.26100.9711, Windows 11.
+
+## enc.ps1
+$bytes = 'key|value' | & node -e "let b=[];process.stdin.on('data',d=>b.push(d)).on('end',()=>console.log(Buffer.concat(b).subarray(0,6).toString('hex')))"
+'consoleCP=' + [Console]::OutputEncoding.CodePage + ' inputCP=' + [Console]::InputEncoding.CodePage + ' inputPreamble=' + [Console]::InputEncoding.GetPreamble().Length + ' first bytes piped to a native command: ' + $bytes
+
+## enc-test.cmd (runs enc.ps1 under chcp 65001, then under chcp 437)
+@echo off
+chcp 65001 >nul
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0enc.ps1" > "%~dp0enc1.txt" 2>&1 < NUL
+chcp 437 >nul
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0enc.ps1" > "%~dp0enc2.txt" 2>&1 < NUL
+
+## output under chcp 65001 (what scripts/regression.ps1 Run-Cmd sets)
+consoleCP=65001 inputCP=65001 inputPreamble=3 first bytes piped to a native command: efbbbf6b6579
+## output under chcp 437
+consoleCP=437 inputCP=437 inputPreamble=0 first bytes piped to a native command: 6b65797c7661
+
+## the S8 record re-sent by Send-Raw (orderflow.orders.v1 partition 2 offset 147): key bytes, then the separator #KEYEND#
+0000000  ef  bb  bf  31  33  34  39  34  61  35  39  2d  37  32  33  63
+        357 273 277   1   3   4   9   4   a   5   9   -   7   2   3   c
+0000016  2d  34  62  63  32  2d  39  63  64  66  2d  65  65  30  65  33
+          -   4   b   c   2   -   9   c   d   f   -   e   e   0   e   3
+0000032  35  34  39  65  66  37  37  23  4b  45  59  45  4e  44  23  7b
+          5   4   9   e   f   7   7   #   K   E   Y   E   N   D   #   {
+0000048  22  65  76  65  6e  74  49  64  22  3a  22  30  63  30  63  63
+          "   e   v   e   n   t   I   d   "   :   "   0   c   0   c   c
+0000064
+
+## consumer logs of the S8 run (.run/logs/S8-run1/, not committed: logs of the whole machine run)
+{"timestamp":"2026-12-14T16:33:13.120Z","message":"poison record sent to DLQ reason=KEY_MISMATCH error=record key does not equal the envelope orderId topic=orderflow.orders.v1 partition=2 offset=147","logger_name":"com.orderflow.inventory.messaging.in.OrdersEventListener","thread_name":"inventory-orders-listener-2-C-1","level":"WARN","orderId":"13494a59-723c-4bc2-9cdf-ee0e3549ef77","correlationId":"c098ed6c-d344-49cd-9abc-4f1b97bf06fe","service":"inventory"}
+{"timestamp":"2026-12-14T16:33:15.923Z","level":"warn","message":"poison record sent to DLQ","service":"order-orchestrator","component":"inventory-consumer","group":"orchestrator-inventory","orderId":"39eb0224-9c5f-4998-81bb-9c3c1b7175e4","correlationId":"c40f3b5c-4493-4c4d-bddf-e3cd4de73583","partition":1,"offset":150,"reason":"KEY_MISMATCH","error":"record key does not equal the envelope orderId"}

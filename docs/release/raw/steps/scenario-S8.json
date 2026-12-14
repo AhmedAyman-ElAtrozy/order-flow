@@ -1,0 +1,21 @@
+{
+    "name":  "scenario-S8",
+    "step":  "scenario-S8",
+    "heavy":  true,
+    "startedAt":  "2026-12-14T16:32:45.8549200Z",
+    "freeMBBefore":  4022,
+    "minFreeMB":  2500,
+    "raw":  "scenario-S8.txt",
+    "exitCode":  1,
+    "durationS":  112.8,
+    "status":  "FAIL",
+    "freeMBAfter":  4103,
+    "selfTests":  [
+                      {
+                          "prefix":  "SKU-S8R1-A73A-",
+                          "exitCode":  0,
+                          "status":  "PASS",
+                          "raw":  "invariants/scenario-S8-SKU-S8R1-A73A.txt"
+                      }
+                  ]
+}
