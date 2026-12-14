@@ -12,6 +12,15 @@ const r1 = (x) => (x === null || x === undefined || Number.isNaN(x) ? null : Mat
 const r2 = (x) => (x === null || x === undefined || Number.isNaN(x) ? null : Math.round(x * 100) / 100);
 const STEADY_SECONDS = 120;
 const TYPES = ['create', 'get', 'history', 'login'];
+// Task 38: the floor this run used, the usual floor, free memory before and the minimum seen during
+// the run (sampler, every 2 s); belowUsualFloor = the minimum fell under the usual 2500 MB, so
+// memory pressure may have affected the run's latency.
+function floorOf(lv) {
+  const usual = lv.usualFloorMB ?? 2500;
+  const min = lv.table.machine.freeMBMinDuring;
+  lv.table.memory = { floorMB: lv.minFreeMB ?? null, usualFloorMB: usual, freeMBBefore: lv.freeMBAtStart ?? lv.table.machine.freeMBBefore ?? null,
+    freeMBMinDuring: min, belowUsualFloor: typeof min === 'number' ? min < usual : null };
+}
 
 for (const f of readdirSync(dir).filter((n) => /^L\d+\.json$/.test(n)).sort()) {
   const path = join(dir, f);
@@ -60,6 +69,7 @@ for (const f of readdirSync(dir).filter((n) => /^L\d+\.json$/.test(n)).sort()) {
       samples: samples.length,
     },
   };
+  floorOf(lv);
   // Task 38: throughput and queues (only when the level recorded them).
   if (lv.capacity) {
     const t0 = Date.parse(lv.capacity.windowStart);
@@ -188,6 +198,7 @@ for (const f of readdirSync(dir).filter((n) => /^B\d+\.json$/.test(n)).sort()) {
       samples: samples.length,
     },
   };
+  floorOf(lv);
   writeFileSync(path, JSON.stringify(lv, null, 2));
   console.log(`${tag}: ${types.create.ok} accepted in ${acceptS} s (${lv.table.acceptedOrdersPerSec}/s); all final after ${lv.table.firstCreatedToAllFinalS} s (${lv.table.endToEndOrdersPerSec}/s); e2e p95 ${lv.endToEnd?.p95ms} ms; errors ${errors}, 429 ${limited}`);
 }

@@ -41,6 +41,8 @@ param(
     [int[]]$Levels = @(5, 10, 25),
     [string]$Label = 'baseline',
     [switch]$SkipBuild,
+    # the memory floor (the usual 2.5 GB, as every other script); Task 38 may lower it for its runs only.
+    # Whatever it is, it is recorded, and a run whose free memory fell under the usual floor is marked.
     [int]$MinFreeMB = 2500,
     # synthetic customers loadtest-01..N (seeded, logged in once in k6 setup)
     [int]$Users = 25,
@@ -52,6 +54,7 @@ param(
     [int]$Burst = 0
 )
 $ErrorActionPreference = 'Stop'
+$UsualFloorMB = 2500   # the common floor of scenarios.ps1, regression.ps1, faults.ps1 (not changed here)
 . (Join-Path $PSScriptRoot 'lib\services.ps1')
 . (Join-Path $PSScriptRoot 'lib\invariants.ps1')
 
@@ -86,24 +89,25 @@ $gatewayEnv = [ordered]@{
     RATE_LIMIT_LOGIN_CAPACITY = "$LoginCapacity"; RATE_LIMIT_LOGIN_REFILL_PER_SEC = '0.2'
 }
 $runConfig = [ordered]@{
-    users = $Users; loginCapacity = $LoginCapacity; idleTimeoutSec = $IdleTimeoutSec; minFreeMB = $MinFreeMB
+    users = $Users; loginCapacity = $LoginCapacity; idleTimeoutSec = $IdleTimeoutSec; minFreeMB = $MinFreeMB; usualFloorMB = $UsualFloorMB
     gatewayEnv = $gatewayEnv
     orchestratorEnv = [ordered]@{ PAYMENT_INITIATOR_ENABLED = 'true' }
-    changedFromDefaults = @("RATE_LIMIT_LOGIN_CAPACITY=$LoginCapacity (default 10)" | Where-Object { $LoginCapacity -ne 10 })
+    changedFromDefaults = @(@("RATE_LIMIT_LOGIN_CAPACITY=$LoginCapacity (default 10)" | Where-Object { $LoginCapacity -ne 10 }) + @("memory floor -MinFreeMB $MinFreeMB (usual $UsualFloorMB)" | Where-Object { $MinFreeMB -ne $UsualFloorMB }))
     note = 'Per-user limit at its documented default (burst 30, 5/s). Only the login burst may differ from its default, so that k6 setup can log in every user from one IP within its 300 s setupTimeout.'
 }
 $rc = Join-Path $raw 'run-config.json'
 if (Test-Path $rc) {
     $old = Get-Content $rc -Raw | ConvertFrom-Json
-    if ($old.users -ne $Users -or $old.loginCapacity -ne $LoginCapacity) { throw "run-config.json of $Label has users=$($old.users) loginCapacity=$($old.loginCapacity); use another -Label" }
+    if ($old.users -ne $Users -or $old.loginCapacity -ne $LoginCapacity -or $old.minFreeMB -ne $MinFreeMB) { throw "run-config.json of $Label has users=$($old.users) loginCapacity=$($old.loginCapacity) minFreeMB=$($old.minFreeMB); use another -Label" }
 } else { [System.IO.File]::WriteAllText($rc, ($runConfig | ConvertTo-Json -Depth 4)) }
 
 if ($Burst -gt 0) { $Levels = @($Burst) }
 foreach ($rate in $Levels) {
     $tag = $(if ($Burst -gt 0) { "B$Burst" } else { 'L{0:D2}' -f $rate })
     $levelFile = Join-Path $raw "$tag.json"
-    $result = [ordered]@{ label = $Label; rate = $(if ($Burst -gt 0) { $null } else { $rate }); burst = $(if ($Burst -gt 0) { $Burst } else { $null }); minFreeMB = $MinFreeMB; users = $Users; gatewayEnv = $gatewayEnv }
+    $result = [ordered]@{ label = $Label; rate = $(if ($Burst -gt 0) { $null } else { $rate }); burst = $(if ($Burst -gt 0) { $Burst } else { $null }); minFreeMB = $MinFreeMB; usualFloorMB = $UsualFloorMB; freeMBAtStart = $null; users = $Users; gatewayEnv = $gatewayEnv }
     $free = FreeMB
+    $result.freeMBAtStart = $free
     if ($free -lt $MinFreeMB) {
         $result.status = "not run: memory ($free MB free)"
         [System.IO.File]::WriteAllText($levelFile, ($result | ConvertTo-Json -Depth 6))
