@@ -14,18 +14,42 @@
     6. wait for idle, then END-TO-END completion from the database (creation -> first final state)
        and the invariants I1-I9 for this level's orders;
     7. snapshot AFTER, stop the services.
-  Raw output: docs\perf\raw\<Label>\ (env.json, L<rate>-k6.json, L<rate>-samples.jsonl,
-  L<rate>.json). The report is generated from those files (scripts\perf\report.mjs).
+  Raw output: docs\perf\raw\<Label>\ (env.json, run-config.json, L<rate>-k6.json,
+  L<rate>-samples.jsonl, L<rate>-queues.jsonl, L<rate>.json). The report is generated from those
+  files (scripts\perf\report.mjs, scripts\perf\capacity-report.mjs).
+
+  Gateway rate limits (Task 38): the process harness (scripts\lib\services.ps1) starts the gateway
+  with the per-user and login limits at 100000 (for the scenario bursts). Before Task 38 perf.ps1
+  inherited that, so the Task 29/30 runs had the limiter effectively off. perf.ps1 now starts the
+  gateway with the documented defaults (services/api-identity/src/common/config.ts): per user
+  burst 30, 5/s; login burst -LoginCapacity (default 10), 0.2/s. -Users spreads the load over that
+  many synthetic customers so each one stays under its own limit. Every value used is written to
+  run-config.json and to each level's JSON.
 
 .EXAMPLE
   .\scripts\perf.ps1 -Label baseline
   .\scripts\perf.ps1 -Label after -Levels 25 -SkipBuild
+  .\scripts\perf.ps1 -Label capacity-burst-run1 -Burst 1000 -Users 200 -LoginCapacity 250
+
+  -Burst <n> (Task 38) runs perf\k6\burst.js instead of the levels: n orders as fast as the gateway
+  accepts them (n / Users creates per user, reads at the same odds), same setup, limits, SKUs,
+  idle wait and invariants as a level. Its files are B<n>.json, B<n>-k6.json, B<n>-samples.jsonl,
+  B<n>-queues.jsonl. The samplers keep running after k6 ends, until every order of the burst is
+  final (a keeper process holds them), so the backlog peak after the last accepted order is seen.
 #>
 param(
     [int[]]$Levels = @(5, 10, 25),
     [string]$Label = 'baseline',
     [switch]$SkipBuild,
-    [int]$MinFreeMB = 2500
+    [int]$MinFreeMB = 2500,
+    # synthetic customers loadtest-01..N (seeded, logged in once in k6 setup)
+    [int]$Users = 25,
+    # login burst per client IP; k6 setup logs in all -Users from one IP (default 10, as config.ts)
+    [int]$LoginCapacity = 10,
+    # after the load: how long to wait for every order of the level to be final
+    [int]$IdleTimeoutSec = 300,
+    # Task 38: a burst of this many orders instead of the levels (0 = levels)
+    [int]$Burst = 0
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib\services.ps1')
@@ -49,14 +73,36 @@ if (-not $password) { throw 'LOADTEST_PASSWORD missing (.env or .env.example)' }
 
 foreach ($n in $all) { Kill-Svc $n }
 if (-not $SkipBuild) { Build-Services }
-& node (Join-Path $PSScriptRoot 'seed-loadtest-users.mjs')
+& node (Join-Path $PSScriptRoot 'seed-loadtest-users.mjs') --count $Users
 if ($LASTEXITCODE -ne 0) { throw 'seeding the load-test users failed' }
-Snapshot (Join-Path $raw 'env.json') | Out-Null
+# env.json describes the machine when the label's first level started (a later call that adds a
+# level to the same label keeps it; each level also has its own before/after snapshot)
+if (-not (Test-Path (Join-Path $raw 'env.json'))) { Snapshot (Join-Path $raw 'env.json') | Out-Null }
+# The gateway config of this run: the documented defaults for the per-user limit, the login burst
+# from -LoginCapacity (Task 38). Recorded, never typed into the report by hand.
+$gatewayEnv = [ordered]@{
+    RATE_LIMIT_ENABLED = 'true'
+    RATE_LIMIT_USER_CAPACITY = '30'; RATE_LIMIT_USER_REFILL_PER_SEC = '5'
+    RATE_LIMIT_LOGIN_CAPACITY = "$LoginCapacity"; RATE_LIMIT_LOGIN_REFILL_PER_SEC = '0.2'
+}
+$runConfig = [ordered]@{
+    users = $Users; loginCapacity = $LoginCapacity; idleTimeoutSec = $IdleTimeoutSec; minFreeMB = $MinFreeMB
+    gatewayEnv = $gatewayEnv
+    orchestratorEnv = [ordered]@{ PAYMENT_INITIATOR_ENABLED = 'true' }
+    changedFromDefaults = @("RATE_LIMIT_LOGIN_CAPACITY=$LoginCapacity (default 10)" | Where-Object { $LoginCapacity -ne 10 })
+    note = 'Per-user limit at its documented default (burst 30, 5/s). Only the login burst may differ from its default, so that k6 setup can log in every user from one IP within its 300 s setupTimeout.'
+}
+$rc = Join-Path $raw 'run-config.json'
+if (Test-Path $rc) {
+    $old = Get-Content $rc -Raw | ConvertFrom-Json
+    if ($old.users -ne $Users -or $old.loginCapacity -ne $LoginCapacity) { throw "run-config.json of $Label has users=$($old.users) loginCapacity=$($old.loginCapacity); use another -Label" }
+} else { [System.IO.File]::WriteAllText($rc, ($runConfig | ConvertTo-Json -Depth 4)) }
 
+if ($Burst -gt 0) { $Levels = @($Burst) }
 foreach ($rate in $Levels) {
-    $tag = 'L{0:D2}' -f $rate
+    $tag = $(if ($Burst -gt 0) { "B$Burst" } else { 'L{0:D2}' -f $rate })
     $levelFile = Join-Path $raw "$tag.json"
-    $result = [ordered]@{ label = $Label; rate = $rate; minFreeMB = $MinFreeMB }
+    $result = [ordered]@{ label = $Label; rate = $(if ($Burst -gt 0) { $null } else { $rate }); burst = $(if ($Burst -gt 0) { $Burst } else { $null }); minFreeMB = $MinFreeMB; users = $Users; gatewayEnv = $gatewayEnv }
     $free = FreeMB
     if ($free -lt $MinFreeMB) {
         $result.status = "not run: memory ($free MB free)"
@@ -64,14 +110,16 @@ foreach ($rate in $Levels) {
         Write-Host "==> $tag $($result.status)" -ForegroundColor Yellow
         continue
     }
-    Write-Host "==> level $rate req/s ($free MB free)" -ForegroundColor Cyan
+    Write-Host "==> $tag ($free MB free)" -ForegroundColor Cyan
     try {
         foreach ($n in $all) { Kill-Svc $n }
         Start-Svc 'inventory' | Out-Null
         Start-Svc 'payment' | Out-Null
         # the harness default is PAYMENT_INITIATOR_ENABLED=false (services.ps1); a perf run pays
         Start-Svc 'orchestrator' @{ 'PAYMENT_INITIATOR_ENABLED' = 'true' } | Out-Null
-        Start-Svc 'gateway' @{ 'RATE_LIMIT_KEY_PREFIX' = ('rl-perf-' + [guid]::NewGuid().ToString('N').Substring(0, 8)) } | Out-Null
+        $gw = @{ 'RATE_LIMIT_KEY_PREFIX' = ('rl-perf-' + [guid]::NewGuid().ToString('N').Substring(0, 8)) }
+        foreach ($k in $gatewayEnv.Keys) { $gw[$k] = $gatewayEnv[$k] }
+        Start-Svc 'gateway' $gw | Out-Null
         Wait-ConsumersAssigned @('inventory-orders', 'orchestrator-inventory') | Out-Null
 
         # Drain: no order left over from earlier runs may still be in flight, or its work (payment,
@@ -98,16 +146,39 @@ foreach ($rate in $Levels) {
         $summary = Join-Path $raw "$tag-k6.json"
         $samples = Join-Path $raw "$tag-samples.jsonl"
         Remove-Item $summary, $samples -ErrorAction SilentlyContinue
-        $env:RATE = "$rate"; $env:SKU_PREFIX = $prefix; $env:LOADTEST_PASSWORD = $password; $env:USERS = '25'
+        $queues = Join-Path $raw "$tag-queues.jsonl"
+        Remove-Item $queues -ErrorAction SilentlyContinue
+        $env:RATE = "$rate"; $env:SKU_PREFIX = $prefix; $env:LOADTEST_PASSWORD = $password; $env:USERS = "$Users"
+        $k6Script = 'orderflow.js'
+        if ($Burst -gt 0) {
+            $env:BURST = "$Burst"; $k6Script = 'burst.js'
+            # the keeper: the samplers watch ITS pid, and it lives until the flag file is removed
+            # (after the idle wait), so they also sample the drain after k6 has finished
+            $flag = Join-Path $script:RunDir "perf-$tag-keeper.flag"
+            Set-Content -Path $flag -Value 'x'
+            $keeper = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-Command', "while (Test-Path '$flag') { Start-Sleep -Milliseconds 500 }") -NoNewWindow -PassThru
+        }
         $log = Join-Path $script:LogDir "k6-$Label-$tag.log"
         $started = (Get-Date).ToUniversalTime()
-        $p = Start-Process -FilePath $k6 -ArgumentList @('run', '--quiet', '--no-color', '--summary-export', "`"$summary`"", "`"$(Join-Path $root 'perf\k6\orderflow.js')`"") `
+        $p = Start-Process -FilePath $k6 -ArgumentList @('run', '--quiet', '--no-color', '--summary-export', "`"$summary`"", "`"$(Join-Path $root "perf\k6\$k6Script")`"") `
             -RedirectStandardOutput $log -RedirectStandardError "$log.err" -NoNewWindow -PassThru
         # Windows PowerShell 5.1: ExitCode stays empty unless the handle is read while the process runs.
         $null = $p.Handle
+        $watchPid = $(if ($Burst -gt 0) { $keeper.Id } else { $p.Id })
         $s = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'perf\sampler.ps1')`"",
-            '-Out', "`"$samples`"", '-K6Pid', "$($p.Id)", '-MinFreeMB', "$MinFreeMB") -NoNewWindow -PassThru
-        $p.WaitForExit(); $s.WaitForExit()
+            '-Out', "`"$samples`"", '-K6Pid', "$watchPid", '-MinFreeMB', "$MinFreeMB") -NoNewWindow -PassThru
+        # Task 38: queues every 10 s (consumer lag, orders waiting per stage), a separate process so
+        # its docker exec calls never delay the 2 s sampler
+        $q = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'perf\queue-sampler.ps1')`"",
+            '-Out', "`"$queues`"", '-K6Pid', "$watchPid") -NoNewWindow -PassThru
+        if ($Burst -gt 0) {
+            # the memory watchdog stops the keeper: then stop k6 too
+            while (-not $p.HasExited) {
+                if ($keeper.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+                Start-Sleep -Milliseconds 500
+            }
+            $p.WaitForExit()
+        } else { $p.WaitForExit(); $s.WaitForExit(); $q.WaitForExit() }
         # k6 exports setup() data (the users' access tokens) into the summary: remove it at once,
         # before the file can be committed (Task 29 finding)
         if (Test-Path $summary) {
@@ -123,14 +194,15 @@ foreach ($rate in $Levels) {
         } else {
             # wait for idle: every order of the level final, both outboxes drained
             $scope = "SELECT DISTINCT order_id FROM orders.order_items WHERE sku LIKE '$prefix%'"
-            $deadline = (Get-Date).AddSeconds(300)
+            $deadline = (Get-Date).AddSeconds($IdleTimeoutSec)
             do {
                 $open = [int](Sql1 "SELECT count(*) FROM orders.orders WHERE id IN ($scope) AND status NOT IN ('CONFIRMED','CANCELLED','REJECTED_OUT_OF_STOCK');")
                 $unpub = [int](Sql1 "SELECT (SELECT count(*) FROM orders.outbox WHERE published_at IS NULL) + (SELECT count(*) FROM inventory.outbox WHERE published_at IS NULL);")
                 if ($open -eq 0 -and $unpub -eq 0) { break }
                 Start-Sleep -Seconds 2
             } while ((Get-Date) -lt $deadline)
-            $result.idle = [ordered]@{ openOrders = $open; unpublishedRows = $unpub; idleWithin300s = ($open -eq 0 -and $unpub -eq 0) }
+            $result.idle = [ordered]@{ openOrders = $open; unpublishedRows = $unpub; idleWithin300s = ($open -eq 0 -and $unpub -eq 0); idleTimeoutSec = $IdleTimeoutSec }
+            if ($Burst -gt 0) { Remove-Item $flag -ErrorAction SilentlyContinue; $s.WaitForExit(); $q.WaitForExit() }
 
             # END-TO-END completion: orders.created_at -> the first history row in a final state
             $e2e = Sql1 @"
@@ -153,6 +225,45 @@ SELECT count(*), count(done),
             }
             $result.finalStates = $dist
 
+            # Task 38, throughput from the database: t0 = the level's first order (k6 warm-up start);
+            # the measured window is t0+30 s .. t0+150 s, as in k6. Orders created in it, orders that
+            # reached their FIRST final state in it, and how long the backlog took to clear after the
+            # last order was created.
+            if ($Burst -gt 0) {
+            # Task 38 burst, from the database: the first order created, the last order created
+            # (accepted), the last order to reach its FIRST final state.
+            $b = (Sql1 @"
+WITH lv AS (
+  SELECT o.id, o.created_at,
+         (SELECT min(h.at) FROM orders.order_history h WHERE h.order_id = o.id AND h.to_status IN ('CONFIRMED','CANCELLED','REJECTED_OUT_OF_STOCK')) AS done
+    FROM orders.orders o WHERE o.id IN ($scope))
+SELECT to_char(min(created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), count(*), count(done),
+       round(EXTRACT(EPOCH FROM max(created_at) - min(created_at))::numeric, 2),
+       round(EXTRACT(EPOCH FROM max(done) - min(created_at))::numeric, 2)
+  FROM lv;
+"@) -split '\|'
+            $result.burstDb = [ordered]@{ firstCreatedAt = $b[0]; orders = [int]$b[1]; final = [int]$b[2]; firstToLastCreatedS = [double]$b[3]; firstCreatedToAllFinalS = [double]$b[4] }
+            } else {
+            $cap = (Sql1 @"
+WITH lv AS (
+  SELECT o.id, o.created_at,
+         (SELECT min(h.at) FROM orders.order_history h WHERE h.order_id = o.id AND h.to_status IN ('CONFIRMED','CANCELLED','REJECTED_OUT_OF_STOCK')) AS done
+    FROM orders.orders o WHERE o.id IN ($scope)),
+w AS (SELECT min(created_at) AS t0 FROM lv)
+SELECT to_char(w.t0 AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+       count(*) FILTER (WHERE lv.created_at >= w.t0 + interval '30 s' AND lv.created_at < w.t0 + interval '150 s'),
+       count(*) FILTER (WHERE lv.done >= w.t0 + interval '30 s' AND lv.done < w.t0 + interval '150 s'),
+       round(EXTRACT(EPOCH FROM max(lv.created_at) - w.t0)::numeric, 1),
+       round(EXTRACT(EPOCH FROM max(lv.done) - max(lv.created_at))::numeric, 1)
+  FROM lv, w GROUP BY w.t0;
+"@) -split '\|'
+            $result.capacity = [ordered]@{
+                windowStart = $cap[0]; windowSeconds = 120
+                createdInWindow = [int]$cap[1]; finalInWindow = [int]$cap[2]
+                lastCreatedAfterS = [double]$cap[3]; drainAfterLastCreatedS = [double]$cap[4]
+            }
+            }
+
             $inv = Test-Invariants $prefix $initial -Quiet
             $result.invariants = [ordered]@{}
             foreach ($k in $inv.Keys) { $result.invariants[($k -split ' ')[0]] = [ordered]@{ ok = $inv[$k].ok; numbers = $inv[$k].numbers } }
@@ -163,7 +274,9 @@ SELECT count(*), count(done),
         $result.after = Snapshot (Join-Path $script:RunDir "perf-$tag-after.json")
     } finally {
         foreach ($n in $all) { Save-SvcLogs $n; Kill-Svc $n }
-        Remove-Item Env:RATE, Env:SKU_PREFIX, Env:LOADTEST_PASSWORD, Env:USERS -ErrorAction SilentlyContinue
+        Remove-Item Env:RATE, Env:SKU_PREFIX, Env:LOADTEST_PASSWORD, Env:USERS, Env:BURST -ErrorAction SilentlyContinue
+        if ($flag) { Remove-Item $flag -ErrorAction SilentlyContinue }
+        if ($q -and -not $q.HasExited) { Stop-Process -Id $q.Id -Force -ErrorAction SilentlyContinue }
         [System.IO.File]::WriteAllText($levelFile, ($result | ConvertTo-Json -Depth 6))
     }
     Write-Host "==> $tag $($result.status)" -ForegroundColor Cyan
