@@ -57,6 +57,7 @@ $ErrorActionPreference = 'Stop'
 $UsualFloorMB = 2500   # the common floor of scenarios.ps1, regression.ps1, faults.ps1 (not changed here)
 . (Join-Path $PSScriptRoot 'lib\services.ps1')
 . (Join-Path $PSScriptRoot 'lib\invariants.ps1')
+. (Join-Path $PSScriptRoot 'lib\native-step.ps1')
 
 $root = Split-Path $PSScriptRoot -Parent
 $raw = Join-Path $root "docs\perf\raw\$Label"
@@ -76,8 +77,8 @@ if (-not $password) { throw 'LOADTEST_PASSWORD missing (.env or .env.example)' }
 
 foreach ($n in $all) { Kill-Svc $n }
 if (-not $SkipBuild) { Build-Services }
-& node (Join-Path $PSScriptRoot 'seed-loadtest-users.mjs') --count $Users
-if ($LASTEXITCODE -ne 0) { throw 'seeding the load-test users failed' }
+$code = Invoke-NativeStep 'seed users' 'node' @((Join-Path $PSScriptRoot 'seed-loadtest-users.mjs'), '--count', "$Users")
+if ($code -ne 0) { throw 'seeding the load-test users failed' }
 # env.json describes the machine when the label's first level started (a later call that adds a
 # level to the same label keeps it; each level also has its own before/after snapshot)
 if (-not (Test-Path (Join-Path $raw 'env.json'))) { Snapshot (Join-Path $raw 'env.json') | Out-Null }
@@ -186,8 +187,9 @@ foreach ($rate in $Levels) {
         # k6 exports setup() data (the users' access tokens) into the summary: remove it at once,
         # before the file can be committed (Task 29 finding)
         if (Test-Path $summary) {
-            & node (Join-Path $PSScriptRoot 'perf\scrub-summary.mjs') $summary
-            if ($LASTEXITCODE -ne 0) { throw "scrub-summary failed for $summary" }
+            # Invoke-NativeStep: Task 38 L5 run 1 crashed here (0xE9, console title). Scrubbing twice is harmless.
+            $code = Invoke-NativeStep 'scrub-summary' 'node' @((Join-Path $PSScriptRoot 'perf\scrub-summary.mjs'), $summary)
+            if ($code -ne 0) { throw "scrub-summary failed for $summary" }
         }
         $result.k6ExitCode = $p.ExitCode
         $result.window = [ordered]@{ startedAt = $started.ToString('yyyy-MM-ddTHH:mm:ssZ'); endedAt = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
@@ -276,14 +278,19 @@ SELECT to_char(w.t0 AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
             $result.status = $(if ($p.ExitCode -eq 0 -and $failed.Count -eq 0 -and $idleOk) { 'ran' } else { "ran with problems: k6 exit $($p.ExitCode), idle within 300 s: $idleOk, invariants failing: $($failed -join ',')" })
         }
         $result.after = Snapshot (Join-Path $script:RunDir "perf-$tag-after.json")
+    } catch {
+        # A harness crash must never look like a run: the level file says "no result" and why.
+        $result.status = "no result: harness error ($($_.FullyQualifiedErrorId)): " + ("$($_.Exception.Message)" -replace '\s+', ' ')
+        Write-Host "==> $tag $($result.status)" -ForegroundColor Red
     } finally {
         foreach ($n in $all) { Save-SvcLogs $n; Kill-Svc $n }
         Remove-Item Env:RATE, Env:SKU_PREFIX, Env:LOADTEST_PASSWORD, Env:USERS, Env:BURST -ErrorAction SilentlyContinue
         if ($flag) { Remove-Item $flag -ErrorAction SilentlyContinue }
         if ($q -and -not $q.HasExited) { Stop-Process -Id $q.Id -Force -ErrorAction SilentlyContinue }
+        # after a harness error: nothing of this level may keep running (k6, keeper, sampler)
+        foreach ($proc in @($p, $keeper, $s)) { if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } }
         [System.IO.File]::WriteAllText($levelFile, ($result | ConvertTo-Json -Depth 6))
     }
     Write-Host "==> $tag $($result.status)" -ForegroundColor Cyan
 }
-& node (Join-Path $PSScriptRoot 'perf\summarize.mjs') $raw
-exit $LASTEXITCODE
+exit (Invoke-NativeStep 'summarize' 'node' @((Join-Path $PSScriptRoot 'perf\summarize.mjs'), $raw))

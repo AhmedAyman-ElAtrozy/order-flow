@@ -5,6 +5,7 @@
 //   node scripts/perf/summarize.mjs docs/perf/raw/<label>
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { statusOf } from './status-of.mjs';
 
 const dir = process.argv[2];
 if (!dir) { console.error('usage: summarize.mjs <raw dir>'); process.exit(2); }
@@ -27,7 +28,7 @@ for (const f of readdirSync(dir).filter((n) => /^L\d+\.json$/.test(n)).sort()) {
   const lv = JSON.parse(readFileSync(path, 'utf8'));
   const tag = f.replace('.json', '');
   const k6File = join(dir, `${tag}-k6.json`);
-  if (lv.status !== 'ran' && !String(lv.status).startsWith('ran with problems')) { console.log(`${tag}: ${lv.status}`); continue; }
+  if (lv.status !== 'ran' && !String(lv.status).startsWith('ran with problems')) { console.log(`${tag}: ${statusOf(lv)}`); continue; }
   if (!existsSync(k6File)) { lv.status = 'ran with problems: no k6 summary'; writeFileSync(path, JSON.stringify(lv, null, 2)); continue; }
   const m = JSON.parse(readFileSync(k6File, 'utf8')).metrics;
   const get = (name) => m[name] ?? null;
@@ -133,7 +134,7 @@ for (const f of readdirSync(dir).filter((n) => /^B\d+\.json$/.test(n)).sort()) {
   const lv = JSON.parse(readFileSync(path, 'utf8').replace(/^﻿/, ''));
   const tag = f.replace('.json', '');
   const k6File = join(dir, `${tag}-k6.json`);
-  if (lv.status !== 'ran' && !String(lv.status).startsWith('ran with problems')) { console.log(`${tag}: ${lv.status}`); continue; }
+  if (lv.status !== 'ran' && !String(lv.status).startsWith('ran with problems')) { console.log(`${tag}: ${statusOf(lv)}`); continue; }
   if (!existsSync(k6File)) { lv.status = 'ran with problems: no k6 summary'; writeFileSync(path, JSON.stringify(lv, null, 2)); continue; }
   const m = JSON.parse(readFileSync(k6File, 'utf8').replace(/^﻿/, '')).metrics;
   const get = (name) => m[name] ?? null;

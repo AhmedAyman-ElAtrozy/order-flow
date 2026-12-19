@@ -17,6 +17,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { statusOf } from './status-of.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const RAW = join(ROOT, 'docs', 'perf', 'raw');
@@ -32,6 +33,7 @@ function load(labels) {
     if (!existsSync(dir)) continue;
     for (const f of readdirSync(dir).filter((n) => /^L\d+\.json$/.test(n))) {
       const lv = JSON.parse(readFileSync(join(dir, f), 'utf8').replace(/^﻿/, ''));
+      lv.status = statusOf(lv); // a level file without a status is "no result", never "undefined"
       runs.push({ label, file: `${label}/${f}`, rate: lv.rate, lv });
     }
   }
@@ -104,7 +106,9 @@ for (const label of labels) {
   const dir = join(RAW, label);
   if (!existsSync(dir)) continue;
   for (const f of readdirSync(dir).filter((n) => /^B\d+\.json$/.test(n))) {
-    bursts.push({ label, file: `${label}/${f}`, lv: JSON.parse(readFileSync(join(dir, f), 'utf8').replace(/^﻿/, '')) });
+    const lv = JSON.parse(readFileSync(join(dir, f), 'utf8').replace(/^﻿/, ''));
+    lv.status = statusOf(lv);
+    bursts.push({ label, file: `${label}/${f}`, lv });
   }
 }
 bursts.sort((a, b) => a.label.localeCompare(b.label));

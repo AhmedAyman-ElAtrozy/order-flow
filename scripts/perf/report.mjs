@@ -9,6 +9,7 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { statusOf } from './status-of.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = process.argv.slice(2);
@@ -68,9 +69,9 @@ L.push('');
 for (const l of levels) {
   L.push(`### ${l.rate} req/s`);
   L.push('');
-  if (!l.table) { L.push(`**${l.status}**`); L.push(''); continue; }
+  if (!l.table) { L.push(`**${statusOf(l)}**`); L.push(''); continue; }
   const t = l.table;
-  if (l.status !== 'ran') L.push(`**Status:** ${l.status}`), L.push('');
+  if (l.status !== 'ran') L.push(`**Status:** ${statusOf(l)}`), L.push('');
   L.push(`Single laptop, run with ${t.machine.freeMBBefore} MB free.`);
   L.push('');
   L.push('| Measure | Value |');

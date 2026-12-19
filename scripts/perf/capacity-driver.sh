@@ -30,7 +30,7 @@ run_level() { # $1 rate, $2 run number
     echo "L$rate run$n: starting with $f MB free ($(date -u +%T))"
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/perf.ps1 -Label "$BASE-run$n" -Levels "$rate" -Users "$USERS" -LoginCapacity "$LOGINCAP" -IdleTimeoutSec 900 -MinFreeMB "$MINFREE" $build < /dev/null 2>&1
     build="-SkipBuild"
-    st=$(node -e "try{console.log(require('./docs/perf/raw/$BASE-run$n/$tag.json').status)}catch(e){console.log('no level file')}")
+    st=$(node scripts/perf/status-of.mjs "docs/perf/raw/$BASE-run$n/$tag.json")
     echo "L$rate run$n: status: $st ($(date -u +%T)), $(free_mb) MB free"
     tries=$((tries + 1))
     case "$st" in "not run: memory"*) [ $tries -lt 2 ] && { echo "L$rate run$n: retry once (not run for memory)"; continue; } ;; esac
@@ -63,7 +63,7 @@ for n in $(seq 1 "$BURST_RUNS"); do
     echo "B$BURST run$n: starting with $f MB free ($(date -u +%T))"
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/perf.ps1 -Label "$BASE-burst-run$n" -Burst "$BURST" -Users "$USERS" -LoginCapacity "$LOGINCAP" -IdleTimeoutSec 900 -MinFreeMB "$MINFREE" $build < /dev/null 2>&1
     build="-SkipBuild"
-    st=$(node -e "try{console.log(require('./docs/perf/raw/$BASE-burst-run$n/B$BURST.json').status)}catch(e){console.log('no burst file')}")
+    st=$(node scripts/perf/status-of.mjs "docs/perf/raw/$BASE-burst-run$n/B$BURST.json")
     echo "B$BURST run$n: status: $st ($(date -u +%T)), $(free_mb) MB free"
     tries=$((tries + 1))
     case "$st" in "not run: memory"*) [ $tries -lt 2 ] && { echo "B$BURST run$n: retry once (not run for memory)"; continue; } ;; esac
