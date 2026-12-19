@@ -1,0 +1,367 @@
+capacity climb capacity-2026-12-14: users 200, login capacity 250, memory floor 1000 MB (usual 2500), levels 5 50 100 200 400, commit 12cd67b 2026-12-14T19:31:58Z
+L5 run1: starting with 4698 MB free (19:32:25)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+==> build inventory jar (JDK 21)
+==> build orchestrator (-tags testhooks: the crash hook is compiled in, OFF unless its env var is set)
+==> payment adapter dependencies (npm ci; plain JavaScript, no build step)
+==> build gateway
+seeded 200 load-test customers (identity.users has 200 loadtest-* customers)
+env -> D:\dev\order-flow\docs\perf\raw\capacity-2026-12-14-run1\env.json
+==> L05 (4558 MB free)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+    started inventory pid 8024
+    started payment pid 34892
+    started orchestrator pid 19088
+{"level":"info","timestamp":"2026-12-14T19:33:35.483Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 41180
+env -> D:\dev\order-flow\.run\perf-L05-before.json
+    killed gateway pid 41180
+    killed orchestrator pid 19088
+    killed inventory pid 8024
+    killed payment pid 34892
+The Win32 internal error "No process is on the other end of the pipe" 0xE9 
+occurred while setting the console window title. Contact Microsoft Customer 
+Support Services.
+At D:\dev\order-flow\scripts\perf.ps1:189 char:13
++             & node (Join-Path $PSScriptRoot 'perf\scrub-summary.mjs') ...
++             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ResourceUnavailable: (:) [], 
+ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : SetConsoleWindowTitle
+ 
+L5 run1: status: undefined (19:36:53), 4381 MB free
+L5 run2: starting with 4636 MB free (19:37:26)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+seeded 200 load-test customers (identity.users has 200 loadtest-* customers)
+env -> D:\dev\order-flow\docs\perf\raw\capacity-2026-12-14-run2\env.json
+==> L05 (4672 MB free)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+    started inventory pid 15540
+    started payment pid 13156
+    started orchestrator pid 7204
+{"level":"info","timestamp":"2026-12-14T19:37:54.387Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 42296
+env -> D:\dev\order-flow\.run\perf-L05-before.json
+scrub-summary: 1 file(s) scrubbed
+env -> D:\dev\order-flow\.run\perf-L05-after.json
+    killed gateway pid 42296
+    killed orchestrator pid 7204
+    killed inventory pid 15540
+    killed payment pid 13156
+==> L05 ran
+L05: 5 req/s achieved of 5; errors 0%, 429 0%; e2e p95 487.7 ms; min free 4003 MB
+L5 run2: status: ran (19:47:25), 4622 MB free
+level 5 req/s: 1 measured run(s), reference e2e p95 487.7 ms
+  capacity-2026-12-14-run2: no rule met
+  capacity-2026-12-14-run1: undefined
+VERDICT: not saturated (0 of 1 runs meet a rule)
+L50 run1: starting with 4821 MB free (19:47:58)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+seeded 200 load-test customers (identity.users has 200 loadtest-* customers)
+==> L50 (4876 MB free)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+    started inventory pid 20748
+    started payment pid 37544
+    started orchestrator pid 42808
+{"level":"info","timestamp":"2026-12-14T19:48:17.032Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 27044
+env -> D:\dev\order-flow\.run\perf-L50-before.json
+scrub-summary: 1 file(s) scrubbed
+env -> D:\dev\order-flow\.run\perf-L50-after.json
+    killed gateway pid 27044
+    killed orchestrator pid 42808
+    killed inventory pid 20748
+    killed payment pid 37544
+==> L50 ran
+L05: undefined
+L50: 50.01 req/s achieved of 50; errors 0%, 429 0%; e2e p95 527.1 ms; min free 3596 MB
+L50 run1: status: ran (20:40:01), 3131 MB free
+L50 run2: starting with 3313 MB free (20:40:30)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+seeded 200 load-test customers (identity.users has 200 loadtest-* customers)
+==> L50 (3621 MB free)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+    started inventory pid 28700
+    started payment pid 1724
+    started orchestrator pid 39420
+{"level":"info","timestamp":"2026-12-14T20:40:51.583Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 37816
+env -> D:\dev\order-flow\.run\perf-L50-before.json
+scrub-summary: 1 file(s) scrubbed
+env -> D:\dev\order-flow\.run\perf-L50-after.json
+    killed gateway pid 37816
+    killed orchestrator pid 39420
+    killed inventory pid 28700
+    killed payment pid 1724
+==> L50 ran
+L05: 5 req/s achieved of 5; errors 0%, 429 0%; e2e p95 487.7 ms; min free 4003 MB
+L50: 50.01 req/s achieved of 50; errors 0%, 429 0%; e2e p95 526.3 ms; min free 2226 MB
+L50 run2: status: ran (21:28:34), 3081 MB free
+level 50 req/s: 2 measured run(s), reference e2e p95 487.7 ms
+  capacity-2026-12-14-run1: no rule met
+  capacity-2026-12-14-run2: no rule met
+VERDICT: not saturated (0 of 2 runs meet a rule)
+L100 run1: starting with 3354 MB free (21:29:01)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+seeded 200 load-test customers (identity.users has 200 loadtest-* customers)
+==> L100 (3561 MB free)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+    started inventory pid 22008
+    started payment pid 24936
+    started orchestrator pid 20640
+{"level":"info","timestamp":"2026-12-14T21:29:19.616Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 14528
+env -> D:\dev\order-flow\.run\perf-L100-before.json
+scrub-summary: 1 file(s) scrubbed
+env -> D:\dev\order-flow\.run\perf-L100-after.json
+    killed gateway pid 14528
+    killed orchestrator pid 20640
+    killed inventory pid 22008
+    killed payment pid 24936
+==> L100 ran
+L05: undefined
+L100: 100 req/s achieved of 100; errors 0%, 429 0%; e2e p95 19447.8 ms; min free 2160 MB
+L50: 50.01 req/s achieved of 50; errors 0%, 429 0%; e2e p95 527.1 ms; min free 3596 MB
+L100 run1: status: ran (22:26:28), 1051 MB free
+L100 run2: starting with 1009 MB free (22:26:52)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+seeded 200 load-test customers (identity.users has 200 loadtest-* customers)
+==> L100 (1074 MB free)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+    started inventory pid 23832
+    started payment pid 19852
+    started orchestrator pid 35880
+{"level":"info","timestamp":"2026-12-14T22:27:20.441Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 4648
+env -> D:\dev\order-flow\.run\perf-L100-before.json
+env -> D:\dev\order-flow\.run\perf-L100-after.json
+    killed gateway pid 4648
+    killed orchestrator pid 35880
+    killed inventory pid 23832
+    killed payment pid 19852
+==> L100 not run: memory (240 MB free)
+L05: 5 req/s achieved of 5; errors 0%, 429 0%; e2e p95 487.7 ms; min free 4003 MB
+L100: not run: memory (240 MB free)
+L50: 50.01 req/s achieved of 50; errors 0%, 429 0%; e2e p95 526.3 ms; min free 2226 MB
+L100 run2: status: not run: memory (240 MB free) (22:28:52), 468 MB free
+L100 run2: retry once (not run for memory)
+L100 run2: 558 MB free, waiting 60 s once
+L100 run2: starting with 1028 MB free (22:30:33)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+seeded 200 load-test customers (identity.users has 200 loadtest-* customers)
+==> L100 (1014 MB free)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+    started inventory pid 15944
+    started payment pid 30856
+    started orchestrator pid 25396
+{"level":"info","timestamp":"2026-12-14T22:30:59.996Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 16052
+env -> D:\dev\order-flow\.run\perf-L100-before.json
+env -> D:\dev\order-flow\.run\perf-L100-after.json
+    killed gateway pid 16052
+    killed orchestrator pid 25396
+    killed inventory pid 15944
+    killed payment pid 30856
+==> L100 not run: memory (678 MB free)
+L05: 5 req/s achieved of 5; errors 0%, 429 0%; e2e p95 487.7 ms; min free 4003 MB
+L100: not run: memory (678 MB free)
+L50: 50.01 req/s achieved of 50; errors 0%, 429 0%; e2e p95 526.3 ms; min free 2226 MB
+L100 run2: status: not run: memory (678 MB free) (22:32:26), 1189 MB free
+level 100 req/s: 1 measured run(s), reference e2e p95 487.7 ms
+  capacity-2026-12-14-run1: S-latency (e2e p95 19447.8 ms > 2 x 487.7 ms); S-backlog (Orchestrator outbox +3.53 rows/s)
+  capacity-2026-12-14-run2: not run: memory (678 MB free)
+VERDICT: SATURATED (1 of 1 runs meet a rule)
+L100 is the first saturated level: third run
+L100 run3: 947 MB free, waiting 60 s once
+L100 run3: starting with 1217 MB free (22:34:06)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+seeded 200 load-test customers (identity.users has 200 loadtest-* customers)
+env -> D:\dev\order-flow\docs\perf\raw\capacity-2026-12-14-run3\env.json
+==> L100 not run: memory (956 MB free)
+L100: not run: memory (956 MB free)
+L100 run3: status: not run: memory (956 MB free) (22:34:34), 941 MB free
+L100 run3: retry once (not run for memory)
+L100 run3: 758 MB free, waiting 60 s once
+L100 run3: starting with 1234 MB free (22:36:11)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+seeded 200 load-test customers (identity.users has 200 loadtest-* customers)
+==> L100 (1210 MB free)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+    started inventory pid 16112
+    started payment pid 42372
+    started orchestrator pid 34548
+{"level":"info","timestamp":"2026-12-14T22:36:37.316Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 35816
+env -> D:\dev\order-flow\.run\perf-L100-before.json
+env -> D:\dev\order-flow\.run\perf-L100-after.json
+    killed gateway pid 35816
+    killed orchestrator pid 34548
+    killed inventory pid 16112
+    killed payment pid 42372
+==> L100 not run: memory (505 MB free)
+L100: not run: memory (505 MB free)
+L100 run3: status: not run: memory (505 MB free) (22:37:33), 1195 MB free
+level 100 req/s: 1 measured run(s), reference e2e p95 487.7 ms
+  capacity-2026-12-14-run1: S-latency (e2e p95 19447.8 ms > 2 x 487.7 ms); S-backlog (Orchestrator outbox +3.53 rows/s)
+  capacity-2026-12-14-run2: not run: memory (678 MB free)
+  capacity-2026-12-14-run3: not run: memory (505 MB free)
+VERDICT: SATURATED (1 of 1 runs meet a rule)
+STOP: knee at 100 req/s
+B1000 run1: starting with 1363 MB free (22:37:57)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+seeded 200 load-test customers (identity.users has 200 loadtest-* customers)
+env -> D:\dev\order-flow\docs\perf\raw\capacity-2026-12-14-burst-run1\env.json
+==> B1000 (1106 MB free)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+    started inventory pid 29936
+    started payment pid 30576
+    started orchestrator pid 16596
+{"level":"info","timestamp":"2026-12-14T22:39:04.346Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 42776
+env -> D:\dev\order-flow\.run\perf-B1000-before.json
+env -> D:\dev\order-flow\.run\perf-B1000-after.json
+    killed gateway pid 42776
+    killed orchestrator pid 16596
+    killed inventory pid 29936
+    killed payment pid 30576
+==> B1000 not run: memory (949 MB free)
+B1000: not run: memory (949 MB free)
+B1000 run1: status: not run: memory (949 MB free) (22:39:52), 1644 MB free
+B1000 run1: retry once (not run for memory)
+B1000 run1: starting with 1705 MB free (22:40:15)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+seeded 200 load-test customers (identity.users has 200 loadtest-* customers)
+==> B1000 (1744 MB free)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+    started inventory pid 14720
+    started payment pid 27548
+    started orchestrator pid 8644
+{"level":"info","timestamp":"2026-12-14T22:40:41.535Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 24060
+env -> D:\dev\order-flow\.run\perf-B1000-before.json
+env -> D:\dev\order-flow\.run\perf-B1000-after.json
+    killed gateway pid 24060
+    killed orchestrator pid 8644
+    killed inventory pid 14720
+    killed payment pid 27548
+==> B1000 not run: memory (934 MB free)
+B1000: not run: memory (934 MB free)
+B1000 run1: status: not run: memory (934 MB free) (22:41:32), 5273 MB free
+B1000 run2: starting with 5229 MB free (22:41:54)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+seeded 200 load-test customers (identity.users has 200 loadtest-* customers)
+env -> D:\dev\order-flow\docs\perf\raw\capacity-2026-12-14-burst-run2\env.json
+==> B1000 (5556 MB free)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+    started inventory pid 7728
+    started payment pid 29048
+    started orchestrator pid 30872
+{"level":"info","timestamp":"2026-12-14T22:42:27.975Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 38440
+env -> D:\dev\order-flow\.run\perf-B1000-before.json
+scrub-summary: 1 file(s) scrubbed
+env -> D:\dev\order-flow\.run\perf-B1000-after.json
+    killed gateway pid 38440
+    killed orchestrator pid 30872
+    killed inventory pid 7728
+    killed payment pid 29048
+==> B1000 ran
+B1000: 1000 accepted in 11.3 s (88.5/s); all final after 23.54 s (42.48/s); e2e p95 13024.4 ms; errors 0, 429 0
+B1000 run2: status: ran (22:49:25), 4997 MB free
+B1000 run3: starting with 5124 MB free (22:49:45)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+seeded 200 load-test customers (identity.users has 200 loadtest-* customers)
+env -> D:\dev\order-flow\docs\perf\raw\capacity-2026-12-14-burst-run3\env.json
+==> B1000 (5318 MB free)
+    gateway not running
+    orchestrator not running
+    inventory not running
+    payment not running
+    started inventory pid 28352
+    started payment pid 28496
+    started orchestrator pid 37576
+{"level":"info","timestamp":"2026-12-14T22:50:15.552Z","service":"api-identity","migrated":[],"written":[],"message":"seed done"}
+    started gateway pid 10512
+env -> D:\dev\order-flow\.run\perf-B1000-before.json
+scrub-summary: 1 file(s) scrubbed
+env -> D:\dev\order-flow\.run\perf-B1000-after.json
+    killed gateway pid 10512
+    killed orchestrator pid 37576
+    killed inventory pid 28352
+    killed payment pid 28496
+==> B1000 ran
+B1000: 1000 accepted in 6.77 s (147.71/s); all final after 16.98 s (58.89/s); e2e p95 10280.8 ms; errors 0, 429 0
+B1000 run3: status: ran (22:57:14), 4964 MB free
+ALL DONE 22:57:15
