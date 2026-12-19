@@ -17,6 +17,10 @@ USERS="${2:-200}"
 LOGINCAP="${3:-250}"
 LEVELS="${LEVELS:-5 50 100 200 400}"
 MINFREE="${MIN_FREE_MB:-2500}"
+# The 2026-12-19 rerun: RUNS_PER_LEVEL=1 and KNEE_P95_MS=2000 (knee = non-2xx > 1% or e2e p95 >
+# 2000 ms, read by capacity.mjs); one run per level, the climb stops at the first knee level.
+RUNS_PER_LEVEL="${RUNS_PER_LEVEL:-2}"
+export KNEE_P95_MS="${KNEE_P95_MS:-}"
 free_mb() { powershell.exe -NoProfile -Command "[math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1024)" | tr -d '\r'; }
 drop() { docker run --rm --privileged redis:7.4.5-alpine sh -c "sync; echo 3 > /proc/sys/vm/drop_caches" >/dev/null 2>&1; }
 labels() { for n in 1 2 3; do echo -n "$BASE-run$n "; done; }
@@ -38,10 +42,14 @@ run_level() { # $1 rate, $2 run number
   done
 }
 echo "capacity climb $BASE: users $USERS, login capacity $LOGINCAP, memory floor $MINFREE MB (usual 2500), levels $LEVELS, commit $(git rev-parse --short HEAD) $(date -u +%FT%TZ)"
+[ -n "${KNEE_P95_MS:-}" ] && echo "knee rule: non-2xx > 1% or e2e p95 > $KNEE_P95_MS ms; $RUNS_PER_LEVEL run(s) per level"
 for rate in $LEVELS; do
   run_level "$rate" 1
-  run_level "$rate" 2
+  [ "$RUNS_PER_LEVEL" -ge 2 ] && run_level "$rate" 2
   node scripts/perf/capacity.mjs check "$rate" $(labels); code=$?
+  if [ $code -eq 10 ] && [ "$RUNS_PER_LEVEL" -lt 2 ]; then
+    echo "STOP: knee at $rate req/s"; break
+  fi
   if [ $code -eq 10 ]; then
     echo "L$rate is the first saturated level: third run"
     run_level "$rate" 3

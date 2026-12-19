@@ -45,7 +45,12 @@ function refP95(runs) {
   return v.length ? r2(mean(v)) : null;
 }
 
-function rulesOf(run, ref) {
+// The 2026-12-19 rerun (owner's decision): KNEE_P95_MS=2000 makes the knee "non-2xx > 1% OR
+// end-to-end p95 > 2000 ms", one run per level. The other rules (rate, backlog, 2 x reference)
+// are then printed as observations only and decide nothing.
+const KNEE_P95_MS = process.env.KNEE_P95_MS ? Number(process.env.KNEE_P95_MS) : null;
+
+function allRulesOf(run, ref) {
   const t = run.lv.table;
   const hits = [];
   if (t.achievedRps < 0.95 * t.targetRps) hits.push(`S-rate (${t.achievedRps} < 95% of ${t.targetRps})`);
@@ -57,6 +62,28 @@ function rulesOf(run, ref) {
     if (q[k] != null && q[k] >= 1) hits.push(`S-backlog (${name} outbox +${q[k]} rows/s)`);
   }
   return hits;
+}
+
+function rulesOf(run, ref) {
+  if (KNEE_P95_MS == null) return allRulesOf(run, ref);
+  const t = run.lv.table;
+  const hits = [];
+  const nonOk = t.throughput?.nonOkPct ?? r2(t.errorRatePct + t.rateLimitedPct);
+  if (nonOk > 1) hits.push(`K-errors (${nonOk}% non-2xx)`);
+  if (t.endToEnd?.p95ms > KNEE_P95_MS) hits.push(`K-latency (e2e p95 ${t.endToEnd.p95ms} ms > ${KNEE_P95_MS} ms)`);
+  return hits;
+}
+
+// observations: in knee mode, the old rules that a run met (informative only)
+function observationsOf(run, ref) {
+  return KNEE_P95_MS == null ? [] : allRulesOf(run, ref).filter((h) => !h.startsWith('S-errors'));
+}
+
+function invOf(lv) {
+  const inv = lv.invariants;
+  if (!inv) return 'n/a';
+  const bad = Object.entries(inv).filter(([, x]) => !x.ok).map(([k]) => k);
+  return bad.length ? `FAIL ${bad.join(',')}` : 'PASS';
 }
 
 function verdict(runs, rate, ref) {
@@ -75,7 +102,13 @@ if (cmd === 'check') {
   const ref = refP95(runs);
   const v = verdict(runs, Number(rate), ref);
   console.log(`level ${rate} req/s: ${v.measuredRuns} measured run(s), reference e2e p95 ${ref ?? 'n/a'} ms`);
+  if (KNEE_P95_MS != null) console.log(`knee rule: non-2xx > 1% or e2e p95 > ${KNEE_P95_MS} ms`);
   for (const p of v.perRun) console.log(`  ${p.label}: ${p.hits.length ? p.hits.join('; ') : 'no rule met'}`);
+  for (const r of runs.filter((x) => x.rate === Number(rate) && x.lv.table)) {
+    const o = observationsOf(r, ref);
+    const e = r.lv.table.endToEnd || {};
+    console.log(`  ${r.label}: e2e p50/p95/p99 ${e.p50ms}/${e.p95ms}/${e.p99ms} ms, non-2xx ${r.lv.table.throughput?.nonOkPct}%, invariants ${invOf(r.lv)}${o.length ? `; observed (decides nothing): ${o.join('; ')}` : ''}`);
+  }
   for (const n of v.notRun) console.log(`  ${n}`);
   if (!v.measuredRuns) { console.log('VERDICT: not run'); process.exit(3); }
   console.log(`VERDICT: ${v.saturated ? 'SATURATED' : 'not saturated'} (${v.saturatedRuns} of ${v.measuredRuns} runs meet a rule)`);
@@ -142,6 +175,7 @@ if (cfg0) {
   L.push('');
 }
 if (existsSync(join(RAW, 'capacity-attempt1-refused-2500'))) { L.push('A first attempt at the usual 2500 MB floor was refused at every level it reached (L5, L50, L100, L200; two runs and one retry each, all "not run: memory"): `docs/perf/raw/capacity-attempt1-refused-2500/`.'); L.push(''); }
+if (existsSync(join(RAW, 'capacity-attempt2-floor1000'))) { L.push('A second attempt (2026-12-14, floor 1000 MB, the old one-process-per-100-envelopes validator) is kept as it was in `docs/perf/raw/capacity-attempt2-floor1000/` (its README has every run): partly refused for memory, knee at L100 under the rules of that night (e2e p95 19,447.8 ms). It is not part of the tables below.'); L.push(''); }
 const lvl = (rate) => levels.find((x) => x.rate === rate);
 if (knee) {
   const k = lvl(knee.rate);
@@ -176,13 +210,17 @@ if (cfg0) {
   L.push(`Changed from the documented defaults for this test: ${cfg0.changedFromDefaults?.length ? cfg0.changedFromDefaults.join(', ') : 'nothing'}. ${cfg0.note}`);
   L.push('');
 }
-L.push('Load shape: `perf/k6/orderflow.js` unchanged (30 s warm-up, 120 s measured, 70% `POST /orders`, 20% `GET /orders/{id}`, 10% `GET /orders/{id}/history`, 1 login every 10 s), driven by `scripts/perf.ps1`: fresh services per level, the level\'s own SKUs (1,000,000 units each), payments on (scenario SUCCESS). Each run is one `-Label` folder; a level ran at most three times.');
+L.push('Load shape: `perf/k6/orderflow.js` unchanged (30 s warm-up, 120 s measured, 70% `POST /orders`, 20% `GET /orders/{id}`, 10% `GET /orders/{id}/history`, 1 login every 10 s), driven by `scripts/perf.ps1`: fresh services per level, the level\'s own SKUs (1,000,000 units each), payments on (scenario SUCCESS). Each run is one `-Label` folder; ' + (KNEE_P95_MS != null ? 'each level ran once.' : 'a level ran at most three times.'));
 L.push('');
-L.push('**Saturation rules**, checked on each run: S-rate (achieved < 95% of target), S-errors (non-2xx incl. 429 > 1%), S-latency (end-to-end p95 > 2 x the 5 req/s reference), S-backlog (an outbox growing by >= 1 row/s over the window, least-squares). A level is saturated when at least half of its runs meet a rule.');
+if (KNEE_P95_MS != null) {
+  L.push(`**Knee rule** (decided before the run): the climb stops at the first level where non-2xx responses (errors and 429) exceed 1% of the window's requests, OR the end-to-end p95 exceeds ${KNEE_P95_MS} ms. Each level ran once, so one run decides. The older rules (achieved rate < 95% of target, e2e p95 > 2 x the 5 req/s reference, an outbox growing >= 1 row/s) are listed per run as observations and decide nothing.`);
+} else {
+  L.push('**Saturation rules**, checked on each run: S-rate (achieved < 95% of target), S-errors (non-2xx incl. 429 > 1%), S-latency (end-to-end p95 > 2 x the 5 req/s reference), S-backlog (an outbox growing by >= 1 row/s over the window, least-squares). A level is saturated when at least half of its runs meet a rule.');
+}
 L.push('');
 L.push('## Summary per level (means over the runs)');
 L.push('');
-L.push(`Reference for S-latency: end-to-end p95 at ${REF_RATE} req/s = ${v(ref)} ms (mean of its runs).`);
+L.push(`End-to-end p95 at ${REF_RATE} req/s = ${v(ref)} ms (mean of its runs)` + (KNEE_P95_MS != null ? '; the reference for the observation "2 x reference" only.' : ': the reference for S-latency.'));
 L.push('');
 L.push('| Target req/s | Runs | Achieved req/s | (a) Orders/s accepted (POST /orders 2xx) | (b) Orders/s final end to end | E2E p95 ms | Runs meeting a rule | Verdict |');
 L.push('|---|---|---|---|---|---|---|---|');
@@ -194,14 +232,15 @@ L.push('## Every run');
 L.push('');
 L.push('(a) = `POST /orders` 2xx in the 120 s window / 120 (k6). (b) = orders whose first final state (CONFIRMED, CANCELLED, REJECTED_OUT_OF_STOCK) was written inside the same window / 120 (database). Latencies in ms; error rate = non-2xx except 429; 429 shown apart.');
 L.push('');
-L.push('| Run | Target | Achieved | (a) accepted/s | (b) final/s | POST p50 / p95 / p99 | GET p50 / p95 / p99 | E2E p50 / p95 / p99 | Error % | 429 % | Dropped iterations | Drain after last order, s | Free MB before / min during | Memory | Rules met |');
-L.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+L.push('| Run | Target | Achieved | (a) accepted/s | (b) final/s | POST p50 / p95 / p99 | GET p50 / p95 / p99 | E2E p50 / p95 / p99 | Error % | 429 % | Dropped iterations | Drain after last order, s | Free MB before / min during | Memory | Invariants I1-I9 | Rules met |' + (KNEE_P95_MS != null ? ' Observed (decides nothing) |' : ''));
+L.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|' + (KNEE_P95_MS != null ? '---|' : ''));
 for (const r of [...runs].sort((a, b) => a.rate - b.rate || a.label.localeCompare(b.label))) {
   const t = r.lv.table;
-  if (!t) { L.push(`| ${r.label} | ${r.rate} | ${r.lv.status} |  |  |  |  |  |  |  |  |  |  |  |  |`); continue; }
+  if (!t) { L.push(`| ${r.label} | ${r.rate} | ${r.lv.status} |  |  |  |  |  |  |  |  |  |  |  | ${invOf(r.lv)} |  |` + (KNEE_P95_MS != null ? '  |' : '')); continue; }
   const c = t.types.create, g = t.types.get, e = t.endToEnd || {}, th = t.throughput || {};
   const hits = rulesOf(r, ref);
-  L.push(`| ${r.label} | ${t.targetRps} | ${t.achievedRps} | ${v(th.acceptedOrdersPerSec)} | ${v(th.finalOrdersPerSec)} | ${v(c.p50ms)} / ${v(c.p95ms)} / ${v(c.p99ms)} | ${v(g.p50ms)} / ${v(g.p95ms)} / ${v(g.p99ms)} | ${v(e.p50ms)} / ${v(e.p95ms)} / ${v(e.p99ms)} | ${t.errorRatePct} | ${t.rateLimitedPct} | ${v(th.droppedIterations)} | ${v(th.drainAfterLastCreatedS)} | ${v(t.memory?.freeMBBefore)} / ${v(t.memory?.freeMBMinDuring)} | ${memMark(t)} | ${hits.length ? hits.map((h) => h.split(' ')[0]).join(', ') : 'none'} |`);
+  const obs = observationsOf(r, ref);
+  L.push(`| ${r.label} | ${t.targetRps} | ${t.achievedRps} | ${v(th.acceptedOrdersPerSec)} | ${v(th.finalOrdersPerSec)} | ${v(c.p50ms)} / ${v(c.p95ms)} / ${v(c.p99ms)} | ${v(g.p50ms)} / ${v(g.p95ms)} / ${v(g.p99ms)} | ${v(e.p50ms)} / ${v(e.p95ms)} / ${v(e.p99ms)} | ${t.errorRatePct} | ${t.rateLimitedPct} | ${v(th.droppedIterations)} | ${v(th.drainAfterLastCreatedS)} | ${v(t.memory?.freeMBBefore)} / ${v(t.memory?.freeMBMinDuring)} | ${memMark(t)} | ${invOf(r.lv)} | ${hits.length ? hits.map((h) => h.split(' ')[0]).join(', ') : 'none'} |` + (KNEE_P95_MS != null ? ` ${obs.length ? obs.map((h) => h.split(' ')[0]).join(', ') : 'none'} |` : ''));
 }
 L.push('');
 L.push('## Where it stops: queues and CPU per run');
