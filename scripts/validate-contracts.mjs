@@ -97,11 +97,26 @@ function check(file) {
 // and scripts/demo-outbox.ps1). Each file must PASS a known event schema; an
 // unknown type is a FAIL here, because a producer must only emit known events.
 //   node scripts/validate-contracts.mjs --event produced.json [more.json ...]
+//   node scripts/validate-contracts.mjs --event-list paths.txt
+// --event-list reads the paths (one per line) from a file: the same check, in
+// one process, for thousands of events whose paths do not fit on one command
+// line (scripts/lib/invariants.ps1, I3).
 const eventFlag = process.argv.indexOf('--event');
-if (eventFlag > 0) {
-  const files = process.argv.slice(eventFlag + 1);
+const listFlag = process.argv.indexOf('--event-list');
+if (eventFlag > 0 || listFlag > 0) {
+  let files;
+  if (listFlag > 0) {
+    const listFile = process.argv[listFlag + 1];
+    if (!listFile) {
+      console.error('usage: node scripts/validate-contracts.mjs --event-list <paths.txt>');
+      process.exit(1);
+    }
+    files = readFileSync(listFile, 'utf8').replace(/^﻿/, '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  } else {
+    files = process.argv.slice(eventFlag + 1);
+  }
   if (files.length === 0) {
-    console.error('usage: node scripts/validate-contracts.mjs --event <file.json> ...');
+    console.error('usage: node scripts/validate-contracts.mjs --event <file.json> ... | --event-list <paths.txt>');
     process.exit(1);
   }
   let bad = 0;

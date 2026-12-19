@@ -161,19 +161,25 @@ SELECT payload::text FROM inventory.outbox o JOIN so ON o.msg_key = so.order_id:
             try { $ErrorActionPreference = 'Continue'; & npm ci --no-audit --no-fund --loglevel=error 2>&1 | Out-Null } finally { Pop-Location; $ErrorActionPreference = 'Stop' }
         }
         $files = @(Get-ChildItem $dir -Filter *.json | ForEach-Object { $_.FullName })
-        # In batches: a load-test level has thousands of events, and one command line with every
-        # path exceeds the Windows limit (Task 29 finding).
-        for ($b = 0; $b -lt $files.Count; $b += 100) {
-            $batch = $files[$b..([Math]::Min($b + 99, $files.Count - 1))]
-            $out = & node (Join-Path $script:Root 'scripts\validate-contracts.mjs') --event @batch
-            $bad = @($out | Where-Object { $_ -match '^\s*FAIL' }).Count
-            if ($LASTEXITCODE -ne 0 -and $bad -eq 0) {
-                # The validator itself failed (not an invalid envelope): still a FAIL, but say why.
-                $bad = 1
-                $validatorError = ' validatorError=' + ((@($out) | Select-Object -First 1) -replace '\s+', ' ')
-            }
-            $invalid += $bad
+        # ONE validator process for all of the run's envelopes, paths passed in a list file: one
+        # command line with every path exceeds the Windows limit (Task 29 finding), and one node
+        # process per 100 files cost ~16 s per batch on a machine where node starts slowly
+        # (Task 38: 16,203 envelopes took ~50 min). Same check, same PASS/FAIL lines.
+        $list = Join-Path $dir '_files.txt'
+        [System.IO.File]::WriteAllLines($list, [string[]]$files, (New-Object System.Text.UTF8Encoding($false)))
+        $out = @(& node (Join-Path $script:Root 'scripts\validate-contracts.mjs') --event-list $list)
+        $bad = @($out | Where-Object { $_ -match '^\s*FAIL' }).Count
+        $passed = @($out | Where-Object { $_ -match '^\s*PASS' }).Count
+        if ($LASTEXITCODE -ne 0 -and $bad -eq 0) {
+            # The validator itself failed (not an invalid envelope): still a FAIL, but say why.
+            $bad = 1
+            $validatorError = ' validatorError=' + ((@($out) | Select-Object -First 1) -replace '\s+', ' ')
+        } elseif ($bad + $passed -ne $files.Count) {
+            # Every file must get exactly one verdict line; anything else is a validator fault.
+            $validatorError = " validatorError=verdicts $($bad + $passed) for $($files.Count) files"
+            $bad = [Math]::Max($bad, 1)
         }
+        $invalid += $bad
     }
     $ok3 = ([int]$r3[0] -eq 0 -and [int]$r3[1] -eq 0 -and $ok3topic -and $invalid -eq 0)
     Report 'I3 outboxes drained, topic = outbox, valid envelopes' $ok3 ("unpublished orders=$($r3[0]) inventory=$($r3[1]) " +

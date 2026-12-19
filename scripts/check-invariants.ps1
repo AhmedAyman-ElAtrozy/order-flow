@@ -94,6 +94,23 @@ if ($ev.Count -gt 0) {
     Write-Host '    [FAIL] no published OrderCreated row in the run to tamper with' -ForegroundColor Red; $bad++
 }
 
+# 3b) envelope content (Task 38: I3 now validates every envelope in one process): drop the
+#     required correlationId from one outbox payload. The event_id still matches the topic, so
+#     only the envelope validation can see it: I3 must FAIL with invalid=1. Then restore it.
+if ($ev.Count -gt 0) {
+    $seq = ($ev[0] -split '\|')[0]
+    # payload is a json column (text kept as written): restore the exact original text afterwards
+    $orig = (Invoke-AdminSql "SELECT payload::text FROM orders.outbox WHERE seq = $seq;")[0]
+    $tag = '$o' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '$'
+    Invoke-AdminSql "UPDATE orders.outbox SET payload = (payload::jsonb - 'correlationId')::json WHERE seq = $seq;" | Out-Null
+    try { $r3b = Test-Invariants $Prefix $initial -Quiet }
+    finally { Invoke-AdminSql "UPDATE orders.outbox SET payload = $($tag)$($orig)$($tag)::json WHERE seq = $seq;" | Out-Null }
+    $restored = ((Invoke-AdminSql "SELECT payload::text FROM orders.outbox WHERE seq = $seq;")[0] -ceq $orig)
+    $i3b = $r3b.Keys | Where-Object { $_ -like 'I3*' } | Select-Object -First 1
+    if ((Failed $r3b) -contains 'I3' -and $r3b[$i3b].numbers -match 'invalid=1\b' -and $restored) { Write-Host "    [PASS] an envelope without correlationId is caught by I3 (invalid=1); payload restored byte for byte" -ForegroundColor Green }
+    else { Write-Host "    [FAIL] the broken envelope (seq $seq) was NOT caught by I3 or not restored (restored=$restored): $($r3b[$i3b].numbers)" -ForegroundColor Red; $bad++ }
+}
+
 # 4-6) payments (Task 24). A run without payments (the Week 3 scenarios) SKIPs them.
 $paid = [int](Invoke-AdminSql "SELECT count(*) FROM orders.payment_attempts p WHERE p.order_id IN (SELECT order_id FROM orders.order_items WHERE sku LIKE '$Prefix%');")[0]
 if ($paid -eq 0) {
