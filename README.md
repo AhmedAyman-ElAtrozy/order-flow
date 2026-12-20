@@ -263,11 +263,15 @@ Every number below is from a raw file produced by a run. `scripts/docs-check.ps1
 | Backup, wipe and restore of the four schemas | 23 tables identical, invariants PASS before and after | `docs/release/raw/restore-drill/drill.log` |
 <!-- evidence:end -->
 
-**Performance: latency on one laptop, not capacity.**
+**Performance: measured on one laptop, not a production capacity.**
 - **Machine:** AMD Ryzen 7 5800H (8 cores, 16 threads), 16236 MB RAM, Docker VM limit 7866 MB. The four services, the containers and the k6 load generator all share it.
-- **The load never saturated the system:** end-to-end p95 stayed flat from 5 to 25 orders per second.
+- **Load tested up to the knee (Task 38):**
+  - At 50 req/s the run was clean (about 35 orders/s, end-to-end p95 about 0.5 s).
+  - At 100 req/s it was slow (p95 about 9.4 s, 0 errors).
+  - Nothing was run between the two, and each level ran once.
+- **Earlier (2026-12-07):** at 5 to 25 orders per second, end-to-end p95 stayed flat, below saturation.
 - **One measured fix** (waking the payment initiator, [ADR-049](docs/decisions.md)) cut idle waiting.
-- Reports: [docs/perf/baseline-2026-12-07.md](docs/perf/baseline-2026-12-07.md), [docs/perf/after-2026-12-07.md](docs/perf/after-2026-12-07.md).
+- Reports: [docs/perf/capacity-2026-12-19.md](docs/perf/capacity-2026-12-19.md), [docs/perf/baseline-2026-12-07.md](docs/perf/baseline-2026-12-07.md), [docs/perf/after-2026-12-07.md](docs/perf/after-2026-12-07.md).
 
 <!-- perf:start -->
 | Rate, orders/s | Baseline end-to-end p50 / p95, ms | After the fix p50 / p95, ms | Errors, % |
@@ -292,7 +296,7 @@ Every number below is from a raw file produced by a run. `scripts/docs-check.ps1
 - static shared payment secrets;
 - dev-grade secret handling (`.env`);
 - no Maven vulnerability scanner;
-- performance numbers are latency on one laptop.
+- performance numbers come from one laptop, with each level run once.
 
 ## License
 
