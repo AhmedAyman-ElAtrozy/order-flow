@@ -84,6 +84,12 @@ Check '7a perf.ps1 catches a level error as "no result: harness error"' ($perf -
 Check '7b perf.ps1 runs scrub-summary through Invoke-NativeStep' ($perf -match "Invoke-NativeStep 'scrub-summary'")
 Check '7c no bare "& node" call is left in perf.ps1' (-not ($perf -match '(?m)^\s*& node '))
 
+# 8) disk guard (Task 38 rerun): under -MinDiskFreeGB on C: a level is "not run: disk" and the climb stops
+Check '8a perf.ps1 refuses a level under the disk floor and stops the climb' ($perf -match '"not run: disk \(\$\(\$result\.diskAtStart\.cFreeGB\) GB free\)"[\s\S]{0,300}?\bbreak\b')
+Check '8b perf.ps1 records C: free space and the Docker disk size before and after' ($perf -match '\$result\.diskAtStart = DiskInfo' -and $perf -match '\$result\.diskAtEnd = DiskInfo')
+$drv = Get-Content (Join-Path $root 'scripts\perf\capacity-driver.sh') -Raw
+Check '8c the driver stops on "not run: disk"' ($drv -match '"not run: disk"\*\) echo "STOP:')
+
 if ($bad -eq 0) { Write-Host 'HARNESS GUARDS: PASS' -ForegroundColor Green; exit 0 }
 Write-Host "HARNESS GUARDS: FAIL ($bad)" -ForegroundColor Red
 exit 1

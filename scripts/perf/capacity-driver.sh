@@ -21,6 +21,17 @@ MINFREE="${MIN_FREE_MB:-2500}"
 # 2000 ms, read by capacity.mjs); one run per level, the climb stops at the first knee level.
 RUNS_PER_LEVEL="${RUNS_PER_LEVEL:-2}"
 export KNEE_P95_MS="${KNEE_P95_MS:-}"
+# Task 38 rerun: STOP_ON_MEMORY=1 ends the driver when a level or burst is still "not run: memory"
+# after its one retry (the owner wants to decide then). A "not run: disk" status always ends it:
+# perf.ps1 refuses to start under -MinDiskFreeGB (default 2) free on C:, where Docker's disk lives.
+STOP_ON_MEMORY="${STOP_ON_MEMORY:-0}"
+stop_if_refused() { # $1 what, $2 status
+  case "$2" in
+    "not run: disk"*) echo "STOP: $1 $2; the climb and the bursts stop here ($(date -u +%T))"; exit 4 ;;
+    "not run: memory"*) [ "$STOP_ON_MEMORY" = 1 ] && { echo "STOP: $1 $2 after its retry; the owner decides ($(date -u +%T))"; exit 5; } ;;
+  esac
+  return 0
+}
 free_mb() { powershell.exe -NoProfile -Command "[math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1024)" | tr -d '\r'; }
 drop() { docker run --rm --privileged redis:7.4.5-alpine sh -c "sync; echo 3 > /proc/sys/vm/drop_caches" >/dev/null 2>&1; }
 labels() { for n in 1 2 3; do echo -n "$BASE-run$n "; done; }
@@ -38,6 +49,7 @@ run_level() { # $1 rate, $2 run number
     echo "L$rate run$n: status: $st ($(date -u +%T)), $(free_mb) MB free"
     tries=$((tries + 1))
     case "$st" in "not run: memory"*) [ $tries -lt 2 ] && { echo "L$rate run$n: retry once (not run for memory)"; continue; } ;; esac
+    stop_if_refused "L$rate run$n" "$st"
     break
   done
 }
@@ -75,6 +87,7 @@ for n in $(seq 1 "$BURST_RUNS"); do
     echo "B$BURST run$n: status: $st ($(date -u +%T)), $(free_mb) MB free"
     tries=$((tries + 1))
     case "$st" in "not run: memory"*) [ $tries -lt 2 ] && { echo "B$BURST run$n: retry once (not run for memory)"; continue; } ;; esac
+    stop_if_refused "B$BURST run$n" "$st"
     break
   done
 done

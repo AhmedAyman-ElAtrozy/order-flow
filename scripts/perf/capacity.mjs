@@ -310,6 +310,17 @@ if (bursts.length) {
   }
   L.push('');
 }
+const withDisk = [...runs, ...bursts].filter((r) => r.lv.diskAtStart);
+if (withDisk.length) {
+  L.push('## Disk per run');
+  L.push('');
+  L.push(`Docker's data disk (\`docker_data.vhdx\`) is on C:. A level or burst is not started under ${withDisk[0].lv.minDiskFreeGB} GB free on C: ("not run: disk"), and the climb stops. GB, read by \`perf.ps1\` before and after each run.`);
+  L.push('');
+  L.push('| Run | C: free GB before / after | Docker disk file GB before / after |');
+  L.push('|---|---|---|');
+  for (const r of withDisk) L.push(`| ${r.label}${r.lv.rate != null ? ` L${r.lv.rate}` : ''} | ${v(r.lv.diskAtStart.cFreeGB)} / ${v(r.lv.diskAtEnd?.cFreeGB)} | ${v(r.lv.diskAtStart.dockerVhdxGB)} / ${v(r.lv.diskAtEnd?.dockerVhdxGB)} |`);
+  L.push('');
+}
 L.push('<!-- analysis -->');
 L.push('');
 const notRun = runs.filter((r) => !r.lv.table);
@@ -323,7 +334,7 @@ L.push('## What these numbers do NOT say');
 L.push('');
 L.push('- They are this laptop\'s limit with the load generator on the same machine, not OrderFlow\'s capacity and not a production number. k6\'s own CPU is in the table: every core k6 uses is a core the services do not get.');
 L.push('- One Kafka broker, one Postgres, default container settings, inside a Docker VM that shares the host.');
-L.push('- Two or three runs per level: the spread between runs is in the per-run table; there is no confidence interval.');
+L.push(KNEE_P95_MS != null ? '- Each level ran once: there is no spread between runs and no confidence interval. A second run of the same level could land on the other side of the knee rule.' : '- Two or three runs per level: the spread between runs is in the per-run table; there is no confidence interval.');
 L.push('- The samplers cost CPU too (a `docker exec` for psql and the Kafka admin tool every 10 s).');
 L.push('');
 const analysisFile = join(RAW, 'capacity-analysis', 'analysis.md');

@@ -51,7 +51,10 @@ param(
     # after the load: how long to wait for every order of the level to be final
     [int]$IdleTimeoutSec = 300,
     # Task 38: a burst of this many orders instead of the levels (0 = levels)
-    [int]$Burst = 0
+    [int]$Burst = 0,
+    # Task 38: Docker's data disk (docker_data.vhdx) is on C:. Under this much free space on C: a
+    # level or burst is not started ("not run: disk (X GB free)") and the climb stops.
+    [double]$MinDiskFreeGB = 2
 )
 $ErrorActionPreference = 'Stop'
 $UsualFloorMB = 2500   # the common floor of scenarios.ps1, regression.ps1, faults.ps1 (not changed here)
@@ -68,6 +71,14 @@ function FreeMB { [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemo
 function Snapshot([string]$file) {
     & (Join-Path $PSScriptRoot 'perf-env.ps1') -Out $file | Out-Null
     return (Get-Content $file -Raw | ConvertFrom-Json)
+}
+$vhdx = Join-Path $env:LOCALAPPDATA 'Docker\wsl\disk\docker_data.vhdx'
+function DiskInfo {
+    return [ordered]@{
+        cFreeGB = [Math]::Round((Get-PSDrive C).Free / 1GB, 2)
+        dockerVhdxGB = $(if (Test-Path $vhdx) { [Math]::Round((Get-Item $vhdx).Length / 1GB, 2) } else { $null })
+        at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+    }
 }
 function Sql1([string]$q) { $r = Invoke-AdminSql $q; if ($r.Count -gt 0) { return $r[0] } else { return $null } }
 
@@ -107,6 +118,15 @@ foreach ($rate in $Levels) {
     $tag = $(if ($Burst -gt 0) { "B$Burst" } else { 'L{0:D2}' -f $rate })
     $levelFile = Join-Path $raw "$tag.json"
     $result = [ordered]@{ label = $Label; rate = $(if ($Burst -gt 0) { $null } else { $rate }); burst = $(if ($Burst -gt 0) { $Burst } else { $null }); minFreeMB = $MinFreeMB; usualFloorMB = $UsualFloorMB; freeMBAtStart = $null; users = $Users; gatewayEnv = $gatewayEnv }
+    $result.minDiskFreeGB = $MinDiskFreeGB
+    $result.diskAtStart = DiskInfo
+    if ($result.diskAtStart.cFreeGB -lt $MinDiskFreeGB) {
+        # never started, never a pass; the climb stops here (the driver stops on this status too)
+        $result.status = "not run: disk ($($result.diskAtStart.cFreeGB) GB free)"
+        [System.IO.File]::WriteAllText($levelFile, ($result | ConvertTo-Json -Depth 6))
+        Write-Host "==> $tag $($result.status); the climb stops" -ForegroundColor Yellow
+        break
+    }
     $free = FreeMB
     $result.freeMBAtStart = $free
     if ($free -lt $MinFreeMB) {
@@ -289,6 +309,7 @@ SELECT to_char(w.t0 AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
         if ($q -and -not $q.HasExited) { Stop-Process -Id $q.Id -Force -ErrorAction SilentlyContinue }
         # after a harness error: nothing of this level may keep running (k6, keeper, sampler)
         foreach ($proc in @($p, $keeper, $s)) { if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } }
+        $result.diskAtEnd = DiskInfo
         [System.IO.File]::WriteAllText($levelFile, ($result | ConvertTo-Json -Depth 6))
     }
     Write-Host "==> $tag $($result.status)" -ForegroundColor Cyan
