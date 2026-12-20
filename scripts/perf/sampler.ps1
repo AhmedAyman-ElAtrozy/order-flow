@@ -5,6 +5,10 @@
     t (UTC), freeMB, dockerVmMB (vmmemWSL working set), cpuPercent (Win32_Processor load),
     orchestrator/inventory outbox backlog (unpublished rows) and oldest unpublished age (s),
     from the services' internal /metrics (Task 27).
+  Task 38 adds: Orchestrator payment attempts not final yet (INITIATING / PENDING / UNKNOWN, the
+  payment worker's queue), Orchestrator DB pool connections acquired, and CPU per process in % of
+  ONE logical core (TotalProcessorTime delta / wall time; 100 = one core busy), for the four
+  services (PID files in .run\), k6 and the Docker VM (vmmemWSL).
   If free memory drops under -MinFreeMB the step is aborted: an {"abort":"memory"} line is
   written, k6 is stopped, and the step is reported as "not run: memory (X MB free)".
 #>
@@ -20,6 +24,43 @@ function Metric([string]$text, [string]$name) {
     $m = [regex]::Match($text, "(?m)^$([regex]::Escape($name))(\{[^}]*\})?\s+([0-9.eE+-]+|NaN)\s*$")
     if (-not $m.Success -or $m.Groups[2].Value -eq 'NaN') { return $null }
     return [double]$m.Groups[2].Value
+}
+function MetricBy([string]$text, [string]$name, [string]$label) {
+    # one value per label value, e.g. orchestrator_payment_attempts_open{status="PENDING"} 3
+    $h = [ordered]@{}
+    foreach ($m in [regex]::Matches($text, "(?m)^$([regex]::Escape($name))\{[^}]*$label=`"([^`"]+)`"[^}]*\}\s+([0-9.eE+-]+)\s*$")) { $h[$m.Groups[1].Value] = [double]$m.Groups[2].Value }
+    return $h
+}
+$runDir = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) '.run'
+function Pids {
+    $h = [ordered]@{}
+    foreach ($n in 'gateway', 'orchestrator', 'inventory', 'payment') {
+        $f = Join-Path $runDir "$n.pid"
+        if (Test-Path $f) { $h[$n] = [int](Get-Content $f -TotalCount 1) }
+    }
+    $h['k6'] = $K6Pid
+    return $h
+}
+$prevCpu = @{}; $prevAt = $null
+function CpuPerProcess {
+    # % of one logical core since the previous sample
+    $now = Get-Date
+    $cur = @{}
+    foreach ($kv in (Pids).GetEnumerator()) {
+        $pr = Get-Process -Id $kv.Value -ErrorAction SilentlyContinue
+        if ($pr) { $cur[$kv.Key] = $pr.TotalProcessorTime.TotalMilliseconds }
+    }
+    $vm = Get-Process -Name vmmemWSL, vmmem -ErrorAction SilentlyContinue
+    if ($vm) { $sum = 0.0; foreach ($v in @($vm)) { $sum += $v.TotalProcessorTime.TotalMilliseconds }; $cur['dockerVm'] = $sum }
+    $out = [ordered]@{}
+    if ($script:prevAt) {
+        $wall = ($now - $script:prevAt).TotalMilliseconds
+        foreach ($k in 'gateway', 'orchestrator', 'inventory', 'payment', 'k6', 'dockerVm') {
+            if ($cur.ContainsKey($k) -and $script:prevCpu.ContainsKey($k) -and $wall -gt 0) { $out[$k] = [math]::Round(100 * ($cur[$k] - $script:prevCpu[$k]) / $wall, 1) }
+        }
+    }
+    $script:prevCpu = $cur; $script:prevAt = $now
+    return $out
 }
 function Scrape([string]$url) {
     try { return (Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 $url).Content } catch { return '' }
@@ -39,6 +80,9 @@ try {
             orchOutboxOldestAgeSec = (Metric $o 'orchestrator_outbox_oldest_unpublished_age_seconds')
             invOutboxUnpublished = (Metric $i 'inventory_outbox_unpublished')
             invOutboxOldestAgeSec = (Metric $i 'inventory_outbox_oldest_unpublished_age_seconds')
+            paymentAttemptsOpen = (MetricBy $o 'orchestrator_payment_attempts_open' 'status')
+            orchDbPool = (MetricBy $o 'orchestrator_db_pool_connections' 'state')
+            cpuCorePct = (CpuPerProcess)
         }
         $w.WriteLine(($line | ConvertTo-Json -Compress)); $w.Flush()
         if ($free -lt $MinFreeMB) {

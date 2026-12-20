@@ -1,0 +1,100 @@
+{
+    "label":  "capacity-2026-12-14-run1",
+    "rate":  50,
+    "burst":  null,
+    "minFreeMB":  2500,
+    "users":  200,
+    "gatewayEnv":  {
+                       "RATE_LIMIT_ENABLED":  "true",
+                       "RATE_LIMIT_USER_CAPACITY":  "30",
+                       "RATE_LIMIT_USER_REFILL_PER_SEC":  "5",
+                       "RATE_LIMIT_LOGIN_CAPACITY":  "250",
+                       "RATE_LIMIT_LOGIN_REFILL_PER_SEC":  "0.2"
+                   },
+    "preDrain":  {
+                     "inFlightAtStart":  0,
+                     "inFlightAfter":  0,
+                     "seconds":  3
+                 },
+    "skuPrefix":  "SKU-PERF-CAPACITY-2026-12-14-RUN1-L50-D872-",
+    "before":  {
+                   "recordedAt":  "2026-12-14T19:04:30Z",
+                   "cpuModel":  "AMD Ryzen 7 5800H with Radeon Graphics",
+                   "physicalCores":  8,
+                   "logicalCores":  16,
+                   "cpuLoadPercent":  1,
+                   "totalRamMB":  16236,
+                   "freeRamMB":  2375,
+                   "os":  "Microsoft Windows 11 Home 10.0.26300",
+                   "dockerVmMemTotalMB":  7866,
+                   "dockerVmCpus":  "16",
+                   "dockerVmWorkingSetMB":  1551,
+                   "versions":  {
+                                    "jdk":  "openjdk version \"21.0.13.1\" 2026-11-17 LTS",
+                                    "go":  "go1.26.12",
+                                    "node":  "v24.12.0",
+                                    "k6":  "k6.exe v2.2.0 (commit/00a9a1b7f5, go1.26.5, windows/amd64)",
+                                    "postgres":  "postgres (PostgreSQL) 16.10",
+                                    "kafkaImage":  "apache/kafka@sha256:4ceccc577f03f51f6af8dbfda55194d0d892f4fa7913ffbded567ce3895622ed",
+                                    "redisImage":  "redis@sha256:bb186d083732f669da90be8b0f975a37812b15e913465bb14d845db72a4e3e08"
+                                },
+                   "gitCommit":  "ec89ce7d415b625e352899bc708683096a10096e",
+                   "uncommittedFiles":  6,
+                   "gitStatusPorcelain":  [
+                                              " M docs/perf/after-2026-12-07.md",
+                                              " M docs/perf/baseline-2026-12-07.md",
+                                              " M docs/release/defects.md",
+                                              "?? docs/perf/raw/capacity-2026-12-14-run1/",
+                                              "?? docs/perf/raw/capacity-2026-12-14-run2/",
+                                              "?? docs/perf/raw/capacity-analysis/"
+                                          ],
+                   "placement":  {
+                                     "host":  "api-identity (Node), order-orchestrator (Go binary), inventory (Java 21 jar), payment-adapter (Node), k6 load generator",
+                                     "docker":  "postgres, kafka (1 broker), redis, in the Docker Desktop WSL2 VM"
+                                 },
+                   "note":  "Everything shares ONE laptop: the four services, the three containers and the load generator compete for the same CPU and memory. Numbers describe this machine in this state, not a capacity of the system."
+               },
+    "k6ExitCode":  -1,
+    "window":  {
+                   "startedAt":  "2026-12-14T19:04:31Z",
+                   "endedAt":  "2026-12-14T19:04:42Z"
+               },
+    "status":  "not run: memory (1991 MB free)",
+    "after":  {
+                  "recordedAt":  "2026-12-14T19:04:50Z",
+                  "cpuModel":  "AMD Ryzen 7 5800H with Radeon Graphics",
+                  "physicalCores":  8,
+                  "logicalCores":  16,
+                  "cpuLoadPercent":  3,
+                  "totalRamMB":  16236,
+                  "freeRamMB":  2346,
+                  "os":  "Microsoft Windows 11 Home 10.0.26300",
+                  "dockerVmMemTotalMB":  7866,
+                  "dockerVmCpus":  "16",
+                  "dockerVmWorkingSetMB":  1562,
+                  "versions":  {
+                                   "jdk":  "openjdk version \"21.0.13.1\" 2026-11-17 LTS",
+                                   "go":  "go1.26.12",
+                                   "node":  "v24.12.0",
+                                   "k6":  "k6.exe v2.2.0 (commit/00a9a1b7f5, go1.26.5, windows/amd64)",
+                                   "postgres":  "postgres (PostgreSQL) 16.10",
+                                   "kafkaImage":  "apache/kafka@sha256:4ceccc577f03f51f6af8dbfda55194d0d892f4fa7913ffbded567ce3895622ed",
+                                   "redisImage":  "redis@sha256:bb186d083732f669da90be8b0f975a37812b15e913465bb14d845db72a4e3e08"
+                               },
+                  "gitCommit":  "ec89ce7d415b625e352899bc708683096a10096e",
+                  "uncommittedFiles":  6,
+                  "gitStatusPorcelain":  [
+                                             " M docs/perf/after-2026-12-07.md",
+                                             " M docs/perf/baseline-2026-12-07.md",
+                                             " M docs/release/defects.md",
+                                             "?? docs/perf/raw/capacity-2026-12-14-run1/",
+                                             "?? docs/perf/raw/capacity-2026-12-14-run2/",
+                                             "?? docs/perf/raw/capacity-analysis/"
+                                         ],
+                  "placement":  {
+                                    "host":  "api-identity (Node), order-orchestrator (Go binary), inventory (Java 21 jar), payment-adapter (Node), k6 load generator",
+                                    "docker":  "postgres, kafka (1 broker), redis, in the Docker Desktop WSL2 VM"
+                                },
+                  "note":  "Everything shares ONE laptop: the four services, the three containers and the load generator compete for the same CPU and memory. Numbers describe this machine in this state, not a capacity of the system."
+              }
+}

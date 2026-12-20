@@ -1,0 +1,16 @@
+{"t":"2026-12-20T13:34:06.926Z","lag":{"inventoryOrders":0,"orchestratorInventory":0},"waiting":{"PENDING":1,"STOCK_RESERVED":0,"PAYMENT_PENDING":1,"PAYMENT_UNKNOWN":0},"sampleSeconds":8.1}
+{"t":"2026-12-20T13:34:16.953Z","lag":{"inventoryOrders":1,"orchestratorInventory":0},"waiting":{"PENDING":0,"STOCK_RESERVED":0,"PAYMENT_PENDING":0,"PAYMENT_UNKNOWN":0},"sampleSeconds":7.3}
+{"t":"2026-12-20T13:34:26.968Z","lag":{"inventoryOrders":0,"orchestratorInventory":1},"waiting":{"PENDING":1,"STOCK_RESERVED":0,"PAYMENT_PENDING":0,"PAYMENT_UNKNOWN":0},"sampleSeconds":6.9}
+{"t":"2026-12-20T13:34:36.983Z","lag":{"inventoryOrders":3,"orchestratorInventory":0},"waiting":{"PENDING":0,"STOCK_RESERVED":0,"PAYMENT_PENDING":0,"PAYMENT_UNKNOWN":0},"sampleSeconds":6.6}
+{"t":"2026-12-20T13:34:46.997Z","lag":{"inventoryOrders":0,"orchestratorInventory":0},"waiting":{"PENDING":1,"STOCK_RESERVED":0,"PAYMENT_PENDING":0,"PAYMENT_UNKNOWN":0},"sampleSeconds":7.3}
+{"t":"2026-12-20T13:34:57.009Z","lag":{"inventoryOrders":2,"orchestratorInventory":0},"waiting":{"PENDING":1,"STOCK_RESERVED":0,"PAYMENT_PENDING":0,"PAYMENT_UNKNOWN":0},"sampleSeconds":7.1}
+{"t":"2026-12-20T13:35:07.016Z","lag":{"inventoryOrders":0,"orchestratorInventory":0},"waiting":{"PENDING":2,"STOCK_RESERVED":0,"PAYMENT_PENDING":0,"PAYMENT_UNKNOWN":0},"sampleSeconds":6.9}
+{"t":"2026-12-20T13:35:17.039Z","lag":{"inventoryOrders":1,"orchestratorInventory":0},"waiting":{"PENDING":0,"STOCK_RESERVED":0,"PAYMENT_PENDING":0,"PAYMENT_UNKNOWN":0},"sampleSeconds":7.5}
+{"t":"2026-12-20T13:35:27.059Z","lag":{"inventoryOrders":1,"orchestratorInventory":0},"waiting":{"PENDING":1,"STOCK_RESERVED":0,"PAYMENT_PENDING":0,"PAYMENT_UNKNOWN":0},"sampleSeconds":6.8}
+{"t":"2026-12-20T13:35:37.078Z","lag":{"inventoryOrders":0,"orchestratorInventory":0},"waiting":{"PENDING":1,"STOCK_RESERVED":0,"PAYMENT_PENDING":0,"PAYMENT_UNKNOWN":0},"sampleSeconds":6.7}
+{"t":"2026-12-20T13:35:47.103Z","lag":{"inventoryOrders":0,"orchestratorInventory":0},"waiting":{"PENDING":1,"STOCK_RESERVED":0,"PAYMENT_PENDING":0,"PAYMENT_UNKNOWN":0},"sampleSeconds":7.7}
+{"t":"2026-12-20T13:35:57.122Z","lag":{"inventoryOrders":0,"orchestratorInventory":0},"waiting":{"PENDING":1,"STOCK_RESERVED":0,"PAYMENT_PENDING":0,"PAYMENT_UNKNOWN":0},"sampleSeconds":7.8}
+{"t":"2026-12-20T13:36:07.149Z","lag":{"inventoryOrders":0,"orchestratorInventory":0},"waiting":{"PENDING":0,"STOCK_RESERVED":0,"PAYMENT_PENDING":0,"PAYMENT_UNKNOWN":0},"sampleSeconds":7.9}
+{"t":"2026-12-20T13:36:17.163Z","lag":{"inventoryOrders":1,"orchestratorInventory":0},"waiting":{"PENDING":2,"STOCK_RESERVED":0,"PAYMENT_PENDING":0,"PAYMENT_UNKNOWN":0},"sampleSeconds":8}
+{"t":"2026-12-20T13:36:27.186Z","lag":{"inventoryOrders":0,"orchestratorInventory":0},"waiting":{"PENDING":1,"STOCK_RESERVED":0,"PAYMENT_PENDING":0,"PAYMENT_UNKNOWN":0},"sampleSeconds":7.8}
+{"t":"2026-12-20T13:36:37.203Z","lag":{"inventoryOrders":0,"orchestratorInventory":0},"waiting":{"PENDING":0,"STOCK_RESERVED":0,"PAYMENT_PENDING":0,"PAYMENT_UNKNOWN":0},"sampleSeconds":7.2}

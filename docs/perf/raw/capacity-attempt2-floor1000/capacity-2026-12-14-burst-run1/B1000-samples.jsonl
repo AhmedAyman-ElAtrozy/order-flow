@@ -1,0 +1,2 @@
+{"t":"2026-12-14T22:41:15.331Z","freeMB":934,"dockerVmMB":1266,"cpuPercent":42,"orchOutboxUnpublished":0,"orchOutboxOldestAgeSec":0,"invOutboxUnpublished":0,"invOutboxOldestAgeSec":0,"paymentAttemptsOpen":{"INITIATING":0,"PENDING":0,"UNKNOWN":0},"orchDbPool":{"acquired":0,"idle":7,"max":10,"total":7},"cpuCorePct":{}}
+{"minFreeMB":1000,"t":"2026-12-14T22:41:15.331Z","freeMB":934,"abort":"memory"}

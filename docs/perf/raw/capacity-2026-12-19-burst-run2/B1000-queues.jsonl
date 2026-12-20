@@ -1,0 +1,3 @@
+{"t":"2026-12-20T13:55:02.638Z","lag":{"inventoryOrders":0,"orchestratorInventory":0},"waiting":{"PENDING":737,"STOCK_RESERVED":2,"PAYMENT_PENDING":1,"PAYMENT_UNKNOWN":0},"sampleSeconds":10.3}
+{"t":"2026-12-20T13:55:13.090Z","lag":{"inventoryOrders":433,"orchestratorInventory":77},"waiting":{"PENDING":0,"STOCK_RESERVED":0,"PAYMENT_PENDING":0,"PAYMENT_UNKNOWN":0},"sampleSeconds":12}
+{"t":"2026-12-20T13:55:25.076Z","lag":{"inventoryOrders":0,"orchestratorInventory":0},"waiting":{"PENDING":0,"STOCK_RESERVED":0,"PAYMENT_PENDING":0,"PAYMENT_UNKNOWN":0},"sampleSeconds":7.6}

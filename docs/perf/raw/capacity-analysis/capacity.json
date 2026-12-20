@@ -1,0 +1,176 @@
+{
+  "generatedFrom": [
+    "capacity-2026-12-19-run1",
+    "capacity-2026-12-19-burst-run1",
+    "capacity-2026-12-19-burst-run2",
+    "capacity-2026-12-19-burst-run3"
+  ],
+  "referenceRate": 5,
+  "referenceE2eP95ms": 468.6,
+  "kneeRate": 100,
+  "lastUnsaturatedRate": 50,
+  "levels": [
+    {
+      "rate": 5,
+      "verdict": {
+        "rate": 5,
+        "measuredRuns": 1,
+        "notRun": [],
+        "perRun": [
+          {
+            "label": "capacity-2026-12-19-run1",
+            "hits": []
+          }
+        ],
+        "saturatedRuns": 0,
+        "saturated": false
+      },
+      "acceptedOrdersPerSec": {
+        "mean": 3.53,
+        "min": 3.53,
+        "max": 3.53,
+        "n": 1
+      },
+      "finalOrdersPerSec": {
+        "mean": 3.51,
+        "min": 3.51,
+        "max": 3.51,
+        "n": 1
+      },
+      "achievedRps": {
+        "mean": 5.01,
+        "min": 5.01,
+        "max": 5.01,
+        "n": 1
+      },
+      "e2eP95": {
+        "mean": 468.6,
+        "min": 468.6,
+        "max": 468.6,
+        "n": 1
+      }
+    },
+    {
+      "rate": 50,
+      "verdict": {
+        "rate": 50,
+        "measuredRuns": 1,
+        "notRun": [],
+        "perRun": [
+          {
+            "label": "capacity-2026-12-19-run1",
+            "hits": []
+          }
+        ],
+        "saturatedRuns": 0,
+        "saturated": false
+      },
+      "acceptedOrdersPerSec": {
+        "mean": 35.16,
+        "min": 35.16,
+        "max": 35.16,
+        "n": 1
+      },
+      "finalOrdersPerSec": {
+        "mean": 35.16,
+        "min": 35.16,
+        "max": 35.16,
+        "n": 1
+      },
+      "achievedRps": {
+        "mean": 50.01,
+        "min": 50.01,
+        "max": 50.01,
+        "n": 1
+      },
+      "e2eP95": {
+        "mean": 509.2,
+        "min": 509.2,
+        "max": 509.2,
+        "n": 1
+      }
+    },
+    {
+      "rate": 100,
+      "verdict": {
+        "rate": 100,
+        "measuredRuns": 1,
+        "notRun": [],
+        "perRun": [
+          {
+            "label": "capacity-2026-12-19-run1",
+            "hits": [
+              "K-latency (e2e p95 9425.8 ms > 2000 ms)"
+            ]
+          }
+        ],
+        "saturatedRuns": 1,
+        "saturated": true
+      },
+      "acceptedOrdersPerSec": {
+        "mean": 71.15,
+        "min": 71.15,
+        "max": 71.15,
+        "n": 1
+      },
+      "finalOrdersPerSec": {
+        "mean": 65.95,
+        "min": 65.95,
+        "max": 65.95,
+        "n": 1
+      },
+      "achievedRps": {
+        "mean": 100.01,
+        "min": 100.01,
+        "max": 100.01,
+        "n": 1
+      },
+      "e2eP95": {
+        "mean": 9425.8,
+        "min": 9425.8,
+        "max": 9425.8,
+        "n": 1
+      }
+    }
+  ],
+  "burst": {
+    "runs": 3,
+    "measured": 3,
+    "acceptSeconds": {
+      "mean": 4.41,
+      "min": 4.22,
+      "max": 4.53,
+      "n": 3
+    },
+    "acceptedOrdersPerSec": {
+      "mean": 226.81,
+      "min": 220.75,
+      "max": 236.97,
+      "n": 3
+    },
+    "firstCreatedToAllFinalS": {
+      "mean": 13.01,
+      "min": 12.48,
+      "max": 13.82,
+      "n": 3
+    },
+    "endToEndOrdersPerSec": {
+      "mean": 77.04,
+      "min": 72.36,
+      "max": 80.13,
+      "n": 3
+    },
+    "e2eP95": {
+      "mean": 8800.4,
+      "min": 8117.8,
+      "max": 9482.5,
+      "n": 3
+    },
+    "e2eMax": {
+      "mean": 9030.5,
+      "min": 8464.7,
+      "max": 9699.2,
+      "n": 3
+    }
+  }
+}
