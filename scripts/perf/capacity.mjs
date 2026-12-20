@@ -310,7 +310,7 @@ if (bursts.length) {
   }
   L.push('');
 }
-const withDisk = [...runs, ...bursts].filter((r) => r.lv.diskAtStart);
+const withDisk = [...[...runs].sort((a, b) => a.rate - b.rate || a.label.localeCompare(b.label)), ...bursts].filter((r) => r.lv.diskAtStart);
 if (withDisk.length) {
   L.push('## Disk per run');
   L.push('');
