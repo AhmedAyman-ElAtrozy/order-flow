@@ -2,6 +2,35 @@
 
 [![ci](https://github.com/AhmedAyman-ElAtrozy/order-flow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AhmedAyman-ElAtrozy/order-flow/actions/workflows/ci.yml)
 
+## At a glance
+
+**What it is:** an order-processing backend of four services (a NestJS gateway, a Go orchestrator, a Java Spring Boot inventory service and a Node.js payment simulator) on Kafka, PostgreSQL and Redis. The client is fictional and payments are simulated.
+
+**The flow:**
+1. A customer places an order through the gateway. Its idempotency key means a retried request never creates a second order.
+2. The orchestrator stores the order and asks inventory, through Kafka, to reserve the stock.
+3. Inventory reserves the stock with one conditional update, or rejects the order when it is out of stock.
+4. The orchestrator charges the simulated payment provider.
+5. The order ends CONFIRMED, or CANCELLED with its stock released.
+
+**What is tested, and where the evidence is:**
+- **Reliability:** a transactional outbox and inbox give exactly-once effects, not exactly-once delivery (delivery is at least once). There are 9 restart and replay failure scenarios (S1-S8, S3b), and 9 invariants (I1-I9) are checked after every run. All pass ([scorecard](docs/release/scorecard.md)).
+- **Concurrency:** 50 concurrent reservations race for 10 units in stock. Exactly 10 win and stock is never oversold, in each of 10 repetitions ([ReservationConcurrencyTest.java](services/inventory/src/test/java/com/orderflow/inventory/domain/ReservationConcurrencyTest.java)).
+- **Payments:** a timeout becomes UNKNOWN, never FAILED. A reconciler settles it by asking the provider for the payment's status, a lookup that never charges ([ADR 0008](docs/adr/0008-unknown-is-never-failed.md)).
+- **Security:** 114 automated checks pass, 0 fail. 108 of them are attacks mapped to the OWASP API Security Top 10; the other 6 are secret, log and dependency scans. One more check is informational: there is no Maven vulnerability scanner ([results](docs/security/results.md), [checklist](docs/security-checklist.md)).
+- **Performance on one laptop** ([load-test report](docs/perf/capacity-2026-12-19.md)):
+  - At 50 req/s (about 35 orders/s end to end): 0% errors, end-to-end p95 about 0.5 s.
+  - At 100 req/s latency degraded (p95 about 9.4 s). There were still 0 errors, every order reached a final state, and the invariants held, so no order was lost or duplicated. Levels between 50 and 100 req/s were not run.
+  - A burst of 1000 orders was fully processed in about 13 s, with the invariants holding in 3 of 3 runs.
+  - Conditions: one laptop shared with the load generator, one broker, one database, each level run once.
+
+**Honest limits** (full list: [LIMITATIONS.md](docs/release/LIMITATIONS.md)):
+- Payments and the client are simulated: no real money moves and no real provider is called.
+- One Kafka broker and one Postgres, with no replicas, no TLS between services and no Kafka authentication.
+- The performance figures describe this one laptop, with each level run once. They are not a production figure.
+
+**More:** [docs/](docs/), [architecture decisions (ADRs)](docs/adr/README.md), [release scorecard](docs/release/scorecard.md).
+
 **An order-processing backend built to show how money and stock stay correct when things fail:** crashes, broker and database outages, lost and forged payment answers.
 
 > **The client is fictional and payments are simulated.** There is no real shop and no real customer: the users are synthetic seed accounts. The Payment Adapter simulates a payment provider by deterministic scenarios. **No real money moves and no real provider is called** ([ADR 0015](docs/adr/0015-simulated-payments-and-fictional-client.md)).
@@ -234,11 +263,15 @@ Every number below is from a raw file produced by a run. `scripts/docs-check.ps1
 | Backup, wipe and restore of the four schemas | 23 tables identical, invariants PASS before and after | `docs/release/raw/restore-drill/drill.log` |
 <!-- evidence:end -->
 
-**Performance: latency on one laptop, not capacity.**
+**Performance: measured on one laptop, not a production capacity.**
 - **Machine:** AMD Ryzen 7 5800H (8 cores, 16 threads), 16236 MB RAM, Docker VM limit 7866 MB. The four services, the containers and the k6 load generator all share it.
-- **The load never saturated the system:** end-to-end p95 stayed flat from 5 to 25 orders per second.
+- **Load tested up to the knee (Task 38):**
+  - At 50 req/s the run was clean (about 35 orders/s, end-to-end p95 about 0.5 s).
+  - At 100 req/s it was slow (p95 about 9.4 s, 0 errors).
+  - Nothing was run between the two, and each level ran once.
+- **Earlier (2026-12-07):** at 5 to 25 orders per second, end-to-end p95 stayed flat, below saturation.
 - **One measured fix** (waking the payment initiator, [ADR-049](docs/decisions.md)) cut idle waiting.
-- Reports: [docs/perf/baseline-2026-12-07.md](docs/perf/baseline-2026-12-07.md), [docs/perf/after-2026-12-07.md](docs/perf/after-2026-12-07.md).
+- Reports: [docs/perf/capacity-2026-12-19.md](docs/perf/capacity-2026-12-19.md), [docs/perf/baseline-2026-12-07.md](docs/perf/baseline-2026-12-07.md), [docs/perf/after-2026-12-07.md](docs/perf/after-2026-12-07.md).
 
 <!-- perf:start -->
 | Rate, orders/s | Baseline end-to-end p50 / p95, ms | After the fix p50 / p95, ms | Errors, % |
@@ -263,7 +296,7 @@ Every number below is from a raw file produced by a run. `scripts/docs-check.ps1
 - static shared payment secrets;
 - dev-grade secret handling (`.env`);
 - no Maven vulnerability scanner;
-- performance numbers are latency on one laptop.
+- performance numbers come from one laptop, with each level run once.
 
 ## License
 

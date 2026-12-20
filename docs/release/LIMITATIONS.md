@@ -12,9 +12,9 @@
   - The users are synthetic seed accounts, and unit prices come from the client.
   - The payment adapter decides each outcome by a deterministic scenario. No real money moves and no real provider is called.
   - There is no settlement, refund or chargeback: a payment contradiction is only flagged for a human ([ADR 0015](../adr/0015-simulated-payments-and-fictional-client.md)).
-- **Performance numbers are latency on one laptop, not a capacity claim.**
+- **Performance numbers come from one laptop; they are not a production capacity.**
   - The four services, Postgres, Kafka, Redis and the load generator shared one 16 GB laptop.
-  - End-to-end p95 stayed flat from 5 to 25 orders/s, so the load never reached saturation, and each level ran once ([docs/perf/after-2026-12-07.md](../perf/after-2026-12-07.md)).
+  - Task 38 tested the load up to the knee ([docs/perf/capacity-2026-12-19.md](../perf/capacity-2026-12-19.md)). At 50 req/s the run was clean. At 100 req/s it was slow: end-to-end p95 about 9.4 s. Nothing was run between the two, and each level ran once. The earlier 2026-12-07 runs (5 to 25 orders/s) stayed below saturation ([docs/perf/after-2026-12-07.md](../perf/after-2026-12-07.md)).
 
 ## Infrastructure
 
