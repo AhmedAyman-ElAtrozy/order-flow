@@ -1,0 +1,206 @@
+{
+  "capacity-2026-12-19-run1-L05": {
+    "skuPrefix": "SKU-PERF-CAPACITY-2026-12-19-RUN1-L05-A79A-",
+    "orders": 530,
+    "stages": {
+      "createdToReserved": {
+        "p50ms": 279.8,
+        "p95ms": 445.1,
+        "p99ms": 496.8,
+        "avgms": 278.5,
+        "maxms": 530.9
+      },
+      "reservedToPaymentPending": {
+        "p50ms": 7.5,
+        "p95ms": 10.9,
+        "p99ms": 16.3,
+        "avgms": 8,
+        "maxms": 22.9
+      },
+      "paymentPendingToConfirmed": {
+        "p50ms": 14.3,
+        "p95ms": 20.4,
+        "p99ms": 30.6,
+        "avgms": 15.5,
+        "maxms": 138.6
+      },
+      "createdToConfirmed": {
+        "p50ms": 302.5,
+        "p95ms": 468.6,
+        "p99ms": 521.2,
+        "avgms": 302,
+        "maxms": 559
+      }
+    }
+  },
+  "capacity-2026-12-19-run1-L50": {
+    "skuPrefix": "SKU-PERF-CAPACITY-2026-12-19-RUN1-L50-AD0E-",
+    "orders": 5328,
+    "stages": {
+      "createdToReserved": {
+        "p50ms": 328.5,
+        "p95ms": 474.3,
+        "p99ms": 511.2,
+        "avgms": 330.2,
+        "maxms": 559.1
+      },
+      "reservedToPaymentPending": {
+        "p50ms": 10,
+        "p95ms": 17.4,
+        "p99ms": 22.4,
+        "avgms": 11.1,
+        "maxms": 62.2
+      },
+      "paymentPendingToConfirmed": {
+        "p50ms": 19.4,
+        "p95ms": 34.1,
+        "p99ms": 43.2,
+        "avgms": 21.5,
+        "maxms": 86.4
+      },
+      "createdToConfirmed": {
+        "p50ms": 362.6,
+        "p95ms": 509.2,
+        "p99ms": 551.6,
+        "avgms": 362.7,
+        "maxms": 613
+      }
+    }
+  },
+  "capacity-2026-12-19-run1-L100": {
+    "skuPrefix": "SKU-PERF-CAPACITY-2026-12-19-RUN1-L100-3073-",
+    "orders": 10781,
+    "stages": {
+      "createdToReserved": {
+        "p50ms": 2605.2,
+        "p95ms": 9383.2,
+        "p99ms": 11015.8,
+        "avgms": 3470.9,
+        "maxms": 12727.6
+      },
+      "reservedToPaymentPending": {
+        "p50ms": 13.4,
+        "p95ms": 20.6,
+        "p99ms": 26.7,
+        "avgms": 14,
+        "maxms": 79.3
+      },
+      "paymentPendingToConfirmed": {
+        "p50ms": 29.2,
+        "p95ms": 42.5,
+        "p99ms": 51.1,
+        "avgms": 29.5,
+        "maxms": 99.4
+      },
+      "createdToConfirmed": {
+        "p50ms": 2658.1,
+        "p95ms": 9425.8,
+        "p99ms": 11066,
+        "avgms": 3514.4,
+        "maxms": 12776.4
+      }
+    }
+  },
+  "capacity-2026-12-19-burst-run1-Lnull": {
+    "skuPrefix": "SKU-PERF-CAPACITY-2026-12-19-BURST-RUN1-B1000-DF98-",
+    "orders": 1000,
+    "stages": {
+      "createdToReserved": {
+        "p50ms": 5764.5,
+        "p95ms": 8771.5,
+        "p99ms": 8883,
+        "avgms": 5456.5,
+        "maxms": 8897.5
+      },
+      "reservedToPaymentPending": {
+        "p50ms": 11.6,
+        "p95ms": 18.6,
+        "p99ms": 58,
+        "avgms": 13.1,
+        "maxms": 126
+      },
+      "paymentPendingToConfirmed": {
+        "p50ms": 23.2,
+        "p95ms": 34.7,
+        "p99ms": 103.6,
+        "avgms": 25.7,
+        "maxms": 237.1
+      },
+      "createdToConfirmed": {
+        "p50ms": 5799.7,
+        "p95ms": 8800.9,
+        "p99ms": 8912.1,
+        "avgms": 5495.3,
+        "maxms": 8927.6
+      }
+    }
+  },
+  "capacity-2026-12-19-burst-run2-Lnull": {
+    "skuPrefix": "SKU-PERF-CAPACITY-2026-12-19-BURST-RUN2-B1000-D11B-",
+    "orders": 1000,
+    "stages": {
+      "createdToReserved": {
+        "p50ms": 6488.1,
+        "p95ms": 9450.8,
+        "p99ms": 9552.1,
+        "avgms": 6150.9,
+        "maxms": 9654.6
+      },
+      "reservedToPaymentPending": {
+        "p50ms": 12,
+        "p95ms": 20.5,
+        "p99ms": 101.3,
+        "avgms": 15.3,
+        "maxms": 393.9
+      },
+      "paymentPendingToConfirmed": {
+        "p50ms": 23.5,
+        "p95ms": 43.9,
+        "p99ms": 114.6,
+        "avgms": 27.9,
+        "maxms": 308.9
+      },
+      "createdToConfirmed": {
+        "p50ms": 6520.2,
+        "p95ms": 9482.5,
+        "p99ms": 9593.2,
+        "avgms": 6194.1,
+        "maxms": 9699.2
+      }
+    }
+  },
+  "capacity-2026-12-19-burst-run3-Lnull": {
+    "skuPrefix": "SKU-PERF-CAPACITY-2026-12-19-BURST-RUN3-B1000-9583-",
+    "orders": 1000,
+    "stages": {
+      "createdToReserved": {
+        "p50ms": 4974.5,
+        "p95ms": 8092.7,
+        "p99ms": 8369.7,
+        "avgms": 4871.6,
+        "maxms": 8433.7
+      },
+      "reservedToPaymentPending": {
+        "p50ms": 11.7,
+        "p95ms": 18.2,
+        "p99ms": 42.9,
+        "avgms": 12.9,
+        "maxms": 113.7
+      },
+      "paymentPendingToConfirmed": {
+        "p50ms": 23.3,
+        "p95ms": 36.6,
+        "p99ms": 90.6,
+        "avgms": 25.6,
+        "maxms": 160.2
+      },
+      "createdToConfirmed": {
+        "p50ms": 5014.1,
+        "p95ms": 8117.8,
+        "p99ms": 8395.8,
+        "avgms": 4910.2,
+        "maxms": 8464.7
+      }
+    }
+  }
+}
