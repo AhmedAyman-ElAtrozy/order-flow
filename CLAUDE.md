@@ -1,5 +1,11 @@
 # OrderFlow: Agent Instructions
 
+> **What this file is.** Project rules for AI coding assistants (Claude Code reads `CLAUDE.md`
+> automatically) and for any human contributor. The numbered rules below are referenced across the
+> code, contracts and docs as "rule N", so they are never renumbered. `contracts/` is the source of
+> truth for names; design decisions are in `docs/decisions.md` and `docs/adr/`. The client is
+> fictional and payments are simulated.
+
 ## What this system does
 
 Four services process customer orders end to end:
@@ -111,8 +117,7 @@ JSON field names are camelCase. Database columns are snake_case. Never rename a 
 - Commits: small, one concern each, format `type(scope): summary`.
 - Never add "Co-Authored-By" trailers or "Generated with Claude Code" lines to commits or pull request descriptions.
 
-## Working with Ahmed
+## Working notes
 
-- Ahmed is a junior backend developer building this to learn and to explain it in interviews. After code, explain WHY at code level: the SQL, the transaction boundary, and which failure it prevents.
-- Build in plan order: platform (Day 1), Orchestrator intake + outbox (Day 2), then Inventory, Payment, gateway.
+- After code, explain WHY at code level: the SQL, the transaction boundary, and which failure it prevents.
 - Values marked "proposed" or "assumption" (partition count 3, timeouts, Kafka client libraries, event `data` fields) may change. Record any change in `docs/decisions.md`.
