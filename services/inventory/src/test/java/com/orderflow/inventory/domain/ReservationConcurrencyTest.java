@@ -6,6 +6,8 @@ import com.orderflow.inventory.TestData;
 import com.orderflow.inventory.domain.ReserveResult.RejectReason;
 import com.orderflow.inventory.domain.ReserveResult.Rejected;
 import com.orderflow.inventory.domain.ReserveResult.Reserved;
+import com.orderflow.inventory.persistence.ReservationRepository;
+import com.orderflow.inventory.persistence.ReservationRepository.Status;
 import com.orderflow.inventory.persistence.StockRepository;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,15 +30,20 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 class ReservationConcurrencyTest {
 
     @Autowired ReservationService service;
+    @Autowired ReserveStockHandler reserveHandler;
+    @Autowired ReleaseReservationHandler releaseHandler;
+    @Autowired ReservationRepository reservations;
     @Autowired StockRepository stock;
     @Autowired JdbcClient jdbc;
 
     private final List<UUID> orders = new ArrayList<>();
     private final List<String> skus = new ArrayList<>();
+    private final List<UUID> events = new ArrayList<>();
 
     @AfterEach
     void cleanUp() {
         orders.forEach(o -> TestData.deleteOrder(jdbc, o));
+        TestData.deleteEvents(jdbc, events.toArray(UUID[]::new));
         TestData.deleteSkus(jdbc, skus.toArray(String[]::new));
     }
 
@@ -118,27 +125,62 @@ class ReservationConcurrencyTest {
         assertThat(stock.available(sku)).contains(7);
     }
 
-    interface Task {
-        ReserveResult run(int i) throws Exception;
+    /**
+     * D-82: OrderCreated and OrderCancelled of ONE order handled at the same instant, 50 orders.
+     * Kafka's per-order ordering never does this; the handlers must be safe without relying on it.
+     * Either order of the two transactions is fine, but the units always come back:
+     * reserve first gives RESERVED then RELEASED; cancel first gives a tombstone and no reserve.
+     */
+    @Test
+    void aCancelRacingTheReserveOfItsOrderNeverLeavesStockHeld() throws Exception {
+        String sku = TestData.sku();
+        skus.add(sku);
+        stock.upsert(sku, 1000);
+        for (int round = 0; round < 50; round++) {
+            UUID orderId = UUID.randomUUID();
+            orders.add(orderId);
+            EventMeta created = new EventMeta(UUID.randomUUID(), orderId, UUID.randomUUID());
+            EventMeta cancelled = new EventMeta(UUID.randomUUID(), orderId, UUID.randomUUID());
+            events.add(created.eventId());
+            events.add(cancelled.eventId());
+
+            List<HandlerOutcome> out = runConcurrently(2, i -> i == 0
+                    ? reserveHandler.handle(created, List.of(new Item(sku, 3)))
+                    : releaseHandler.handle(cancelled));
+
+            Status status = reservations.findByOrderId(orderId).orElseThrow().status();
+            if (out.get(0) == HandlerOutcome.RESERVED) {
+                assertThat(out.get(1)).as("round %d", round).isEqualTo(HandlerOutcome.RELEASED);
+                assertThat(status).isEqualTo(Status.RELEASED);
+            } else {
+                assertThat(out).as("round %d", round).containsExactly(HandlerOutcome.ALREADY_ANSWERED, HandlerOutcome.NOTHING_TO_RELEASE);
+                assertThat(status).isEqualTo(Status.REJECTED);
+            }
+            assertThat(stock.available(sku)).as("round %d: nothing held", round).contains(1000);
+        }
+    }
+
+    interface Task<T> {
+        T run(int i) throws Exception;
     }
 
     /** Starts n tasks at the same instant (a latch gate) and returns every result; any exception fails the test. */
-    private static List<ReserveResult> runConcurrently(int n, Task task) throws Exception {
+    private static <T> List<T> runConcurrently(int n, Task<T> task) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(n);
         CountDownLatch go = new CountDownLatch(1);
         try {
-            List<Future<ReserveResult>> futures = new ArrayList<>();
+            List<Future<T>> futures = new ArrayList<>();
             for (int i = 0; i < n; i++) {
                 int idx = i;
-                Callable<ReserveResult> c = () -> {
+                Callable<T> c = () -> {
                     go.await();
                     return task.run(idx);
                 };
                 futures.add(pool.submit(c));
             }
             go.countDown();
-            List<ReserveResult> out = new ArrayList<>();
-            for (Future<ReserveResult> f : futures) {
+            List<T> out = new ArrayList<>();
+            for (Future<T> f : futures) {
                 out.add(f.get(60, TimeUnit.SECONDS)); // rethrows a deadlock or any other failure
             }
             return out;

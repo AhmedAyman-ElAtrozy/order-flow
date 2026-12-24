@@ -32,6 +32,11 @@ public final class TestData {
         }
     }
 
+    /** Only the inbox row, as retention does: the event's outbox rows stay. */
+    public static void deleteInboxRow(JdbcClient jdbc, UUID eventId) {
+        jdbc.sql("DELETE FROM processed_events WHERE event_id = :id").param("id", eventId).update();
+    }
+
     public static void deleteEvents(JdbcClient jdbc, UUID... eventIds) {
         for (UUID id : eventIds) {
             jdbc.sql("DELETE FROM processed_events WHERE event_id = :id").param("id", id).update();

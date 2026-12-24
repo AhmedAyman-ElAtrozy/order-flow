@@ -14,7 +14,8 @@ public enum HandlerOutcome {
     DUPLICATE_EVENT,
     /** A new eventId for an order inventory already answered: nothing changed, nothing emitted (ADR-028). */
     ALREADY_ANSWERED,
-    /** OrderCancelled for an order with no RESERVED reservation: nothing to release, no event. */
+    /** OrderCancelled for an order with no RESERVED reservation: nothing to release, no event.
+     *  If the order had no reservations row at all, a REJECTED tombstone is kept (D-82). */
     NOTHING_TO_RELEASE,
     /** OrderConfirmed for an order with no RESERVED reservation: nothing to commit. */
     NOTHING_TO_COMMIT
