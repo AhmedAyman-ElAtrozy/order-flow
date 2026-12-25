@@ -1,6 +1,6 @@
 # OrderFlow v1.0.1: known limitations
 
-**An honest list.** Each item says what it means and where the evidence or the decision is. The defect register ([defects.md](defects.md)) has the full triage: 80 items, **no open Critical or Major** (D-80, found and fixed after v1.0.1, is a test-harness defect).
+**An honest list.** Each item says what it means and where the evidence or the decision is. The defect register ([defects.md](defects.md)) has the full triage: 83 items, **no open Critical or Major** (D-80, found and fixed after v1.0.1, is a test-harness defect; D-82, Major, was found and fixed after v1.0.1 and is present in v1.0.0 and v1.0.1; D-83, Minor, is open).
 
 **Since v1.0.0** ([RELEASE_NOTES_v1.0.1.md](RELEASE_NOTES_v1.0.1.md)):
 - three defects were found and fixed: D-77 (CI failed on Maven Central downloads), D-78 (`PermanentFailureTest` flaky on a consumer-group rebalance) and D-79 (local `dev.ps1` commands ran without their passwords, Major);
@@ -41,6 +41,7 @@
 
 - **Dead callbacks need the reconciler:** a callback the Orchestrator rejects (400 or 401) is never resent. The reconciler's PENDING check settles the order after 2 minutes (D-31).
 - **A DLQ'd event needs a human:** review, decide, then replay with `scripts/dlq.ps1`. `dlq.ps1` and invariant I9's DLQ check need the Kafka port on the host (the dev overlay); in the Docker stack I9 reports "DLQ not readable" (D-44).
+  - **In v1.0.0 and v1.0.1, never replay the OrderCreated of a cancelled order:** it reserves stock that nothing releases (D-82, fixed after v1.0.1; [runbook](../runbook.md#dlq-growth), step 3).
 - **Admin tooling is PowerShell** (`scripts/*.ps1`): the demo, the runbook test, the regression and the e2e target Windows. The stack, the smoke test and CI are cross-platform.
 
 ## Evidence gaps
@@ -50,6 +51,9 @@
   - **S8 (Postgres stopped and started mid-burst) FAILED its recovery check** in the runner, with I1-I9 still passing: `invRetry=0 orchRetry=0 invDupSkip=0 orchDupSkip=0`. The cause is the harness: the runner's `chcp 65001` makes Windows PowerShell 5.1 put a BOM in front of piped input, so S8's re-sent duplicate events carried a BOM in their key and the consumers rightly sent them to the DLQ instead of retrying ([raw/task37/bom-repro.txt](raw/task37/bom-repro.txt)). D-80, Minor, **Fixed** in the harness only (`Send-Raw` pipes without a BOM); the failed record is kept.
   - Run directly, without `chcp 65001` (how Week 3 ran it), S8 passed with the retry and the duplicate skip on both consumers ([raw/task37/S8-diagnostic-direct.txt](raw/task37/S8-diagnostic-direct.txt)). That is a diagnostic, not the scenario's record. **After the fix, S8 rerun through the runner PASSED** with the same counters ([raw/scenario-S8-rerun1.txt](raw/scenario-S8-rerun1.txt)); the scorecard now rates "Correctness and invariants" and "Failure recovery" Met.
   - Each scenario ran once (Week 3 ran three runs each), and not again after the Go 1.26.12 update, which came after these runs. Before Task 37, S2-S8 had been refused at the memory floor for v1.0.0 and v1.0.1 ([raw/gate4/scenarios-driver.log](raw/gate4/scenarios-driver.log)).
+- **S1-S8 do not force a cancel/reserve race** (2026-12-24):
+  - **the gap:** they cancel random orders after the burst. A cancel may reach an order before its reserve, but only by chance, and no scenario checks that it did. No test forces the race across both running services;
+  - **covered per service:** `TestCancelRacingTheInventoryResultEndsInOneConsistentState` (Orchestrator, 50 races) and `aCancelRacingTheReserveOfItsOrderNeverLeavesStockHeld` (Inventory, 50 races), both on real Postgres.
 - **The runtime updates of v1.0.1 were verified by the CI suites and the stack smoke test, not by a local e2e:**
   - **the updates:** the distroless base image, express in the gateway and the adapter, Spring Boot 4.2.0, franz-go, undici, ioredis, NestJS 11.2.12;
   - **CI on the released code:** the Go, gateway, adapter and Inventory suites against real Postgres, Kafka and Redis, the four images, compose-check and the smoke test, all green ([raw/v1.0.1/ci-main-fcd9814.txt](raw/v1.0.1/ci-main-fcd9814.txt));
@@ -63,3 +67,5 @@
 ## Still open in the defect register
 
 Every item with status "Known limitation" is open by decision, with its reason: 24 Minor and 14 Cosmetic. No Critical and no Major item is open ([defects.md, totals](defects.md#totals-counted-from-the-register-above)).
+
+One item has status "Open" (2026-12-24): D-83, Minor, a possible duplicate history row on a very late replay.

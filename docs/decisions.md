@@ -957,6 +957,9 @@ Values CLAUDE.md marks "proposed" or "assumption" are recorded here when they ar
   - **Orchestrator:** an inventory result for an order that has moved on is ignored by the guarded transition (rule 5). Payment callbacks for a final attempt are `STALE` / `CONTRADICTION`, never a second outcome.
   - Proven for Inventory by `ReplayAfterPruneTest`: process the three, prune their inbox rows with the real job, replay the same bytes. Stock, reservation statuses and the outbox are unchanged, and nothing is dead-lettered.
   - **Any new handler must keep a guard that does not depend on the inbox.**
+  - > Correction (2026-12-24), two cases the rule above missed:
+    > - **OrderCreated replayed after the order's cancel (D-82, fixed).** `UNIQUE(order_id)` only helps if a `reservations` row exists. An OrderCreated that went to the DLQ left none, and OrderCancelled found nothing to release and left none either, so a later replay reserved stock that nobody released. Now `ReleaseReservationHandler` first inserts a REJECTED row (`ON CONFLICT (order_id) DO NOTHING`), in the same transaction as the inbox row; if it inserts, there was nothing to release and the row is a tombstone (ADR-028); if not, the guarded release runs as before. A later OrderCreated is `ALREADY_ANSWERED`: no stock taken and **no event emitted**, so no reject reason reaches the Orchestrator and no contract changes. No migration: `REJECTED` exists since V2. Orders cancelled before the fix have no tombstone.
+    > - **InventoryReleased replayed to the Orchestrator (D-83, open).** The transition CANCELLED -> CANCELLED is always applied, so once the inbox row is pruned a replay adds a duplicate history row. No effect on state or stock.
 - **Tests:**
   - `TestRetentionDeletesOnlyOldPublishedOutboxRowsAndOldInboxRows`, `TestRetentionConfigKeepsTheInboxTwiceTheTopicRetention`, `TestInboxRetentionMustBeAtLeastTwiceTheTopicRetention` (Go);
   - `RetentionTest`, `ReplayAfterPruneTest` (Java).

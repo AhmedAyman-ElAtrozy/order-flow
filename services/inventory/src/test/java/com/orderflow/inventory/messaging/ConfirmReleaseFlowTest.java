@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.orderflow.inventory.ContractValidator;
 import com.orderflow.inventory.TestData;
 import com.orderflow.inventory.messaging.Envelopes.Line;
+import com.orderflow.inventory.persistence.InboxRepository;
 import com.orderflow.inventory.persistence.OutboxRepository;
 import com.orderflow.inventory.persistence.OutboxRepository.Row;
 import com.orderflow.inventory.persistence.ReservationRepository;
@@ -54,6 +55,7 @@ class ConfirmReleaseFlowTest {
     @Autowired StockRepository stock;
     @Autowired ReservationRepository reservations;
     @Autowired OutboxRepository outbox;
+    @Autowired InboxRepository inbox;
     @Autowired JdbcClient jdbc;
     @Autowired KafkaListenerEndpointRegistry registry;
 
@@ -147,6 +149,26 @@ class ConfirmReleaseFlowTest {
         sendAndWait(o, Envelopes.orderConfirmed(newId(events), o, UUID.randomUUID()));
         assertThat(reservations.findByOrderId(o).orElseThrow().status()).isEqualTo(Status.RELEASED);
         assertThat(stock.available(s)).contains(10);
+    }
+
+    /**
+     * D-82 through real Kafka: the order's OrderCreated was dead-lettered, so Inventory reads
+     * OrderCancelled first; scripts/dlq.ps1 replay then puts the OrderCreated behind it.
+     */
+    @Test
+    void anOrderCreatedReplayedAfterItsCancelTakesNoStock() throws Exception {
+        String s = sku(10);
+        UUID o = newId(orders);
+        sendAndWait(o, Envelopes.orderCancelled(newId(events), o, UUID.randomUUID(), "CUSTOMER"));
+        UUID createdId = newId(events);
+        String created = Envelopes.orderCreated(createdId, o, UUID.randomUUID(), List.of(new Line(s, 3)));
+        sendAndWait(o, created);
+        sendAndWait(o, created); // replayed twice
+
+        assertThat(inbox.contains(createdId)).as("the replay was handled").isTrue();
+        assertThat(stock.available(s)).as("no stock taken for a cancelled order").contains(10);
+        assertThat(reservations.findByOrderId(o).orElseThrow().status()).isEqualTo(Status.REJECTED);
+        assertThat(outbox.forOrder(o.toString())).as("nothing emitted").isEmpty();
     }
 
     /**

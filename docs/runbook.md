@@ -518,6 +518,7 @@ For each alert in [ops/alerts.yml](../ops/alerts.yml): the metric behind it, wha
      - a DLQ'd **OrderCancelled** leaves the reservation RESERVED forever (stock leak) while the order is CANCELLED. Invariant **I9** lists these orders;
      - a DLQ'd **OrderConfirmed** leaves the reservation RESERVED instead of COMMITTED (also listed by I9);
      - a DLQ'd **OrderCreated** leaves the order PENDING until expiry cancels it (15 min). After that a replay is answered "already answered" or "nothing to release"; replay **before** the expiry if the order should proceed;
+       > Correction (2026-12-24, D-82): until this fix the line above was wrong. If the order was cancelled (by the customer, ops or expiry) before the replay, Inventory had no row for it, so the replayed OrderCreated **reserved stock for a CANCELLED order and nothing released it**. Since the fix, the cancel leaves a REJECTED tombstone and the replay is "already answered". The fix is not retroactive: **do not replay** the OrderCreated of an order whose cancel was handled by an Inventory without the fix. Check the order's status before any OrderCreated replay.
      - a DLQ'd **InventoryReserved / InventoryRejected** leaves the order PENDING. Expiry cancels it and the release follows. A replay after the expiry is ignored as stale.
   4. `.\scripts\dlq.ps1 replay <partition> <offset> -Topic orders|inventory` produces the **original bytes** to the source topic and partition (`x-original-topic`, `x-original-partition`) with an `x-replayed-from` header.
      - The consumers' inbox and the status guards make a replay of an already applied event a no-op, so a replay is safe even twice (ADR-047, ADR-048).
@@ -599,6 +600,7 @@ For each alert in [ops/alerts.yml](../ops/alerts.yml): the metric behind it, wha
 - **A replay after a prune is still harmless:**
   - Inventory: `UNIQUE(order_id)` and the status-guarded release and commit (`ReplayAfterPruneTest`).
   - Orchestrator: an inventory result whose inbox row is gone acts like a new stale result, which the guarded transition ignores (`TestDuplicateStaleAndOutOfOrderResultsChangeNothing`).
+    > Correction (2026-12-24, D-83): true for InventoryReserved and InventoryRejected, not for **InventoryReleased**. On a CANCELLED order it is always applied as a history entry, so a replay after the prune adds a duplicate CANCELLED -> CANCELLED history row. State and stock do not change.
 - Watch `retention pruned` (INFO) and `retention run failed` (WARN) in the logs.
 
 ## Checking the rules

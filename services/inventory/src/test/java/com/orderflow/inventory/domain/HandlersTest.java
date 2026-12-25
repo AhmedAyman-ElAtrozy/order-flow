@@ -185,12 +185,54 @@ class HandlersTest {
     }
 
     @Test
-    void releasingAnOrderWithNoReservationIsANoOpWithNoEvent() {
+    void releasingAnOrderWithNoReservationEmitsNothingAndKeepsATombstone() {
         EventMeta ev = newEvent();
         assertThat(release.handle(ev)).isEqualTo(HandlerOutcome.NOTHING_TO_RELEASE);
         assertThat(inbox.contains(ev.eventId())).as("still recorded, so a redelivery is a duplicate").isTrue();
         assertThat(outboxRows()).isEmpty();
-        assertThat(reservations.findByOrderId(orderId)).isEmpty();
+        assertThat(status()).as("blocks a late OrderCreated (D-82)").isEqualTo(Status.REJECTED);
+    }
+
+    /** D-82: OrderCreated went to the DLQ, the order was cancelled, then the OrderCreated was replayed. */
+    @Test
+    void orderCreatedAppliedAfterTheCancelTakesNoStockAndEmitsNothing() {
+        EventMeta cancel = newEvent();
+        EventMeta lateCreated = newEvent();
+        assertThat(release.handle(cancel)).isEqualTo(HandlerOutcome.NOTHING_TO_RELEASE);
+
+        assertThat(reserve.handle(lateCreated, List.of(new Item(a, 3), new Item(b, 2)))).isEqualTo(HandlerOutcome.ALREADY_ANSWERED);
+
+        assertThat(stock.available(a)).as("no stock taken").contains(10);
+        assertThat(stock.available(b)).as("no stock taken").contains(10);
+        assertThat(status()).isEqualTo(Status.REJECTED);
+        assertThat(outboxRows()).as("no InventoryReserved, InventoryRejected or InventoryReleased").isEmpty();
+        assertThat(inbox.contains(lateCreated.eventId())).as("recorded, so a second replay is a duplicate").isTrue();
+
+        // Replays of either event, with the same or a new eventId, still change nothing.
+        assertThat(release.handle(cancel)).isEqualTo(HandlerOutcome.DUPLICATE_EVENT);
+        assertThat(release.handle(newEvent())).isEqualTo(HandlerOutcome.NOTHING_TO_RELEASE);
+        assertThat(reserve.handle(lateCreated, List.of(new Item(a, 3)))).isEqualTo(HandlerOutcome.DUPLICATE_EVENT);
+        assertThat(stock.available(a)).contains(10);
+        assertThat(outboxRows()).isEmpty();
+    }
+
+    @Test
+    void createdThenCancelledPutsTheStockBackToItsStartAndAReplayedCancelReleasesNothingMore() {
+        assertThat(reserve.handle(newEvent(), List.of(new Item(a, 3), new Item(b, 2)))).isEqualTo(HandlerOutcome.RESERVED);
+        assertThat(stock.available(a)).contains(7);
+        assertThat(stock.available(b)).contains(8);
+        EventMeta cancel = newEvent();
+        assertThat(release.handle(cancel)).isEqualTo(HandlerOutcome.RELEASED);
+
+        // The same OrderCancelled again: first stopped by the inbox, then (inbox row pruned) by the status guard.
+        assertThat(release.handle(cancel)).isEqualTo(HandlerOutcome.DUPLICATE_EVENT);
+        TestData.deleteInboxRow(jdbc, cancel.eventId());
+        assertThat(release.handle(cancel)).isEqualTo(HandlerOutcome.NOTHING_TO_RELEASE);
+
+        assertThat(stock.available(a)).as("back to the start, once").contains(10);
+        assertThat(stock.available(b)).as("back to the start, once").contains(10);
+        assertThat(status()).as("the tombstone never overwrites an existing row").isEqualTo(Status.RELEASED);
+        assertThat(outboxRows()).extracting(Row::eventType).containsExactly("InventoryReserved", "InventoryReleased");
     }
 
     @Test

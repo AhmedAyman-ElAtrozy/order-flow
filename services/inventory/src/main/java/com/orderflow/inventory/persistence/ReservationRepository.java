@@ -10,7 +10,10 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ReservationRepository {
 
-    /** REJECTED: the order was answered with InventoryRejected; the row is a tombstone with no lines (ADR-028). */
+    /**
+     * REJECTED: a tombstone with no lines. Either the order was answered with InventoryRejected
+     * (ADR-028), or it was cancelled before any OrderCreated was applied (D-82, no event emitted).
+     */
     public enum Status { RESERVED, COMMITTED, RELEASED, REJECTED }
 
     public record Reservation(UUID id, UUID orderId, Status status) {}
