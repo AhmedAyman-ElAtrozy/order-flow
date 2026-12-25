@@ -22,6 +22,11 @@
   the consumer that rejected it was fixed. Replay a HANDLER_FAILED record after its cause is fixed.
   docs/runbook.md says which DLQ'd events need a human decision first.
 
+  WARNING: do NOT replay an OrderCreated whose order is already CANCELLED if that order was
+  cancelled before the D-82 fix (docs/release/defects.md): Inventory would reserve stock that
+  nothing releases. This script does NOT check the order's status: check it before the replay
+  (GET /orders/{id} or scripts/trace-order.ps1 <orderId>).
+
 .EXAMPLE
   .\scripts\dlq.ps1 list
   .\scripts\dlq.ps1 show 1 14 -Topic orders

@@ -522,6 +522,7 @@ For each alert in [ops/alerts.yml](../ops/alerts.yml): the metric behind it, wha
      - a DLQ'd **InventoryReserved / InventoryRejected** leaves the order PENDING. Expiry cancels it and the release follows. A replay after the expiry is ignored as stale.
   4. `.\scripts\dlq.ps1 replay <partition> <offset> -Topic orders|inventory` produces the **original bytes** to the source topic and partition (`x-original-topic`, `x-original-partition`) with an `x-replayed-from` header.
      - The consumers' inbox and the status guards make a replay of an already applied event a no-op, so a replay is safe even twice (ADR-047, ADR-048).
+       > Correction (2026-12-25): this is true only for events **already applied**. A dead-lettered event was not applied, so its first replay takes effect now, on the order as it is now. Check the order's status first. Do not replay an OrderCreated whose order is CANCELLED if the cancel was handled by an Inventory without the D-82 fix: it reserves stock that nothing releases (step 3).
      - A record dead-lettered for an **envelope problem** is refused: the same bytes fail the same way. Use `-Force` only after fixing the consumer that rejected it.
   5. After the replay, check the order (`GET /orders/{id}`, `.\scripts\trace-order.ps1 <orderId>`) and that I9 no longer lists it.
 
