@@ -1,6 +1,6 @@
 # OrderFlow v1.0.1: known limitations
 
-**An honest list.** Each item says what it means and where the evidence or the decision is. The defect register ([defects.md](defects.md)) has the full triage: 83 items, **no open Critical or Major** (D-80, found and fixed after v1.0.1, is a test-harness defect; D-82, Major, was found and fixed after v1.0.1 and is present in v1.0.0 and v1.0.1; D-83, Minor, is open).
+**An honest list.** Each item says what it means and where the evidence or the decision is. The defect register ([defects.md](defects.md)) has the full triage: 84 items, **no open Critical or Major** (D-80, found and fixed after v1.0.1, is a test-harness defect; D-82, Major, was found and fixed after v1.0.1 and is present in v1.0.0 and v1.0.1; D-83 and D-84, both Minor, are open).
 
 **Since v1.0.0** ([RELEASE_NOTES_v1.0.1.md](RELEASE_NOTES_v1.0.1.md)):
 - three defects were found and fixed: D-77 (CI failed on Maven Central downloads), D-78 (`PermanentFailureTest` flaky on a consumer-group rebalance) and D-79 (local `dev.ps1` commands ran without their passwords, Major);
@@ -69,3 +69,5 @@
 Every item with status "Known limitation" is open by decision, with its reason: 24 Minor and 14 Cosmetic. No Critical and no Major item is open ([defects.md, totals](defects.md#totals-counted-from-the-register-above)).
 
 One item has status "Open" (2026-12-24): D-83, Minor, a possible duplicate history row on a very late replay.
+
+A second one was added on 2026-12-25: D-84, Minor, a flaky Orchestrator test (`TestAdapterCallbackReachesTheOrchestratorAfterItWasDown`).
