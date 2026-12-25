@@ -66,7 +66,7 @@
 
 ## Still open in the defect register
 
-Every item with status "Known limitation" is open by decision, with its reason: 24 Minor and 14 Cosmetic. No Critical and no Major item is open ([defects.md, totals](defects.md#totals-counted-from-the-register-above)).
+Every item with status "Known limitation" is open by decision, with its reason: 23 Minor and 14 Cosmetic. No Critical and no Major item is open ([defects.md, totals](defects.md#totals-counted-from-the-register-above)).
 
 One item has status "Open" (2026-12-24): D-83, Minor, a possible duplicate history row on a very late replay.
 
