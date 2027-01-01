@@ -23,7 +23,7 @@ RUN sh .mvn/ci/mvn-retry.sh mvn -B -ntp -Dmaven.repo.local=/deps -DskipTests pac
  && mkdir /out && cp "$(ls target/inventory-*.jar | grep -v original)" /out/app.jar
 
 # eclipse-temurin:21-jre-noble
-FROM eclipse-temurin@sha256:d8c4be3c3bfbb003cf84ce7ad32dd73533cee8f21bd8a0a1f9a38eaddcdfd443
+FROM eclipse-temurin@sha256:a3004be8af9de358fb952d3535a3c3475d16d32430b9dff29f91a6fb8f9c8677
 RUN groupadd --system --gid 10001 inventory \
  && useradd --system --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin inventory
 WORKDIR /app
